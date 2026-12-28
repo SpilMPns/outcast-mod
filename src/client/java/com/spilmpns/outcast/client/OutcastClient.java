@@ -23,6 +23,7 @@ import net.minecraft.client.sound.SoundInstance;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.random.Random;
+import net.minecraft.util.math.RotationAxis;
 import org.lwjgl.glfw.GLFW;
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import net.fabricmc.fabric.api.event.player.UseItemCallback;
@@ -122,23 +123,40 @@ public final class OutcastClient implements ClientModInitializer {
             MinecraftClient client = MinecraftClient.getInstance();
             if (!harassmentActive || client.player == null || client.world == null) return;
 
-            // Blink twice per second while the one-sided harassment session is active.
-            if ((client.world.getTime() / 10L) % 2L != 0L) return;
-
             String hint = "Не бейте, лучше обоссыте! Z";
             int textWidth = client.textRenderer.getWidth(hint);
-            int x = drawContext.getScaledWindowWidth() - textWidth - 18;
-            int y = 12;
             int paddingX = 7;
             int paddingY = 5;
+            int panelWidth = textWidth + paddingX * 2;
+            int panelHeight = client.textRenderer.fontHeight + paddingY * 2;
 
-            drawContext.fill(x - paddingX, y - paddingY,
-                x + textWidth + paddingX, y + client.textRenderer.fontHeight + paddingY,
-                0xB9000000);
-            drawContext.fill(x - paddingX, y - paddingY,
-                x + textWidth + paddingX, y - paddingY + 2,
-                0xFFFFC928);
-            drawContext.drawTextWithShadow(client.textRenderer, hint, x, y, 0xFFFFE36E);
+            // Smooth breathing pulse: the panel continuously grows and shrinks.
+            float animationTime = (client.world.getTime() % 40L) + tickCounter.getTickDelta(false);
+            float pulse = (float) Math.sin(animationTime * Math.PI / 20.0);
+            float scale = 1.0F + pulse * 0.075F;
+
+            // Account for the rotated bounds so the panel stays fully on-screen.
+            double radians = Math.toRadians(30.0);
+            double rotatedWidth = Math.abs(Math.cos(radians)) * panelWidth
+                + Math.abs(Math.sin(radians)) * panelHeight;
+            float centerX = (float) (drawContext.getScaledWindowWidth() - rotatedWidth / 2.0 - 14.0);
+            float centerY = (float) (panelHeight / 2.0 + 19.0);
+
+            var matrices = drawContext.getMatrices();
+            matrices.push();
+            matrices.translate(centerX, centerY, 0.0F);
+            matrices.multiply(net.minecraft.util.math.RotationAxis.POSITIVE_Z.rotationDegrees(-30.0F));
+            matrices.scale(scale, scale, 1.0F);
+
+            int left = -panelWidth / 2;
+            int top = -panelHeight / 2;
+            int right = left + panelWidth;
+            int bottom = top + panelHeight;
+            drawContext.fill(left, top, right, bottom, 0xC9000000);
+            drawContext.fill(left, top, right, top + 2, 0xFFFFC928);
+            drawContext.drawTextWithShadow(client.textRenderer, hint,
+                -textWidth / 2, -client.textRenderer.fontHeight / 2, 0xFFFFE36E);
+            matrices.pop();
         });
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             if (client.player == null) {
