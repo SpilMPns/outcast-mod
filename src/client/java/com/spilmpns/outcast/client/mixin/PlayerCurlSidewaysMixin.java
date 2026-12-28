@@ -27,7 +27,7 @@ public abstract class PlayerCurlSidewaysMixin {
     private void outcast$endSidewaysPose(AbstractClientPlayerEntity player, float yaw, float tickDelta,
                                          MatrixStack matrices, VertexConsumerProvider vertexConsumers,
                                          int light, CallbackInfo ci) {
-        if (OutcastClient.isCurling()) {
+        if (OutcastClient.isCurling(player)) {
             matrices.pop();
         }
     }
