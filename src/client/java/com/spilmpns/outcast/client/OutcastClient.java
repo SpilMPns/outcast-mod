@@ -31,6 +31,7 @@ public final class OutcastClient implements ClientModInitializer {
     public static boolean isCurling() { return curling; }
     public static boolean isHarassmentActive() { return harassmentActive; }
     public static boolean isMovementLocked() { return harassmentActive || curling; }
+    public static boolean hasUrineEffect(UUID playerId) { return urineEffects.containsKey(playerId); }
     public static void setHarassmentActive(boolean active) {
         harassmentActive = active;
     }
