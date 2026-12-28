@@ -1,14 +1,17 @@
 {
   "schemaVersion": 1,
   "id": "outcast",
-  "version": "\${version}",
+  "version": "${version}",
   "name": "OUTCAST",
-  "description": "The world treats you like an outcast. Adds social exclusion and mob bullying mechanics to Minecraft.",
+  "description": "The world treats you like an outcast.",
   "authors": ["SpilMPns"],
   "contact": { "sources": "https://github.com/SpilMPns/outcast-mod" },
   "license": "MIT",
   "environment": "*",
-  "entrypoints": { "main": ["com.spilmpns.outcast.OutcastMod"] },
+  "entrypoints": {
+    "main": ["com.spilmpns.outcast.OutcastMod"],
+    "client": ["com.spilmpns.outcast.client.OutcastClient"]
+  },
   "depends": {
     "fabricloader": ">=0.16.0",
     "minecraft": "~1.21.1",
