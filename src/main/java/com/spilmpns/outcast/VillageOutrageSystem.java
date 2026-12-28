@@ -25,7 +25,7 @@ import java.util.Map;
 import java.util.UUID;
 
 public final class VillageOutrageSystem {
-    private static final double VILLAGE_RADIUS = 24.0;
+    private static final double VILLAGE_RADIUS = 32.0;
     private static final long PUNISHMENT_DURATION = 160L;
     private static final float HEALTH_FLOOR = 4.0F;
 
@@ -85,6 +85,33 @@ public final class VillageOutrageSystem {
         return true;
     }
 
+    /**
+     * A first villager hit starts the village's ordinary retaliation.
+     * Hitting a villager again while the crowd is active removes the restraint.
+     */
+    public static void onVillagerAttacked(ServerWorld world, ServerPlayerEntity player,
+                                          VillagerEntity target) {
+        if (player.isCreative() || player.isSpectator()) return;
+
+        List<VillagerEntity> residents = findResidents(world, target.getBlockPos());
+        if (residents.isEmpty()) return;
+
+        Punishment active = ACTIVE.get(player.getUuid());
+        if (active == null) {
+            startPunishment(world, player, residents);
+            return;
+        }
+
+        if (!active.strong) {
+            active.strong = true;
+            active.nextHit = Math.min(active.nextHit, world.getServer().getTicks());
+            player.sendMessage(net.minecraft.text.Text.literal(
+                "Ты ударил жителя во время наказания. Теперь они не будут сдерживаться."
+            ).formatted(net.minecraft.util.Formatting.DARK_RED,
+                net.minecraft.util.Formatting.BOLD), false);
+        }
+    }
+
     public static boolean isPunishing(UUID playerId) {
         return ACTIVE.containsKey(playerId);
     }
@@ -114,6 +141,7 @@ public final class VillageOutrageSystem {
 
             ServerWorld world = player.getServerWorld();
             if (now >= punishment.nextHit) {
+                boolean playerDamaged = false;
                 for (UUID villagerId : punishment.residents) {
                     if (world.getEntity(villagerId) instanceof VillagerEntity villager && villager.isAlive()) {
                         villager.lookAtEntity(player, 30.0F, 30.0F);
@@ -123,9 +151,15 @@ public final class VillageOutrageSystem {
                         if (distance <= 16.0) {
                             villager.swingHand(Hand.MAIN_HAND);
                         }
-                        if (distance <= 6.25 && player.getHealth() > HEALTH_FLOOR) {
-                            float damage = Math.min(1.0F, player.getHealth() - HEALTH_FLOOR);
-                            player.damage(villager.getDamageSources().mobAttack(villager), damage);
+                        if (distance <= 6.25 && !playerDamaged) {
+                            if (punishment.strong) {
+                                player.damage(villager.getDamageSources().mobAttack(villager),
+                                    Math.min(2.0F, player.getHealth()));
+                            } else if (player.getHealth() > HEALTH_FLOOR) {
+                                float damage = Math.min(1.0F, player.getHealth() - HEALTH_FLOOR);
+                                player.damage(villager.getDamageSources().mobAttack(villager), damage);
+                            }
+                            playerDamaged = true;
                         }
                     }
                 }
@@ -180,7 +214,7 @@ public final class VillageOutrageSystem {
 
         return world.getEntitiesByClass(
             VillagerEntity.class,
-            new Box(villageCenter).expand(32.0),
+            new Box(villageCenter).expand(48.0),
             VillagerEntity::isAlive
         );
     }
@@ -237,11 +271,13 @@ public final class VillageOutrageSystem {
         private final List<UUID> residents;
         private final long endsAt;
         private long nextHit;
+        private boolean strong;
 
         private Punishment(List<UUID> residents, long endsAt, long nextHit) {
             this.residents = residents;
             this.endsAt = endsAt;
             this.nextHit = nextHit;
+            this.strong = false;
         }
     }
 }
