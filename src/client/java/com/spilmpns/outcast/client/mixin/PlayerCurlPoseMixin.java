@@ -44,7 +44,7 @@ public abstract class PlayerCurlPoseMixin {
 
         PlayerEntityModel model = (PlayerEntityModel)(Object)this;
 
-        // Move every body part down by exactly 8 model pixels while seated.
+        // Preserve the exact same vertical pivots as the previous seated pose.
         model.body.setPivot(0.0F, 8.0F, 0.0F);
         model.head.setPivot(0.0F, 8.0F, 0.0F);
         model.rightArm.setPivot(-5.0F, 10.0F, 0.0F);
@@ -52,26 +52,30 @@ public abstract class PlayerCurlPoseMixin {
         model.rightLeg.setPivot(-1.9F, 20.0F, 0.0F);
         model.leftLeg.setPivot(1.9F, 20.0F, 0.0F);
 
-        // Match vanilla BipedEntityModel riding pose (used by players in boats).
-        // Keep the model's normal pivots; vanilla riding changes limb rotations,
-        // not the distance between the legs.
-        model.body.pitch = 0.0F;
+        // Fold the torso forward and tuck the head toward the knees.
+        model.body.pitch = -1.15F;
         model.body.yaw = 0.0F;
         model.body.roll = 0.0F;
 
-        model.rightArm.pitch = -0.62831855F;
-        model.leftArm.pitch = -0.62831855F;
-        model.rightArm.yaw = 0.0F;
-        model.leftArm.yaw = 0.0F;
-        model.rightArm.roll = 0.0F;
-        model.leftArm.roll = 0.0F;
+        model.head.pitch = 0.65F;
+        model.head.yaw = 0.0F;
+        model.head.roll = 0.0F;
 
-        model.rightLeg.pitch = -1.4137167F;
-        model.rightLeg.yaw = 0.31415927F;
-        model.rightLeg.roll = 0.07853982F;
-        model.leftLeg.pitch = -1.4137167F;
-        model.leftLeg.yaw = -0.31415927F;
-        model.leftLeg.roll = -0.07853982F;
+        // Bring both arms inward and down, as if wrapping around the curled body.
+        model.rightArm.pitch = -2.35F;
+        model.leftArm.pitch = -2.35F;
+        model.rightArm.yaw = 0.28F;
+        model.leftArm.yaw = -0.28F;
+        model.rightArm.roll = 0.18F;
+        model.leftArm.roll = -0.18F;
+
+        // Fold the legs upward toward the torso to create a compact curled-up pose.
+        model.rightLeg.pitch = -2.25F;
+        model.leftLeg.pitch = -2.25F;
+        model.rightLeg.yaw = 0.16F;
+        model.leftLeg.yaw = -0.16F;
+        model.rightLeg.roll = 0.08F;
+        model.leftLeg.roll = -0.08F;
 
         outcast$syncSecondLayer(model);
     }
