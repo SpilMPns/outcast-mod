@@ -177,7 +177,10 @@ public final class OutcastMod implements ModInitializer {
         ServerPlayerEvents.LEAVE.register(player -> {
             NEXT_MESSAGE.remove(player.getUuid());
             NEXT_ATTEMPT.remove(player.getUuid());
-            SESSIONS.remove(player.getUuid());
+            Session session = SESSIONS.remove(player.getUuid());
+            if (session != null && player.getServer() != null) {
+                restoreObserverHands(player.getServer(), session);
+            }
             VillageOutrageSystem.clear(player.getUuid());
         });
     }
@@ -410,16 +413,26 @@ public final class OutcastMod implements ModInitializer {
     }
 
     private static void finish(ServerPlayerEntity player, Session session, long now, String message) {
-        for (Map.Entry<UUID, ItemStack> entry : session.originalObserverHands.entrySet()) {
-            Entity observer = player.getServerWorld().getEntity(entry.getKey());
-            if (observer instanceof MobEntity mob && mob.getMainHandStack().isOf(ModItems.PHONE)) {
-                mob.setStackInHand(Hand.MAIN_HAND, entry.getValue().copy());
-            }
+        if (player.getServer() != null) {
+            restoreObserverHands(player.getServer(), session);
         }
         SESSIONS.remove(player.getUuid());
         NEXT_ATTEMPT.put(player.getUuid(), now + COOLDOWN);
         if (!message.isBlank()) {
             player.sendMessage(Text.literal(message).formatted(Formatting.GRAY), false);
+        }
+    }
+
+    private static void restoreObserverHands(MinecraftServer server, Session session) {
+        for (Map.Entry<UUID, ItemStack> entry : session.originalObserverHands.entrySet()) {
+            Entity observer = null;
+            for (ServerWorld world : server.getWorlds()) {
+                observer = world.getEntity(entry.getKey());
+                if (observer != null) break;
+            }
+            if (observer instanceof MobEntity mob && mob.getMainHandStack().isOf(ModItems.PHONE)) {
+                mob.setStackInHand(Hand.MAIN_HAND, entry.getValue().copy());
+            }
         }
     }
 
