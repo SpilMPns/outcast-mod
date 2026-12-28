@@ -18,7 +18,7 @@ import net.minecraft.util.TypedActionResult;
 public final class OutcastClient implements ClientModInitializer {
     private static KeyBinding curlKey;
     private static boolean previousCurlKey;
-    private static boolean curling;
+    private static boolean curling;\n    private static boolean forcedCurl;
     private static boolean harassmentActive;
 
     public static boolean isCurling() { return curling; }
