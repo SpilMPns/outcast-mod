@@ -8,6 +8,7 @@ import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.option.KeyBinding;
 import net.minecraft.client.util.InputUtil;
+import net.minecraft.particle.ParticleTypes;
 import com.spilmpns.outcast.CurlPayload;
 import com.spilmpns.outcast.HarassmentStatePayload;
 import org.lwjgl.glfw.GLFW;
@@ -21,6 +22,7 @@ public final class OutcastClient implements ClientModInitializer {
     private static boolean curling;
     private static boolean forcedCurl;
     private static boolean harassmentActive;
+    private static int urineEffectTicks;
 
     public static boolean isCurling() { return curling; }
     public static boolean isHarassmentActive() { return harassmentActive; }
@@ -31,6 +33,9 @@ public final class OutcastClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         PhoneHistory.load();
+        ClientPlayNetworking.registerGlobalReceiver(HumiliationStatusPayload.ID, (payload, context) ->
+            context.client().execute(() -> urineEffectTicks = payload.active() ? payload.durationTicks() : 0)
+        );
         ClientPlayNetworking.registerGlobalReceiver(HarassmentStatePayload.ID, (payload, context) ->
             context.client().execute(() -> {
                 setHarassmentActive(payload.active());
@@ -68,6 +73,21 @@ public final class OutcastClient implements ClientModInitializer {
                 previousCurlKey = curlKey.isPressed();
                 harassmentActive = false;
                 return;
+            }
+
+            if (urineEffectTicks > 0) {
+                urineEffectTicks--;
+                if (client.world != null && client.player.age % 2 == 0) {
+                    for (int i = 0; i < 4; i++) {
+                        double angle = client.player.age * 0.12 + i * Math.PI / 2.0;
+                        double radius = 0.48;
+                        double x = client.player.getX() + Math.cos(angle) * radius;
+                        double z = client.player.getZ() + Math.sin(angle) * radius;
+                        double y = client.player.getY() + 0.15 + client.player.getRandom().nextDouble() * 1.45;
+                        client.world.addParticle(ParticleTypes.FALLING_HONEY, x, y, z,
+                            Math.cos(angle) * 0.008, -0.015, Math.sin(angle) * 0.008);
+                    }
+                }
             }
 
             boolean pressed = curlKey.isPressed();
