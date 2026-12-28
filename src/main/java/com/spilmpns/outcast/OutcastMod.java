@@ -190,6 +190,8 @@ public final class OutcastMod implements ModInitializer {
 
         session.lastKick = now;
         session.kicks++;
+        bully.lookAtEntity(player, 360.0F, 360.0F);
+        bully.swingHand(Hand.MAIN_HAND);
         Vec3d push = player.getPos().subtract(bully.getPos()).normalize().multiply(0.55);
         player.setVelocity(player.getVelocity().add(push.x, 0.18, push.z));
         player.velocityModified = true;
