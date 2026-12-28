@@ -25,6 +25,15 @@ public abstract class BipedCurlPoseMixin {
     private void outcast$curlIntoBall(LivingEntity entity, float limbAngle, float limbDistance,
                                       float animationProgress, float headYaw, float headPitch,
                                       CallbackInfo ci) {
+        if (entity instanceof MobEntity mob) {
+            float swing = mob.getHandSwingProgress(1.0F);
+            if (swing > 0.05F) {
+                // Biped mobs visibly drive a leg forward during the impact.
+                rightLeg.pitch = -1.15F * (float) Math.sin(Math.sqrt(swing) * Math.PI);
+            }
+            return;
+        }
+
         if (!(entity instanceof PlayerEntity player) || !player.isSneaking()) {
             return;
         }
