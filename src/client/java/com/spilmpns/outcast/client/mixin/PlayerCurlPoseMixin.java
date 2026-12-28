@@ -16,6 +16,15 @@ public abstract class PlayerCurlPoseMixin {
         return from + (to - from) * amount;
     }
 
+    private static void outcast$syncSecondLayer(PlayerEntityModel model) {
+        model.hat.copyTransform(model.head);
+        model.jacket.copyTransform(model.body);
+        model.leftSleeve.copyTransform(model.leftArm);
+        model.rightSleeve.copyTransform(model.rightArm);
+        model.leftPants.copyTransform(model.leftLeg);
+        model.rightPants.copyTransform(model.rightLeg);
+    }
+
     @Inject(method = "method_17087", at = @At("TAIL"), remap = false)
     private void outcast$applyPlayerPose(LivingEntity entity, float limbAngle, float limbDistance,
                                          float animationProgress, float headYaw, float headPitch,
@@ -23,19 +32,21 @@ public abstract class PlayerCurlPoseMixin {
         if (!(entity instanceof PlayerEntity player)) return;
         BipedEntityModel<?> model = (BipedEntityModel<?>)(Object)this;
 
+        float curl = OutcastClient.getCurlProgress();
         if (player.isSwimming() && !player.isTouchingWater()) {
             model.body.pitch = -1.5708F;
-            model.head.pitch = 0.0F;
-            model.rightArm.pitch = -0.35F;
-            model.leftArm.pitch = -0.35F;
+            model.head.pitch = 0.12F;
+            model.rightArm.pitch = curl > 0.01F ? -1.15F : -0.35F;
+            model.leftArm.pitch = curl > 0.01F ? -1.15F : -0.35F;
             model.rightArm.yaw = -0.15F;
             model.leftArm.yaw = 0.15F;
-            model.rightLeg.pitch = 0.25F;
-            model.leftLeg.pitch = 0.25F;
+            model.rightArm.roll = curl > 0.01F ? 0.72F : 0.0F;
+            model.leftArm.roll = curl > 0.01F ? -0.72F : 0.0F;
+            model.rightLeg.pitch = curl > 0.01F ? -0.85F : 0.25F;
+            model.leftLeg.pitch = curl > 0.01F ? -0.85F : 0.25F;
+            outcast$syncSecondLayer((PlayerEntityModel)(Object)this);
             return;
         }
-
-        float curl = OutcastClient.getCurlProgress();
         if (curl <= 0.001F) return;
         float breathe = (float)Math.sin(animationProgress * 0.16F) * 0.025F * curl;
 
@@ -66,5 +77,6 @@ public abstract class PlayerCurlPoseMixin {
         model.leftLeg.pivotY = outcast$lerp(model.leftLeg.pivotY, 9.0F, curl);
         model.rightLeg.pivotZ = outcast$lerp(model.rightLeg.pivotZ, -1.2F, curl);
         model.leftLeg.pivotZ = outcast$lerp(model.leftLeg.pivotZ, -1.2F, curl);
+        outcast$syncSecondLayer((PlayerEntityModel)(Object)this);
     }
 }

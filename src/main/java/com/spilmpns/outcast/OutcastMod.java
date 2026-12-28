@@ -12,6 +12,7 @@ import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.block.Blocks;
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityPose;
 import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.entity.passive.WanderingTraderEntity;
 import net.minecraft.entity.passive.VillagerEntity;
@@ -212,6 +213,7 @@ public final class OutcastMod implements ModInitializer {
         if (session.playerCurled == curled) return;
         session.playerCurled = curled;
         session.requiredKicks = curled ? 4 + player.getRandom().nextInt(2) : 20;
+        player.setPose(curled ? EntityPose.SWIMMING : session.originalPose);
         player.sendMessage(Text.literal(curled
             ? "Ты свернулся клубочком. Они скоро потеряют интерес."
             : "Ты развернулся. Придётся терпеть дольше."), true);
@@ -317,7 +319,7 @@ public final class OutcastMod implements ModInitializer {
         }
 
         MobEntity bully = mobs.get(player.getRandom().nextInt(mobs.size()));
-        Session session = new Session(bully.getUuid(), 20, now);
+        Session session = new Session(bully.getUuid(), 20, now, player.getPose());
         session.lastBullyDistance = bully.squaredDistanceTo(player);
         session.lastBullyProgressAt = now;
         SESSIONS.put(player.getUuid(), session);
@@ -401,7 +403,7 @@ public final class OutcastMod implements ModInitializer {
         freezeMob(bully, session);
         bully.setTarget(null);
         bully.getNavigation().stop();
-        if (now - session.lastKick < 10L) return;
+        if (now - session.lastKick < 20L) return;
 
         session.lastKick = now;
         session.kicks++;
@@ -414,12 +416,18 @@ public final class OutcastMod implements ModInitializer {
         bully.lookAtEntity(player, 360.0F, 360.0F);
         bully.swingHand(Hand.MAIN_HAND);
         bully.setAttacking(true);
-        player.getWorld().sendEntityStatus(player, (byte) 2);
-        player.playSound(SoundEvents.ENTITY_PLAYER_HURT, 0.65F,
-            0.88F + player.getRandom().nextFloat() * 0.18F);
+        float availableDamage = Math.max(0.0F, player.getHealth() - 4.0F);
+        if (availableDamage > 0.0F) {
+            player.damage(bully.getDamageSources().mobAttack(bully), Math.min(1.0F, availableDamage));
+        } else {
+            player.getWorld().sendEntityStatus(player, (byte) 2);
+            player.playSound(SoundEvents.ENTITY_PLAYER_HURT, 0.65F,
+                0.88F + player.getRandom().nextFloat() * 0.18F);
+        }
 
         String bullyComment = MobBehaviorSystem.bullyComment(bully, player.getRandom());
-        player.sendMessage(Text.literal("[" + bully.getType().getName().getString() + "] " + bullyComment)
+        player.sendMessage(Text.literal("[" + bully.getType().getName().getString()
+            + "] наносит тебе удар! " + bullyComment)
             .formatted(Formatting.RED, Formatting.ITALIC), false);
 
         if (!observers.isEmpty() && now >= session.nextCrowdComment) {
@@ -511,6 +519,7 @@ public final class OutcastMod implements ModInitializer {
             restoreObserverHands(player.getServer(), session);
         }
         SESSIONS.remove(player.getUuid());
+        if (!player.isTouchingWater() && !player.isInLava()) player.setPose(session.originalPose);
         restoreMobStates(player.getServer(), session);
         ServerPlayNetworking.send(player, new HarassmentStatePayload(false));
         NEXT_ATTEMPT.put(player.getUuid(), now + COOLDOWN);
@@ -573,6 +582,7 @@ public final class OutcastMod implements ModInitializer {
         private long lastKick;
         private boolean escalated;
         private boolean playerCurled;
+        private final EntityPose originalPose;
         private boolean theftChecked;
         private boolean forcedApproach;
         private boolean calloutSent;
@@ -583,10 +593,11 @@ public final class OutcastMod implements ModInitializer {
         private final Map<UUID, ItemStack> originalObserverHands = new HashMap<>();
         private final Map<UUID, Boolean> originalMobAiDisabled = new HashMap<>();
 
-        private Session(UUID bullyId, int requiredKicks, long startedAt) {
+        private Session(UUID bullyId, int requiredKicks, long startedAt, EntityPose originalPose) {
             this.bullyId = bullyId;
             this.requiredKicks = requiredKicks;
             this.startedAt = startedAt;
+            this.originalPose = originalPose;
             this.nextCrowdComment = startedAt + 40L;
             this.lastKick = startedAt - 10L;
         }
