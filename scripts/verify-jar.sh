@@ -14,6 +14,7 @@ required_entries=(
   "fabric.mod.json"
   "outcast.client.mixins.json"
   "com/spilmpns/outcast/OutcastMod.class"
+  "com/spilmpns/outcast/mixin/DamageTrackerDeathMessageMixin.class"
   "com/spilmpns/outcast/MobBehaviorSystem.class"
   "com/spilmpns/outcast/client/mixin/BipedCurlPoseMixin.class"
   "com/spilmpns/outcast/client/mixin/PlayerCurlPoseMixin.class"
@@ -39,10 +40,14 @@ with zipfile.ZipFile(jar_path) as jar:
     if metadata.get("id") != "outcast" or metadata.get("version") != version:
         raise SystemExit("fabric.mod.json id/version mismatch")
     mixins = metadata.get("mixins", [])
+    if "outcast.mixins.json" not in mixins:
+        raise SystemExit("Common mixin config missing from fabric.mod.json")
     if "outcast.client.mixins.json" not in mixins:
         raise SystemExit("Client mixin config missing from fabric.mod.json")
-    if "outcast.mixins.json" in mixins:
-        raise SystemExit("Obsolete common mixin config is still registered")
+
+    common = json.loads(jar.read("outcast.mixins.json"))
+    if "DamageTrackerDeathMessageMixin" not in common.get("mixins", []):
+        raise SystemExit("DamageTrackerDeathMessageMixin missing from common mixin config")
 
     for name in ("BipedCurlPoseMixin", "PlayerCurlPoseMixin", "KeyboardInputLockMixin"):
         if name not in client.get("client", []):
