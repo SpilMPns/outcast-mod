@@ -569,6 +569,9 @@ public final class OutcastMod implements ModInitializer {
         freezeMob(bully, session);
         bully.setTarget(null);
         bully.getNavigation().stop();
+        bully.lookAtEntity(player, 360.0F, 360.0F);
+        // Curling during one-sided harassment suspends kicks; releasing Z starts the seven-second humiliation sequence.
+        if (isCurled(player) || session.playerCurled) return;
         if (now - session.lastKick < 20L) return;
 
         session.lastKick = now;
