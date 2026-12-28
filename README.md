@@ -1,20 +1,20 @@
-# OUTCAST 0.9.0
+# OUTCAST 0.10.0
 
 Minecraft 1.21.1 · Fabric · Java 21
 
 OUTCAST makes the world treat the player as an outcast: mobs harass the player, bystanders mock and film the event, villages reject the player, and retaliation can escalate.
 
-## 0.9.0 milestone: restrained scene, impact feedback and curl pose
+## 0.10.0 milestone: hard movement lock, animated curl and approach behavior
 
-- Removed the repeated server teleport used to hold the player. Movement input is disabled on the client and velocity is cleared server-side, so the player stays in place without snapping back.
+- The movement lock targets the concrete `KeyboardInput` implementation and clears server velocity at the start of each world tick. The player cannot slowly walk during the scene.
 - Block breaking and block placement/interactions are blocked during a non-escalated bullying scene. Attacking the active bully remains available and triggers crowd retaliation.
 - Nearby mobs and the bully are put into AI-disabled idle during the scene; their original AI-disabled state is restored when the scene ends or escalates.
 - Each staged kick plays the player hurt animation and a hurt sound, but does not call the damage system or reduce health.
-- The curled pose tucks the legs inward, wraps the arms around the head, folds the torso, and adds a subtle breathing motion.
-- Added client-side input and interaction lock mixins and a server-to-client harassment-state payload.
+- Curling now blends smoothly into a compact protective pose: torso folds, head tucks, forearms shield it, knees draw inward, and breathing continues while held. The pose eases back out when Z is released.
+- If the bully cannot make progress toward a player on a ledge or behind an obstacle for three seconds, it calls the player over; the player is guided by movement velocity, not teleported.
 - Replaced the old phone icon with a custom 16×16 worn, cracked-screen pixel texture.
 
-## 0.8.0 milestone: staged bullying and Z curl
+## 0.9.0 milestone: staged bullying and Z curl
 
 - One nearby mob is selected as the bully. During the scene, the player is held in place and the bully's staged kicks do not deal damage.
 - Without curling, the bully performs 20 staged kicks. Hold **Z** to curl up; the session then ends after 4–5 kicks. Releasing Z returns to the longer sequence.
@@ -26,6 +26,7 @@ OUTCAST makes the world treat the player as an outcast: mobs harass the player, 
 ## Existing gameplay systems
 
 - The staged bullying scene itself deals no health damage; kick feedback is visual/audio only. A 10% roll per harassment session can instead steal one inventory item and trigger a temporary knockdown.
+- The ordinary bullying cooldown is 30 seconds after the scene ends.
 - Attacking the active bully recruits nearby mobs and begins an uncapped pursuit that ends when the player is defeated.
 - The dirty phone item opens a GUI. Messages arrive every five minutes and up to 100 notifications are stored locally and can be scrolled.
 - Villagers and wandering traders refuse interaction/trading.
