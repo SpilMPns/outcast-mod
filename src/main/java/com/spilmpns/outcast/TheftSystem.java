@@ -26,7 +26,9 @@ public final class TheftSystem {
     private static final List<PendingChest> PENDING = new ArrayList<>();
     private static final Map<UUID, TargetChest> ACTIVE_THIEVES = new HashMap<>();
     private static final Map<UUID, Long> NEXT_THEFT = new HashMap<>();
+    private static final Map<UUID, Long> KNOCKDOWN_UNTIL = new HashMap<>();
     private static final long THEFT_COOLDOWN = 20L * 60L;
+    private static final long KNOCKDOWN_DURATION = 30L;
 
     private TheftSystem() {}
 
@@ -76,6 +78,9 @@ public final class TheftSystem {
         net.minecraft.util.math.Vec3d away = player.getPos().subtract(bully.getPos()).normalize().multiply(0.65);
         player.setVelocity(player.getVelocity().add(away.x, 0.12, away.z));
         player.velocityModified = true;
+        player.setSwimming(true);
+        player.setSprinting(false);
+        KNOCKDOWN_UNTIL.put(player.getUuid(), player.getServer().getTicks() + KNOCKDOWN_DURATION);
         player.sendMessage(net.minecraft.text.Text.literal(
             "Тебя сбили с ног и стащили предмет из инвентаря!"
         ).formatted(net.minecraft.util.Formatting.DARK_RED, net.minecraft.util.Formatting.BOLD), false);
@@ -99,6 +104,22 @@ public final class TheftSystem {
         }
 
         long now = world.getServer().getTicks();
+        Iterator<Map.Entry<UUID, Long>> knockdowns = KNOCKDOWN_UNTIL.entrySet().iterator();
+        while (knockdowns.hasNext()) {
+            Map.Entry<UUID, Long> entry = knockdowns.next();
+            ServerPlayerEntity player = world.getServer().getPlayerManager().getPlayer(entry.getKey());
+            if (player == null) {
+                knockdowns.remove();
+            } else if (player.getServerWorld() == world) {
+                if (now >= entry.getValue()) {
+                    player.setSwimming(false);
+                    knockdowns.remove();
+                } else {
+                    player.setSwimming(true);
+                }
+            }
+        }
+
         if (now % 20L != 0L) return;
 
         ChestOwnershipState ownership = ChestOwnershipState.get(world);
