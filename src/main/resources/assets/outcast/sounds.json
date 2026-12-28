@@ -1,0 +1,10 @@
+{
+  "recording_loop": {
+    "sounds": [
+      {
+        "name": "outcast:recording_loop",
+        "stream": true
+      }
+    ]
+  }
+}
