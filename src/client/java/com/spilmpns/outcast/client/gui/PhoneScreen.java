@@ -1,6 +1,7 @@
 package com.spilmpns.outcast.client.gui;
 
 import com.spilmpns.outcast.client.PhoneHistory;
+import com.spilmpns.outcast.client.PhonePhotoCapture;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.text.Text;
@@ -93,8 +94,25 @@ public final class PhoneScreen extends Screen {
         List<String> messages = PhoneHistory.getMessages();
         int contentTop = y + 87;
         int contentBottom = y + h - 31;
-        int contentHeight = contentBottom - contentTop;
         int cardWidth = w - 30;
+
+        // A real framebuffer photo captured from the selected observer mob.
+        var photoTexture = PhonePhotoCapture.getPhotoTexture();
+        if (photoTexture != null && PhonePhotoCapture.getPhotoWidth() > 0 && PhonePhotoCapture.getPhotoHeight() > 0) {
+            int imageWidth = cardWidth - 14;
+            int imageHeight = Math.min(90,
+                Math.max(52, imageWidth * PhonePhotoCapture.getPhotoHeight() / PhonePhotoCapture.getPhotoWidth()));
+            int photoCardHeight = imageHeight + 28;
+            rounded(context, x + 15, contentTop, cardWidth, photoCardHeight, 9, CARD);
+            context.drawText(this.textRenderer, "СНИМОК • МОБ-НАБЛЮДАТЕЛЬ",
+                x + 23, contentTop + 7, 0xFFFFD34D, false);
+            context.drawTexture(photoTexture, x + 22, contentTop + 20, 0,
+                0.0F, 0.0F, imageWidth, imageHeight,
+                PhonePhotoCapture.getPhotoWidth(), PhonePhotoCapture.getPhotoHeight());
+            contentTop += photoCardHeight + 7;
+        }
+
+        int contentHeight = contentBottom - contentTop;
         int cardHeight = 63;
         int gap = 7;
         int visible = Math.max(1, (contentHeight + gap) / (cardHeight + gap));
@@ -177,6 +195,13 @@ public final class PhoneScreen extends Screen {
             int h = phoneHeight();
             List<String> messages = PhoneHistory.getMessages();
             int contentHeight = h - 118;
+            if (PhonePhotoCapture.getPhotoTexture() != null
+                    && PhonePhotoCapture.getPhotoWidth() > 0 && PhonePhotoCapture.getPhotoHeight() > 0) {
+                int imageWidth = w - 44;
+                int imageHeight = Math.min(90,
+                    Math.max(52, imageWidth * PhonePhotoCapture.getPhotoHeight() / PhonePhotoCapture.getPhotoWidth()));
+                contentHeight -= imageHeight + 35;
+            }
             int visible = Math.max(1, (contentHeight + 7) / 70);
             int maxOffset = Math.max(0, messages.size() - visible);
             scrollOffset = MathHelper.clamp(scrollOffset + (verticalAmount < 0 ? 1 : -1), 0, maxOffset);
