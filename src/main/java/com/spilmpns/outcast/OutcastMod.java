@@ -24,7 +24,6 @@ import net.minecraft.registry.tag.BlockTags;
 import net.minecraft.util.Hand;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ServerPlayerEntity;
-import net.minecraft.network.packet.s2c.play.TitleS2CPacket;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.text.Text;
 import net.minecraft.util.ActionResult;
@@ -177,9 +176,8 @@ public final class OutcastMod implements ModInitializer {
                     session.escalationMobIds.add(mob.getUuid());
                     setCurlState(serverPlayer, true);
                     ServerPlayNetworking.send(serverPlayer, new HarassmentStatePayload(false, false, true));
-                    serverPlayer.networkHandler.sendPacket(new TitleS2CPacket(
-                        Text.literal("АХ ТЫ ТВАРЬ").formatted(Formatting.DARK_RED, Formatting.BOLD)
-                    ));
+                    serverPlayer.sendMessage(Text.literal("Фу он возомнил что может дать сдачи, А ТЕПЕРЬ ТО ЧТО?")
+                        .formatted(Formatting.DARK_RED, Formatting.BOLD), false);
                 } else if (session != null && !session.escalated) {
                     if (!target.getUuid().equals(session.bullyId)) return ActionResult.FAIL;
                     session.escalated = true;
