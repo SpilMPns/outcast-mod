@@ -47,15 +47,28 @@ public final class VillageOutrageSystem {
         if (residents.isEmpty()) return true;
 
         boolean crop = state.getBlock() instanceof CropBlock;
+        boolean chest = state.isOf(net.minecraft.block.Blocks.CHEST)
+            || state.isOf(net.minecraft.block.Blocks.TRAPPED_CHEST);
         if (crop) {
             // Crops explicitly planted by this player are not village property.
             if (CropOwnershipState.get(world).getOwnedCrops().containsKey(pos)) return true;
+        } else if (chest) {
+            // A chest registered as player property must never be treated as village loot.
+            if (ChestOwnershipState.get(world).isOwned(pos)) return true;
         } else if (!isVillageStructureBlock(state)) {
             return true;
         }
 
         startPunishment(world, player, residents);
         return false;
+    }
+
+    public static boolean onChestAccess(ServerWorld world, ServerPlayerEntity player, BlockPos pos) {
+        if (ChestOwnershipState.get(world).isOwned(pos)) return false;
+        List<VillagerEntity> residents = findResidents(world, pos);
+        if (residents.isEmpty()) return false;
+        startPunishment(world, player, residents);
+        return true;
     }
 
     public static boolean isPunishing(UUID playerId) {
@@ -87,29 +100,21 @@ public final class VillageOutrageSystem {
             }
 
             ServerWorld world = player.getServerWorld();
-            VillagerEntity nearest = null;
-            double nearestDistance = Double.MAX_VALUE;
+            if (now >= punishment.nextHit) {
+                for (UUID villagerId : punishment.residents) {
+                    if (world.getEntity(villagerId) instanceof VillagerEntity villager && villager.isAlive()) {
+                        villager.lookAtEntity(player, 30.0F, 30.0F);
+                        villager.getNavigation().startMovingTo(player, 1.15);
 
-            for (UUID villagerId : punishment.residents) {
-                if (world.getEntity(villagerId) instanceof VillagerEntity villager && villager.isAlive()) {
-                    villager.lookAtEntity(player, 30.0F, 30.0F);
-                    villager.getNavigation().startMovingTo(player, 1.15);
-
-                    double distance = villager.squaredDistanceTo(player);
-                    if (distance <= 16.0) {
-                        villager.swingHand(Hand.MAIN_HAND);
+                        double distance = villager.squaredDistanceTo(player);
+                        if (distance <= 16.0) {
+                            villager.swingHand(Hand.MAIN_HAND);
+                        }
+                        if (distance <= 6.25 && player.getHealth() > HEALTH_FLOOR) {
+                            float damage = Math.min(1.0F, player.getHealth() - HEALTH_FLOOR);
+                            player.damage(villager.getDamageSources().mobAttack(villager), damage);
+                        }
                     }
-                    if (distance < nearestDistance) {
-                        nearestDistance = distance;
-                        nearest = villager;
-                    }
-                }
-            }
-
-            if (nearest != null && now >= punishment.nextHit) {
-                if (nearestDistance <= 6.25 && player.getHealth() > HEALTH_FLOOR) {
-                    float damage = Math.min(1.0F, player.getHealth() - HEALTH_FLOOR);
-                    player.damage(nearest.getDamageSources().mobAttack(nearest), damage);
                 }
                 punishment.nextHit = now + 20L;
             }
