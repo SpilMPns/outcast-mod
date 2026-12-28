@@ -5,8 +5,7 @@
   "client": [
     "BipedCurlPoseMixin",
     "PlayerCurlPoseMixin",
-    "KeyboardInputLockMixin",
-    "ClientInteractionLockMixin"
+    "KeyboardInputLockMixin"
   ],
   "injectors": {
     "defaultRequire": 1
