@@ -53,12 +53,12 @@ public abstract class PlayerCurlPoseMixin {
 
         // Move the joints toward the center as the player curls up. Pivots are
         // assigned from fixed vanilla values every frame, so they cannot drift.
-        model.body.setPivot(0.0F, outcast$lerp(0.0F, 1.0F, curl), 0.0F);
-        model.head.setPivot(0.0F, outcast$lerp(0.0F, 2.2F, curl), outcast$lerp(0.0F, -1.7F, curl));
-        model.rightArm.setPivot(-5.0F, outcast$lerp(2.0F, 3.2F, curl), outcast$lerp(0.0F, -1.1F, curl));
-        model.leftArm.setPivot(5.0F, outcast$lerp(2.0F, 3.2F, curl), outcast$lerp(0.0F, -1.1F, curl));
-        model.rightLeg.setPivot(-1.9F, outcast$lerp(12.0F, 8.5F, curl), outcast$lerp(0.0F, -1.3F, curl));
-        model.leftLeg.setPivot(1.9F, outcast$lerp(12.0F, 8.5F, curl), outcast$lerp(0.0F, -1.3F, curl));
+        model.body.setPivot(0.0F, outcast$lerp(0.0F, 1.0F, curl) + 4.0F * curl, 0.0F);
+        model.head.setPivot(0.0F, outcast$lerp(0.0F, 2.2F, curl) + 4.0F * curl, outcast$lerp(0.0F, -1.7F, curl));
+        model.rightArm.setPivot(-5.0F, outcast$lerp(2.0F, 3.2F, curl) + 4.0F * curl, outcast$lerp(0.0F, -1.1F, curl));
+        model.leftArm.setPivot(5.0F, outcast$lerp(2.0F, 3.2F, curl) + 4.0F * curl, outcast$lerp(0.0F, -1.1F, curl));
+        model.rightLeg.setPivot(-1.9F, outcast$lerp(12.0F, 8.5F, curl) + 4.0F * curl, outcast$lerp(0.0F, -1.3F, curl));
+        model.leftLeg.setPivot(1.9F, outcast$lerp(12.0F, 8.5F, curl) + 4.0F * curl, outcast$lerp(0.0F, -1.3F, curl));
 
         // A compact defensive ball rather than the horizontal swimming/fall pose.
         model.body.pitch = outcast$lerp(model.body.pitch, -0.58F + breathe, curl);

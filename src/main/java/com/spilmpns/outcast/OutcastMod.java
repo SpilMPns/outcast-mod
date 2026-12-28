@@ -263,12 +263,14 @@ public final class OutcastMod implements ModInitializer {
                 session.requiredKicks = 4 + player.getRandom().nextInt(2);
             }
             player.setPose(EntityPose.SWIMMING);
+            player.calculateDimensions();
             player.sendMessage(Text.literal("Ты свернулся клубочком. Мобы тебя не тронут, пока ты не развернёшься."), true);
             freezeNearbyForCurl(player);
         } else {
             if (!CURLED_PLAYERS.remove(playerId)) return;
             EntityPose originalPose = CURL_ORIGINAL_POSES.remove(playerId);
             if (originalPose != null && !player.isTouchingWater() && !player.isInLava()) player.setPose(originalPose);
+            player.calculateDimensions();
             if (session != null) {
                 session.playerCurled = false;
                 if (!session.escalated) session.requiredKicks = 20;
