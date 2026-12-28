@@ -50,10 +50,10 @@ public final class TheftSystem {
         }
 
         ItemStack held = player.getStackInHand(hand);
-        if (!isChest(serverWorld, clicked)
+        BlockPos placementPos = clicked.offset(hit.getSide()).toImmutable();
+        if (!isChest(serverWorld, clicked) && !isChest(serverWorld, placementPos)
                 && (held.isOf(Blocks.CHEST.asItem()) || held.isOf(Blocks.TRAPPED_CHEST.asItem()))) {
-            PENDING.add(new PendingChest(serverWorld,
-                clicked.offset(hit.getSide()).toImmutable(), serverPlayer.getUuid()));
+            PENDING.add(new PendingChest(serverWorld, placementPos, serverPlayer.getUuid()));
         }
         return ActionResult.PASS;
     }
