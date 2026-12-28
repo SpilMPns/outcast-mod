@@ -21,7 +21,7 @@ public abstract class BipedCurlPoseMixin {
     @Shadow @Final public ModelPart rightLeg;
     @Shadow @Final public ModelPart leftLeg;
 
-    @Inject(method = "setAngles", at = @At("TAIL"))
+    @Inject(method = "method_17087", at = @At("TAIL"), remap = false)
     private void outcast$curlIntoBall(LivingEntity entity, float limbAngle, float limbDistance,
                                       float animationProgress, float headYaw, float headPitch,
                                       CallbackInfo ci) {
