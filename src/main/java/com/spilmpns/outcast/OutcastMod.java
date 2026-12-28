@@ -77,7 +77,7 @@ public final class OutcastMod implements ModInitializer {
 
     @Override
     public void onInitialize() {
-        LOGGER.info("OUTCAST 0.3.0 initializing");
+        LOGGER.info("OUTCAST 0.4.0 initializing");
         ModItems.initialize();
 
         UseBlockCallback.EVENT.register((player, world, hand, hitResult) -> {
@@ -168,7 +168,11 @@ public final class OutcastMod implements ModInitializer {
         return stack.isOf(Items.WHEAT_SEEDS)
             || stack.isOf(Items.CARROT)
             || stack.isOf(Items.POTATO)
-            || stack.isOf(Items.BEETROOT_SEEDS);
+            || stack.isOf(Items.BEETROOT_SEEDS)
+            || stack.isOf(Items.PUMPKIN_SEEDS)
+            || stack.isOf(Items.MELON_SEEDS)
+            || stack.isOf(Items.TORCHFLOWER_SEEDS)
+            || stack.isOf(Items.PITCHER_POD);
     }
 
     private static void processPlayerCrops(ServerWorld world) {
