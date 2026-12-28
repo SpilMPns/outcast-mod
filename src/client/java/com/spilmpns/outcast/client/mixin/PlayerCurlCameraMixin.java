@@ -14,7 +14,7 @@ public abstract class PlayerCurlCameraMixin {
     @Inject(method = "method_18381", at = @At("RETURN"), cancellable = true, remap = false)
     private void outcast$lowerCameraWhileSeated(EntityPose pose, CallbackInfoReturnable<Float> cir) {
         if ((Object) this instanceof ClientPlayerEntity && OutcastClient.isCurling()) {
-            cir.setReturnValue(cir.getReturnValue() - 0.5F);
+            cir.setReturnValue(cir.getReturnValue() - 1.5F);
         }
     }
 }
