@@ -1,0 +1,236 @@
+package com.spilmpns.outcast;
+
+import net.fabricmc.api.ModInitializer;
+import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
+import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.mob.MobEntity;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.text.Text;
+import net.minecraft.util.ActionResult;
+import net.minecraft.util.Formatting;
+import net.minecraft.util.math.Vec3d;
+import net.minecraft.util.math.random.Random;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+public final class OutcastMod implements ModInitializer {
+    public static final String MOD_ID = "outcast";
+    public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
+
+    private static final long MESSAGE_INTERVAL = 20L * 60L * 5L;
+    private static final long COOLDOWN = 20L * 60L;
+    private static final float HEALTH_FLOOR = 4.0F;
+
+    private static final Map<UUID, Long> NEXT_MESSAGE = new HashMap<>();
+    private static final Map<UUID, Long> NEXT_ATTEMPT = new HashMap<>();
+    private static final Map<UUID, Session> SESSIONS = new HashMap<>();
+
+    private static final String[] MINING_INSULTS = {
+        "Даже блоки устали от тебя.", "Руки прочь, немощь.", "Копаешь? Лучше бы не начинал.",
+        "Вот это производительность... нет.", "Поздравляем, ты сломал ещё один блок. И что?",
+        "Даже камень крепче твоей репутации.", "Тебе бы лопату доверить — и ту жалко.",
+        "Ещё один блок пал от твоей бесполезности.", "Мир заметил твою возню. И осуждает.",
+        "Ты называешь это добычей?", "Блок хотя бы выполнил свою задачу.",
+        "Продолжай. Всем очень смешно.", "Твои достижения впечатляют только тебя.",
+        "Опять занят ерундой.", "Даже шахта хочет, чтобы ты ушёл."
+    };
+
+    private static final String[] PHONE_MESSAGES = {
+        "[Житель] Ты снова здесь? Надоел.",
+        "[Скелет] Видели твою добычу. Сочувствуем инструменту.",
+        "[Лама] Не подходи. Это не просьба.",
+        "[Крипер] У тебя даже планов нормальных нет.",
+        "[Паук] Мы тут обсуждали тебя. Было неловко даже за тебя.",
+        "[Неизвестный] В деревне тебя помнят. К сожалению.",
+        "[Житель] Торговля закрыта. Причина очевидна.",
+        "[Зомби] Буу. Это всё, что ты заслужил."
+    };
+
+    private static final String[] CROWD_COMMENTS = {
+        "Смотри, опять он.", "Вот это зрелище!", "Кто-нибудь, снимите это.",
+        "Он даже не знает, что делать.", "Не вмешивайтесь, это представление."
+    };
+
+    @Override
+    public void onInitialize() {
+        LOGGER.info("OUTCAST 0.2.0 initializing");
+
+        PlayerBlockBreakEvents.AFTER.register((world, player, pos, state, blockEntity) -> {
+            if (!world.isClient() && player instanceof ServerPlayerEntity serverPlayer) {
+                String line = MINING_INSULTS[world.getRandom().nextInt(MINING_INSULTS.length)];
+                serverPlayer.sendMessage(Text.literal(line).formatted(Formatting.RED, Formatting.ITALIC), true);
+            }
+        });
+
+        AttackEntityCallback.EVENT.register((player, world, hand, target, hit) -> {
+            if (!world.isClient() && player instanceof ServerPlayerEntity serverPlayer) {
+                Session session = SESSIONS.get(serverPlayer.getUuid());
+                if (session != null && !session.escalated && target.getUuid().equals(session.bullyId)) {
+                    session.escalated = true;
+                    session.nextEscalation = serverPlayer.getServer().getTicks();
+                    serverPlayer.sendMessage(Text.literal("Они решили, что ты перешёл черту. Остальные мобы вмешиваются!")
+                        .formatted(Formatting.DARK_RED, Formatting.BOLD), false);
+                }
+            }
+            return ActionResult.PASS;
+        });
+
+        ServerTickEvents.END_SERVER_TICK.register(OutcastMod::tick);
+        ServerPlayerEvents.JOIN.register(player -> {
+            long now = player.getServer().getTicks();
+            NEXT_MESSAGE.put(player.getUuid(), now + MESSAGE_INTERVAL);
+            NEXT_ATTEMPT.put(player.getUuid(), now + 200L);
+        });
+        ServerPlayerEvents.LEAVE.register(player -> {
+            NEXT_MESSAGE.remove(player.getUuid());
+            NEXT_ATTEMPT.remove(player.getUuid());
+            SESSIONS.remove(player.getUuid());
+        });
+    }
+
+    private static void tick(MinecraftServer server) {
+        long now = server.getTicks();
+        for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList()) {
+            long messageAt = NEXT_MESSAGE.getOrDefault(player.getUuid(), now + MESSAGE_INTERVAL);
+            if (now >= messageAt) {
+                String message = PHONE_MESSAGES[Random.create().nextInt(PHONE_MESSAGES.length)];
+                player.sendMessage(Text.literal("📱 " + message).formatted(Formatting.LIGHT_PURPLE), false);
+                NEXT_MESSAGE.put(player.getUuid(), now + MESSAGE_INTERVAL);
+            }
+
+            if (now % 20L != 0L || player.isSpectator() || player.isCreative()) continue;
+
+            Session session = SESSIONS.get(player.getUuid());
+            if (session != null) {
+                tickSession(player, session, now);
+            } else if (now >= NEXT_ATTEMPT.getOrDefault(player.getUuid(), now + 1L)) {
+                startSession(player, now);
+            }
+        }
+    }
+
+    private static void startSession(ServerPlayerEntity player, long now) {
+        List<MobEntity> mobs = player.getWorld().getEntitiesByClass(
+            MobEntity.class, player.getBoundingBox().expand(10.0),
+            mob -> mob.isAlive() && !mob.isTeammate(player)
+        );
+        if (mobs.isEmpty()) {
+            NEXT_ATTEMPT.put(player.getUuid(), now + 100L);
+            return;
+        }
+
+        MobEntity bully = mobs.get(player.getRandom().nextInt(mobs.size()));
+        SESSIONS.put(player.getUuid(), new Session(bully.getUuid(), 4 + player.getRandom().nextInt(2), now));
+        NEXT_ATTEMPT.put(player.getUuid(), now + COOLDOWN);
+        player.sendMessage(Text.literal("Кажется, кто-то решил к тебе прицепиться...")
+            .formatted(Formatting.RED, Formatting.ITALIC), false);
+    }
+
+    private static void tickSession(ServerPlayerEntity player, Session session, long now) {
+        Entity entity = player.getServerWorld().getEntity(session.bullyId);
+        if (!(entity instanceof MobEntity bully) || !bully.isAlive() || now - session.startedAt > 600L) {
+            finish(player, now, "На этот раз от тебя отстали.");
+            return;
+        }
+
+        if (session.escalated) {
+            tickEscalation(player, session, now);
+            return;
+        }
+
+        List<MobEntity> observers = player.getWorld().getEntitiesByClass(
+            MobEntity.class, player.getBoundingBox().expand(8.0),
+            mob -> mob.isAlive() && !mob.getUuid().equals(bully.getUuid())
+        );
+        for (MobEntity observer : observers) observer.lookAtEntity(player, 20.0F, 20.0F);
+
+        if (player.isSneaking() && session.kicks >= 2) {
+            finish(player, now, "Ты свернулся и они потеряли интерес.");
+            return;
+        }
+
+        if (bully.squaredDistanceTo(player) > 4.0) {
+            bully.getNavigation().startMovingTo(player, 1.05);
+            bully.lookAtEntity(player, 30.0F, 30.0F);
+            return;
+        }
+
+        bully.getNavigation().stop();
+        if (now - session.lastKick < 20L) return;
+
+        session.lastKick = now;
+        session.kicks++;
+        Vec3d push = player.getPos().subtract(bully.getPos()).normalize().multiply(0.55);
+        player.setVelocity(player.getVelocity().add(push.x, 0.18, push.z));
+        player.velocityModified = true;
+
+        float safeDamage = Math.max(0.0F, player.getHealth() - HEALTH_FLOOR);
+        if (safeDamage > 0.0F) {
+            player.damage(bully.getDamageSources().mobAttack(bully), Math.min(1.0F, safeDamage));
+        }
+
+        if (!observers.isEmpty()) {
+            String comment = CROWD_COMMENTS[player.getRandom().nextInt(CROWD_COMMENTS.length)];
+            player.sendMessage(Text.literal("[Толпа] " + comment).formatted(Formatting.GRAY, Formatting.ITALIC), false);
+        }
+
+        if (session.kicks >= session.requiredKicks) {
+            finish(player, now, "Им наскучило. Следующий раз будет не скоро.");
+        }
+    }
+
+    private static void tickEscalation(ServerPlayerEntity player, Session session, long now) {
+        List<MobEntity> attackers = player.getWorld().getEntitiesByClass(
+            MobEntity.class, player.getBoundingBox().expand(10.0),
+            mob -> mob.isAlive() && !mob.isTeammate(player)
+        );
+        for (MobEntity mob : attackers) {
+            mob.getNavigation().startMovingTo(player, 1.15);
+            mob.lookAtEntity(player, 30.0F, 30.0F);
+        }
+
+        if (now - session.nextEscalation >= 20L && !attackers.isEmpty()) {
+            MobEntity attacker = attackers.get(player.getRandom().nextInt(attackers.size()));
+            if (attacker.squaredDistanceTo(player) <= 6.25) {
+                player.damage(attacker.getDamageSources().mobAttack(attacker), 2.0F);
+                Vec3d push = player.getPos().subtract(attacker.getPos()).normalize().multiply(0.7);
+                player.setVelocity(player.getVelocity().add(push.x, 0.22, push.z));
+                player.velocityModified = true;
+            }
+            session.nextEscalation = now;
+        }
+        if (!player.isAlive()) SESSIONS.remove(player.getUuid());
+    }
+
+    private static void finish(ServerPlayerEntity player, long now, String message) {
+        SESSIONS.remove(player.getUuid());
+        NEXT_ATTEMPT.put(player.getUuid(), now + COOLDOWN);
+        player.sendMessage(Text.literal(message).formatted(Formatting.GRAY), false);
+    }
+
+    private static final class Session {
+        private final UUID bullyId;
+        private final int requiredKicks;
+        private final long startedAt;
+        private int kicks;
+        private long lastKick;
+        private boolean escalated;
+        private long nextEscalation;
+
+        private Session(UUID bullyId, int requiredKicks, long startedAt) {
+            this.bullyId = bullyId;
+            this.requiredKicks = requiredKicks;
+            this.startedAt = startedAt;
+            this.lastKick = startedAt - 20L;
+        }
+    }
+}
