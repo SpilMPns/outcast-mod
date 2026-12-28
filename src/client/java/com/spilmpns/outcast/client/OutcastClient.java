@@ -92,6 +92,9 @@ public final class OutcastClient implements ClientModInitializer {
         ClientPlayNetworking.registerGlobalReceiver(RecordingStatePayload.ID, (payload, context) ->
             context.client().execute(() -> setRecordingLoop(payload.active()))
         );
+        ClientPlayNetworking.registerGlobalReceiver(com.spilmpns.outcast.PhoneNewsPayload.ID, (payload, context) ->
+            context.client().execute(() -> PhoneHistory.add(payload.message()))
+        );
         ClientPlayNetworking.registerGlobalReceiver(HumiliationStatusPayload.ID, (payload, context) ->
             context.client().execute(() -> {
                 if (payload.active()) urineEffects.put(payload.playerId(), new UrineEffect(payload.durationTicks(), payload.stage()));
