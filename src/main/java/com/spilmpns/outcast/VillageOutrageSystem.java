@@ -171,7 +171,7 @@ public final class VillageOutrageSystem {
         if (meetingPoints.isEmpty()) return List.of();
 
         BlockPos villageCenter = meetingPoints.stream()
-            .min(Comparator.comparingLong(point -> point.getSquaredDistance(pos)))
+            .min(Comparator.comparingDouble(point -> point.getSquaredDistance(pos)))
             .orElse(null);
         if (villageCenter == null || villageCenter.getSquaredDistance(pos)
                 > VILLAGE_RADIUS * VILLAGE_RADIUS) {
