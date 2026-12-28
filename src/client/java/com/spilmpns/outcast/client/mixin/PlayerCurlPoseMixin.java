@@ -40,7 +40,7 @@ public abstract class PlayerCurlPoseMixin {
                                          float animationProgress, float headYaw, float headPitch,
                                          CallbackInfo ci) {
         if (!(entity instanceof PlayerEntity)) return;
-        if (!OutcastClient.isCurling()) return;
+        if (!OutcastClient.isCurling((PlayerEntity) entity)) return;
 
         PlayerEntityModel model = (PlayerEntityModel)(Object)this;
 
