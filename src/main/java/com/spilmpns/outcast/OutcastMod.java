@@ -194,7 +194,7 @@ public final class OutcastMod implements ModInitializer {
                     );
                     for (MobEntity mob : joining) session.escalationMobIds.add(mob.getUuid());
                     session.escalationMobIds.add(session.bullyId);
-                    serverPlayer.sendMessage(Text.literal("Они решили, что ты перешёл черту. Остальные мобы вмешиваются!")
+                    serverPlayer.sendMessage(Text.literal("Фу он возомнил что может дать сдачи, А ТЕПЕРЬ ТО ЧТО?")
                         .formatted(Formatting.DARK_RED, Formatting.BOLD), false);
                 }
             }
@@ -673,6 +673,23 @@ public final class OutcastMod implements ModInitializer {
         if (!message.isBlank()) {
             player.sendMessage(Text.literal(message).formatted(Formatting.GRAY), false);
         }
+    }
+
+    public static Text getOutcastDeathMessage(ServerPlayerEntity player) {
+        Session session = SESSIONS.get(player.getUuid());
+        if (session == null || !session.escalated) return null;
+
+        Entity bully = null;
+        if (player.getServer() != null) {
+            for (ServerWorld world : player.getServer().getWorlds()) {
+                bully = world.getEntity(session.bullyId);
+                if (bully != null) break;
+            }
+        }
+        if (bully == null) return null;
+
+        return Text.literal(player.getName().getString() + " попытался/ась не стерпеть "
+            + bully.getType().getName().getString());
     }
 
     public static boolean isHarassmentSceneActive(ServerPlayerEntity player) {
