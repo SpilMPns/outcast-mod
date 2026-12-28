@@ -182,7 +182,7 @@ public final class OutcastMod implements ModInitializer {
             for (ServerPlayerEntity player : world.getPlayers()) {
                 if (isCurled(player)) {
                     Vec3d velocity = player.getVelocity();
-                    double downVelocity = player.isOnGround() ? 0.0 : Math.min(velocity.y, -0.08);
+                    double downVelocity = player.isOnGround() ? 0.0 : Math.min(velocity.y, -0.18);
                     player.setVelocity(0.0, downVelocity, 0.0);
                     player.velocityModified = true;
                     player.fallDistance = 0.0F;

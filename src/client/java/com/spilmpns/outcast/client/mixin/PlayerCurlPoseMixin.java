@@ -47,38 +47,42 @@ public abstract class PlayerCurlPoseMixin {
         BipedEntityModel<?> model = (BipedEntityModel<?>)(Object)this;
 
         float curl = OutcastClient.getCurlProgress();
-        if (player.isSwimming() && !player.isTouchingWater()) {
-            model.body.pitch = -1.5708F;
-            model.head.pitch = 0.12F;
-            model.rightArm.pitch = curl > 0.01F ? -1.15F : -0.35F;
-            model.leftArm.pitch = curl > 0.01F ? -1.15F : -0.35F;
-            model.rightArm.yaw = -0.15F;
-            model.leftArm.yaw = 0.15F;
-            model.rightArm.roll = curl > 0.01F ? 0.72F : 0.0F;
-            model.leftArm.roll = curl > 0.01F ? -0.72F : 0.0F;
-            model.rightLeg.pitch = curl > 0.01F ? -0.85F : 0.25F;
-            model.leftLeg.pitch = curl > 0.01F ? -0.85F : 0.25F;
-            outcast$syncSecondLayer((PlayerEntityModel)(Object)this);
-            return;
-        }
         if (curl <= 0.001F) return;
+
         float breathe = (float)Math.sin(animationProgress * 0.16F) * 0.025F * curl;
 
-        model.body.pitch = outcast$lerp(model.body.pitch, -1.12F + breathe, curl);
+        // Move the joints toward the center as the player curls up. Pivots are
+        // assigned from fixed vanilla values every frame, so they cannot drift.
+        model.body.setPivot(0.0F, outcast$lerp(0.0F, 1.0F, curl), 0.0F);
+        model.head.setPivot(0.0F, outcast$lerp(0.0F, 2.2F, curl), outcast$lerp(0.0F, -1.7F, curl));
+        model.rightArm.setPivot(-5.0F, outcast$lerp(2.0F, 3.2F, curl), outcast$lerp(0.0F, -1.1F, curl));
+        model.leftArm.setPivot(5.0F, outcast$lerp(2.0F, 3.2F, curl), outcast$lerp(0.0F, -1.1F, curl));
+        model.rightLeg.setPivot(-1.9F, outcast$lerp(12.0F, 8.5F, curl), outcast$lerp(0.0F, -1.3F, curl));
+        model.leftLeg.setPivot(1.9F, outcast$lerp(12.0F, 8.5F, curl), outcast$lerp(0.0F, -1.3F, curl));
 
-        model.head.pitch = outcast$lerp(model.head.pitch, 0.78F, curl);
+        // A compact defensive ball rather than the horizontal swimming/fall pose.
+        model.body.pitch = outcast$lerp(model.body.pitch, -0.58F + breathe, curl);
+        model.body.yaw = outcast$lerp(model.body.yaw, 0.0F, curl);
+        model.body.roll = outcast$lerp(model.body.roll, 0.0F, curl);
 
-        model.rightArm.pitch = outcast$lerp(model.rightArm.pitch, -2.35F, curl);
-        model.leftArm.pitch = outcast$lerp(model.leftArm.pitch, -2.35F, curl);
-        model.rightArm.yaw = outcast$lerp(model.rightArm.yaw, -0.48F, curl);
-        model.leftArm.yaw = outcast$lerp(model.leftArm.yaw, 0.48F, curl);
-        model.rightArm.roll = outcast$lerp(model.rightArm.roll, 0.78F, curl);
-        model.leftArm.roll = outcast$lerp(model.leftArm.roll, -0.78F, curl);
+        model.head.pitch = outcast$lerp(model.head.pitch, 0.88F, curl);
+        model.head.yaw = outcast$lerp(model.head.yaw, 0.0F, curl);
+        model.head.roll = outcast$lerp(model.head.roll, 0.0F, curl);
 
-        model.rightLeg.pitch = outcast$lerp(model.rightLeg.pitch, -1.92F + breathe * 0.4F, curl);
-        model.leftLeg.pitch = outcast$lerp(model.leftLeg.pitch, -1.92F - breathe * 0.4F, curl);
-        model.rightLeg.yaw = outcast$lerp(model.rightLeg.yaw, -0.30F, curl);
-        model.leftLeg.yaw = outcast$lerp(model.leftLeg.yaw, 0.30F, curl);
+        model.rightArm.pitch = outcast$lerp(model.rightArm.pitch, -1.72F, curl);
+        model.leftArm.pitch = outcast$lerp(model.leftArm.pitch, -1.72F, curl);
+        model.rightArm.yaw = outcast$lerp(model.rightArm.yaw, -0.62F, curl);
+        model.leftArm.yaw = outcast$lerp(model.leftArm.yaw, 0.62F, curl);
+        model.rightArm.roll = outcast$lerp(model.rightArm.roll, 0.55F, curl);
+        model.leftArm.roll = outcast$lerp(model.leftArm.roll, -0.55F, curl);
+
+        model.rightLeg.pitch = outcast$lerp(model.rightLeg.pitch, -1.48F, curl);
+        model.leftLeg.pitch = outcast$lerp(model.leftLeg.pitch, -1.48F, curl);
+        model.rightLeg.yaw = outcast$lerp(model.rightLeg.yaw, -0.28F, curl);
+        model.leftLeg.yaw = outcast$lerp(model.leftLeg.yaw, 0.28F, curl);
+        model.rightLeg.roll = outcast$lerp(model.rightLeg.roll, -0.08F, curl);
+        model.leftLeg.roll = outcast$lerp(model.leftLeg.roll, 0.08F, curl);
+
         outcast$syncSecondLayer((PlayerEntityModel)(Object)this);
     }
 }
