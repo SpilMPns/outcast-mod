@@ -25,6 +25,20 @@ public abstract class PlayerCurlPoseMixin {
         model.rightPants.copyTransform(model.rightLeg);
     }
 
+    @Inject(method = "method_17087", at = @At("HEAD"), remap = false)
+    private void outcast$resetCustomPivots(LivingEntity entity, float limbAngle, float limbDistance,
+                                           float animationProgress, float headYaw, float headPitch,
+                                           CallbackInfo ci) {
+        if (!(entity instanceof PlayerEntity)) return;
+        BipedEntityModel<?> model = (BipedEntityModel<?>)(Object)this;
+        model.body.setPivot(0.0F, 0.0F, 0.0F);
+        model.head.setPivot(0.0F, 0.0F, 0.0F);
+        model.rightArm.setPivot(-5.0F, 2.0F, 0.0F);
+        model.leftArm.setPivot(5.0F, 2.0F, 0.0F);
+        model.rightLeg.setPivot(-1.9F, 12.0F, 0.0F);
+        model.leftLeg.setPivot(1.9F, 12.0F, 0.0F);
+    }
+
     @Inject(method = "method_17087", at = @At("TAIL"), remap = false)
     private void outcast$applyPlayerPose(LivingEntity entity, float limbAngle, float limbDistance,
                                          float animationProgress, float headYaw, float headPitch,
@@ -51,12 +65,8 @@ public abstract class PlayerCurlPoseMixin {
         float breathe = (float)Math.sin(animationProgress * 0.16F) * 0.025F * curl;
 
         model.body.pitch = outcast$lerp(model.body.pitch, -1.12F + breathe, curl);
-        model.body.pivotY = outcast$lerp(model.body.pivotY, 1.8F, curl);
-        model.body.pivotZ = outcast$lerp(model.body.pivotZ, 1.1F, curl);
 
         model.head.pitch = outcast$lerp(model.head.pitch, 0.78F, curl);
-        model.head.pivotY = outcast$lerp(model.head.pivotY, 2.4F, curl);
-        model.head.pivotZ = outcast$lerp(model.head.pivotZ, -1.4F, curl);
 
         model.rightArm.pitch = outcast$lerp(model.rightArm.pitch, -2.35F, curl);
         model.leftArm.pitch = outcast$lerp(model.leftArm.pitch, -2.35F, curl);
@@ -64,19 +74,11 @@ public abstract class PlayerCurlPoseMixin {
         model.leftArm.yaw = outcast$lerp(model.leftArm.yaw, 0.48F, curl);
         model.rightArm.roll = outcast$lerp(model.rightArm.roll, 0.78F, curl);
         model.leftArm.roll = outcast$lerp(model.leftArm.roll, -0.78F, curl);
-        model.rightArm.pivotY = outcast$lerp(model.rightArm.pivotY, 2.6F, curl);
-        model.leftArm.pivotY = outcast$lerp(model.leftArm.pivotY, 2.6F, curl);
-        model.rightArm.pivotZ = outcast$lerp(model.rightArm.pivotZ, -1.0F, curl);
-        model.leftArm.pivotZ = outcast$lerp(model.leftArm.pivotZ, -1.0F, curl);
 
         model.rightLeg.pitch = outcast$lerp(model.rightLeg.pitch, -1.92F + breathe * 0.4F, curl);
         model.leftLeg.pitch = outcast$lerp(model.leftLeg.pitch, -1.92F - breathe * 0.4F, curl);
         model.rightLeg.yaw = outcast$lerp(model.rightLeg.yaw, -0.30F, curl);
         model.leftLeg.yaw = outcast$lerp(model.leftLeg.yaw, 0.30F, curl);
-        model.rightLeg.pivotY = outcast$lerp(model.rightLeg.pivotY, 9.0F, curl);
-        model.leftLeg.pivotY = outcast$lerp(model.leftLeg.pivotY, 9.0F, curl);
-        model.rightLeg.pivotZ = outcast$lerp(model.rightLeg.pivotZ, -1.2F, curl);
-        model.leftLeg.pivotZ = outcast$lerp(model.leftLeg.pivotZ, -1.2F, curl);
         outcast$syncSecondLayer((PlayerEntityModel)(Object)this);
     }
 }

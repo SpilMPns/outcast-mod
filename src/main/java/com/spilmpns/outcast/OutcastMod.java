@@ -187,7 +187,10 @@ public final class OutcastMod implements ModInitializer {
                     player.velocityModified = true;
                     player.fallDistance = 0.0F;
                     player.setSprinting(false);
-                    freezeNearbyForCurl(player);
+                    Session activeSession = SESSIONS.get(player.getUuid());
+                    if (activeSession == null || !activeSession.escalated) {
+                        freezeNearbyForCurl(player);
+                    }
                 } else if (isSessionLocked(player) && !isForcedApproach(player)) {
                     player.setVelocity(Vec3d.ZERO);
                     player.velocityModified = true;
@@ -216,6 +219,23 @@ public final class OutcastMod implements ModInitializer {
             if (!hasPhone) {
                 player.giveItemStack(new ItemStack(ModItems.PHONE));
             }
+        });
+        ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> {
+            UUID playerId = oldPlayer.getUuid();
+            restoreCurlMobs(newPlayer.getServer(), playerId);
+            Session oldSession = SESSIONS.remove(playerId);
+            if (oldSession != null && newPlayer.getServer() != null) {
+                restoreObserverHands(newPlayer.getServer(), oldSession);
+                restoreMobStates(newPlayer.getServer(), oldSession);
+            }
+            CURLED_PLAYERS.remove(playerId);
+            CURL_ORIGINAL_POSES.remove(playerId);
+            CURL_FROZEN_MOBS.remove(playerId);
+            newPlayer.setPose(EntityPose.STANDING);
+            newPlayer.setVelocity(Vec3d.ZERO);
+            newPlayer.fallDistance = 0.0F;
+            ServerPlayNetworking.send(newPlayer, new HarassmentStatePayload(false));
+            NEXT_ATTEMPT.put(playerId, newPlayer.getServer().getTicks() + COOLDOWN);
         });
         ServerPlayerEvents.LEAVE.register(player -> {
             NEXT_MESSAGE.remove(player.getUuid());
@@ -270,7 +290,12 @@ public final class OutcastMod implements ModInitializer {
             mob -> mob.isAlive() && !mob.isTeammate(player)
         );
         if (session != null) {
-            for (MobEntity mob : mobs) freezeMob(mob, session);
+            // Escalation is intentionally allowed to continue while curled.
+            if (session.escalated) return;
+            for (MobEntity mob : mobs) {
+                // The selected bully must finish its already-started solo beating.
+                if (!mob.getUuid().equals(session.bullyId)) freezeMob(mob, session);
+            }
             return;
         }
         Map<UUID, Boolean> frozen = CURL_FROZEN_MOBS.computeIfAbsent(player.getUuid(), id -> new HashMap<>());
@@ -410,16 +435,13 @@ public final class OutcastMod implements ModInitializer {
 
     private static void tickSession(ServerPlayerEntity player, Session session, long now) {
         if (session.escalated) {
-            if (isCurled(player)) {
-                freezeNearbyForCurl(player);
-                return;
-            }
+            // Group escalation continues even when the player curls up.
             tickEscalation(player, session, now);
             return;
         }
         if (isCurled(player) || session.playerCurled) {
+            // Freeze bystanders, not the active bully: it must finish 4-5 kicks.
             freezeNearbyForCurl(player);
-            return;
         }
 
         if (!session.forcedApproach) {

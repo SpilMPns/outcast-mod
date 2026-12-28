@@ -46,6 +46,16 @@ public final class OutcastClient implements ClientModInitializer {
                 curlProgress = 0.0F;
                 return;
             }
+            if (client.player.isDead()) {
+                if (curling && ClientPlayNetworking.canSend(CurlPayload.ID)) {
+                    ClientPlayNetworking.send(new CurlPayload(false));
+                }
+                curling = false;
+                previousCurlKey = curlKey.isPressed();
+                harassmentActive = false;
+                curlProgress = 0.0F;
+                return;
+            }
             float targetCurl = curling ? 1.0F : 0.0F;
             curlProgress += (targetCurl - curlProgress) * 0.18F;
             if (Math.abs(targetCurl - curlProgress) < 0.01F) curlProgress = targetCurl;
