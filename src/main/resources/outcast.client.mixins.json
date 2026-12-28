@@ -5,6 +5,7 @@
   "client": [
     "BipedCurlPoseMixin",
     "PlayerCurlPoseMixin",
+    "PlayerCurlCameraMixin",
     "KeyboardInputLockMixin"
   ],
   "injectors": {
