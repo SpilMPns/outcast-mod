@@ -32,8 +32,10 @@ import org.slf4j.LoggerFactory;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 public final class OutcastMod implements ModInitializer {
@@ -128,6 +130,14 @@ public final class OutcastMod implements ModInitializer {
                 if (session != null && !session.escalated && target.getUuid().equals(session.bullyId)) {
                     session.escalated = true;
                     session.nextEscalation = serverPlayer.getServer().getTicks();
+                    List<MobEntity> joining = serverPlayer.getWorld().getEntitiesByClass(
+                        MobEntity.class, serverPlayer.getBoundingBox().expand(16.0),
+                        mob -> mob.isAlive() && !mob.isTeammate(serverPlayer)
+                    );
+                    for (MobEntity mob : joining) {
+                        session.escalationMobIds.add(mob.getUuid());
+                    }
+                    session.escalationMobIds.add(session.bullyId);
                     serverPlayer.sendMessage(Text.literal("Они решили, что ты перешёл черту. Остальные мобы вмешиваются!")
                         .formatted(Formatting.DARK_RED, Formatting.BOLD), false);
                 }
@@ -340,20 +350,40 @@ public final class OutcastMod implements ModInitializer {
     }
 
     private static void tickEscalation(ServerPlayerEntity player, Session session, long now) {
-        List<MobEntity> attackers = player.getWorld().getEntitiesByClass(
-            MobEntity.class, player.getBoundingBox().expand(10.0),
+        ServerWorld world = player.getServerWorld();
+
+        // Keep the original crowd involved even after the player moves away from
+        // the initial 10-block harassment area. New mobs can join the pursuit.
+        List<MobEntity> newcomers = world.getEntitiesByClass(
+            MobEntity.class, player.getBoundingBox().expand(16.0),
             mob -> mob.isAlive() && !mob.isTeammate(player)
         );
-        for (MobEntity mob : attackers) {
+        for (MobEntity mob : newcomers) {
+            session.escalationMobIds.add(mob.getUuid());
+        }
+
+        List<MobEntity> attackers = new ArrayList<>();
+        for (UUID mobId : session.escalationMobIds) {
+            Entity entity = world.getEntity(mobId);
+            if (!(entity instanceof MobEntity mob) || !mob.isAlive()) continue;
+
             mob.setTarget(player);
             mob.getNavigation().startMovingTo(player, 1.15);
             mob.lookAtEntity(player, 30.0F, 30.0F);
+            attackers.add(mob);
         }
 
         if (now - session.nextEscalation >= 20L && !attackers.isEmpty()) {
-            MobEntity attacker = MobBehaviorSystem.chooseEscalationAttacker(attackers, player.getRandom());
-            double attackRange = MobBehaviorSystem.isBoss(attacker) ? 12.25 : 6.25;
-            if (attacker.squaredDistanceTo(player) <= attackRange) {
+            List<MobEntity> inRange = new ArrayList<>();
+            for (MobEntity mob : attackers) {
+                double range = MobBehaviorSystem.isBoss(mob) ? 12.25 : 6.25;
+                if (mob.squaredDistanceTo(player) <= range) {
+                    inRange.add(mob);
+                }
+            }
+
+            if (!inRange.isEmpty()) {
+                MobEntity attacker = MobBehaviorSystem.chooseEscalationAttacker(inRange, player.getRandom());
                 float damage = MobBehaviorSystem.isBoss(attacker) ? 3.0F : 2.0F;
                 player.damage(attacker.getDamageSources().mobAttack(attacker), damage);
                 Vec3d push = player.getPos().subtract(attacker.getPos()).normalize().multiply(0.7);
@@ -362,6 +392,7 @@ public final class OutcastMod implements ModInitializer {
             }
             session.nextEscalation = now;
         }
+
         if (!player.isAlive()) finish(player, session, now, "");
     }
 
@@ -389,6 +420,7 @@ public final class OutcastMod implements ModInitializer {
         private boolean playerCurled;
         private boolean theftChecked;
         private long nextEscalation;
+        private final Set<UUID> escalationMobIds = new HashSet<>();
         private final Map<UUID, ItemStack> originalObserverHands = new HashMap<>();
 
         private Session(UUID bullyId, int requiredKicks, long startedAt) {
