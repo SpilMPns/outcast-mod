@@ -9,11 +9,11 @@ OUTCAST makes the world treat the player as an outcast: mobs harass the player, 
 - Every nearby `MobEntity` can be selected as the active bully; there is one active bully per player.
 - The active bully approaches, performs 4–5 kick attempts, and receives a species-family-specific taunt in chat. Unlisted and future mob types use a generic profile.
 - Nearby mobs watch the event, temporarily hold a phone when possible, and add their own species-family-specific crowd comments.
-- Llamas, including trader llamas, spit at nearby players using the vanilla spit routine.
+- Llamas, including trader llamas, spit at nearby players through Minecraft's built-in `RangedAttackMob.shootAt` method.
 - Ender Dragon, Wither, and Warden are prioritized during escalation.
 - The player's defensive curled pose targets `PlayerEntityModel` directly, rather than relying on the base biped model's overridden method.
 - Biped mobs that use the base biped angle method get a best-effort kick-leg animation.
-- Mixin method selectors use the Minecraft 1.21.1 intermediary identifiers directly; their configs no longer depend on a client refmap being generated under a mismatched name.
+- The unnecessary common Mixin was removed: llama behavior uses the public vanilla ranged-attack API, leaving only the client-side pose Mixins.
 - A theft knockdown has an explicit timer, restores the prior swimming state more carefully, and is cleared if the player dies.
 - If the bully already has an item in its main hand, it tries its offhand before dropping the stolen item.
 - The second villager hit escalates punishment only when the target belongs to the currently active village crowd.
@@ -40,7 +40,7 @@ OUTCAST makes the world treat the player as an outcast: mobs harass the player, 
 - Only chests placed through normal player block placement are registered. Generated, command-placed, and pre-existing chests are not automatically claimed.
 - Crop ownership is limited to supported vanilla crops and planting items.
 - Phone history is stored locally on the client and is not synchronized between computers.
-- GitHub Actions verifies compilation, JAR structure, mixin configs, and intermediary selectors. It does not replace a live Minecraft launch and gameplay test.
+- GitHub Actions verifies compilation, JAR structure, client Mixin registration, and the llama ranged-attack call. It does not replace a live Minecraft launch and gameplay test.
 
 ## Build
 

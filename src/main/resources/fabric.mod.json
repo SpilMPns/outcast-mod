@@ -4,15 +4,25 @@
   "version": "${version}",
   "name": "OUTCAST",
   "description": "The world treats you like an outcast.",
-  "authors": ["SpilMPns"],
-  "contact": { "sources": "https://github.com/SpilMPns/outcast-mod" },
+  "authors": [
+    "SpilMPns"
+  ],
+  "contact": {
+    "sources": "https://github.com/SpilMPns/outcast-mod"
+  },
   "license": "MIT",
   "environment": "*",
   "entrypoints": {
-    "main": ["com.spilmpns.outcast.OutcastMod"],
-    "client": ["com.spilmpns.outcast.client.OutcastClient"]
+    "main": [
+      "com.spilmpns.outcast.OutcastMod"
+    ],
+    "client": [
+      "com.spilmpns.outcast.client.OutcastClient"
+    ]
   },
-  "mixins": ["outcast.mixins.json", "outcast.client.mixins.json"],
+  "mixins": [
+    "outcast.client.mixins.json"
+  ],
   "depends": {
     "fabricloader": ">=0.16.0",
     "minecraft": "~1.21.1",

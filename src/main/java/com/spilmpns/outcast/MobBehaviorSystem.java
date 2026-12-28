@@ -1,6 +1,5 @@
 package com.spilmpns.outcast;
 
-import com.spilmpns.outcast.mixin.LlamaSpitInvoker;
 import net.minecraft.entity.boss.dragon.EnderDragonEntity;
 import net.minecraft.entity.boss.WitherEntity;
 import net.minecraft.entity.mob.MobEntity;
@@ -61,7 +60,7 @@ public final class MobBehaviorSystem {
 
             for (LlamaEntity llama : llamas) {
                 llama.lookAtEntity(player, 45.0F, 45.0F);
-                ((LlamaSpitInvoker) llama).outcast$spitAt(player);
+                llama.shootAt(player, 1.0F);
                 NEXT_LLAMA_SPIT.put(llama.getUuid(), now + LLAMA_SPIT_COOLDOWN);
             }
         }
