@@ -29,7 +29,7 @@ OUTCAST turns the world into a hostile place for the player. The mod is built ar
 - Only chests placed through normal player block placement are registered as player-owned. Existing/generated/command-placed chests are not automatically claimed; double-chest edge cases need in-game testing.
 - Chest thieves currently require an empty main hand and take one item per cooldown. Their behavior needs in-game balance testing.
 - Crop ownership is limited to the supported farmland crops above; it does not yet cover every plantable block in Minecraft.
-- Phone history is stored locally on the client and is not synchronized between computers. The interface currently shows the latest visible messages without a full scrollable history view.
+- Phone history is stored locally on the client and is not synchronized between computers. The notification history can be scrolled with the mouse wheel.
 - CI confirms compilation and artifact creation, not that every mechanic has been verified in a live Minecraft session.
 
 ## Build

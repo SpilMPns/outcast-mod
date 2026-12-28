@@ -10,6 +10,7 @@ import java.util.List;
 
 public final class PhoneScreen extends Screen {
     private boolean showingNotifications;
+    private int scrollOffset;
 
     public PhoneScreen() {
         super(Text.literal("Грязный телефон"));
@@ -29,6 +30,7 @@ public final class PhoneScreen extends Screen {
         } else {
             this.addDrawableChild(ButtonWidget.builder(Text.literal("Назад"), button -> {
                 showingNotifications = false;
+                scrollOffset = 0;
                 clearAndInit();
             }).dimensions(this.width / 2 - buttonWidth / 2, this.height - 42, buttonWidth, 20).build());
         }
@@ -55,13 +57,20 @@ public final class PhoneScreen extends Screen {
                     this.width / 2, top + 55, 0xAAAAAA
                 );
             } else {
-                int visible = Math.min(messages.size(), Math.max(1, (panelHeight - 78) / 13));
-                int start = messages.size() - visible;
-                for (int i = 0; i < visible; i++) {
-                    String line = messages.get(start + i);
+                int visible = Math.min(messages.size(), Math.max(1, (panelHeight - 92) / 13));
+                int maxOffset = Math.max(0, messages.size() - visible);
+                scrollOffset = Math.min(scrollOffset, maxOffset);
+                int end = messages.size() - scrollOffset;
+                int start = Math.max(0, end - visible);
+                for (int i = start; i < end; i++) {
+                    String line = messages.get(i);
                     if (line.length() > 44) line = line.substring(0, 41) + "...";
-                    context.drawTextWithShadow(this.textRenderer, line, left + 12, top + 40 + i * 13, 0xE0E0E0);
+                    context.drawTextWithShadow(this.textRenderer, line, left + 12, top + 40 + (i - start) * 13, 0xE0E0E0);
                 }
+                context.drawTextWithShadow(
+                    this.textRenderer, Text.literal("Колесо мыши — прокрутка"),
+                    left + 12, top + panelHeight - 24, 0x888888
+                );
             }
         } else {
             context.drawCenteredTextWithShadow(
@@ -71,6 +80,20 @@ public final class PhoneScreen extends Screen {
         }
 
         super.render(context, mouseX, mouseY, delta);
+    }
+
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
+        if (showingNotifications) {
+            List<String> messages = PhoneHistory.getMessages();
+            int panelHeight = Math.min(250, this.height - 24);
+            int visible = Math.max(1, (panelHeight - 92) / 13);
+            int maxOffset = Math.max(0, messages.size() - visible);
+            scrollOffset = Math.max(0, Math.min(maxOffset,
+                scrollOffset + (verticalAmount > 0 ? 3 : verticalAmount < 0 ? -3 : 0)));
+            return true;
+        }
+        return super.mouseScrolled(mouseX, mouseY, horizontalAmount, verticalAmount);
     }
 
     @Override
