@@ -38,3 +38,15 @@ java {
     sourceCompatibility = JavaVersion.VERSION_21
     targetCompatibility = JavaVersion.VERSION_21
 }
+
+
+loom {
+    splitEnvironmentSourceSets()
+
+    mods {
+        "outcast" {
+            sourceSet sourceSets.main
+            sourceSet sourceSets.client
+        }
+    }
+}
