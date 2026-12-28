@@ -12,6 +12,7 @@
     "main": ["com.spilmpns.outcast.OutcastMod"],
     "client": ["com.spilmpns.outcast.client.OutcastClient"]
   },
+  "mixins": ["outcast.client.mixins.json"],
   "depends": {
     "fabricloader": ">=0.16.0",
     "minecraft": "~1.21.1",
