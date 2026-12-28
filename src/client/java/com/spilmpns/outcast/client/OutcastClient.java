@@ -20,12 +20,10 @@ public final class OutcastClient implements ClientModInitializer {
     private static boolean previousCurlKey;
     private static boolean curling;
     private static boolean harassmentActive;
-    private static float curlProgress;
 
     public static boolean isCurling() { return curling; }
     public static boolean isHarassmentActive() { return harassmentActive; }
     public static boolean isMovementLocked() { return harassmentActive || curling; }
-    public static float getCurlProgress() { return curlProgress; }
     public static void setHarassmentActive(boolean active) {
         harassmentActive = active;
     }
@@ -43,7 +41,6 @@ public final class OutcastClient implements ClientModInitializer {
                 previousCurlKey = false;
                 curling = false;
                 harassmentActive = false;
-                curlProgress = 0.0F;
                 return;
             }
             if (client.player.isDead()) {
@@ -53,12 +50,8 @@ public final class OutcastClient implements ClientModInitializer {
                 curling = false;
                 previousCurlKey = curlKey.isPressed();
                 harassmentActive = false;
-                curlProgress = 0.0F;
                 return;
             }
-            float targetCurl = curling ? 1.0F : 0.0F;
-            curlProgress += (targetCurl - curlProgress) * 0.18F;
-            if (Math.abs(targetCurl - curlProgress) < 0.01F) curlProgress = targetCurl;
 
             boolean pressed = curlKey.isPressed();
             if (pressed != previousCurlKey) {
