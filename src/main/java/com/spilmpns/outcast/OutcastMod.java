@@ -163,9 +163,9 @@ public final class OutcastMod implements ModInitializer {
                     session.escalated = true;
                     session.nextEscalation = serverPlayer.getServer().getTicks();
                     restoreMobStates(serverPlayer.getServer(), session);
-                    // A stale held curl key must not trap the player in the seated pose.
-                    if (isCurled(serverPlayer)) setCurlState(serverPlayer, false);
-                    ServerPlayNetworking.send(serverPlayer, new HarassmentStatePayload(false, true));
+                    // The crowd escalation is a forced surrender: curl up and stay still until death.
+                    setCurlState(serverPlayer, true);
+                    ServerPlayNetworking.send(serverPlayer, new HarassmentStatePayload(false, false, true));
                     List<MobEntity> joining = serverPlayer.getWorld().getEntitiesByClass(
                         MobEntity.class, serverPlayer.getBoundingBox().expand(16.0),
                         mob -> mob.isAlive() && !mob.isTeammate(serverPlayer)
@@ -267,7 +267,9 @@ public final class OutcastMod implements ModInitializer {
             // Keep the player upright in the world collision system; the client model supplies the seated curl pose.
             player.setPose(EntityPose.CROUCHING);
             player.calculateDimensions();
-            player.sendMessage(Text.literal("Ты свернулся клубочком. Мобы тебя не тронут, пока ты не развернёшься."), true);
+            player.sendMessage(Text.literal(session != null && session.escalated
+                ? "Ты свернулся клубочком и больше не можешь сопротивляться."
+                : "Ты свернулся клубочком. Мобы тебя не тронут, пока ты не развернёшься."), true);
             pacifyNearbyForCurl(player);
         } else {
             if (!CURLED_PLAYERS.remove(playerId)) return;
