@@ -1,7 +1,10 @@
 package com.spilmpns.outcast;
 
 import net.minecraft.block.BlockState;
-import net.minecraft.block.CropBlock;
+import net.minecraft.registry.tag.BlockTags;
+import net.minecraft.world.poi.PointOfInterest;
+import net.minecraft.world.poi.PointOfInterestStorage;
+import net.minecraft.world.poi.PointOfInterestTypes;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.entity.passive.VillagerEntity;
 import net.minecraft.server.MinecraftServer;
@@ -16,6 +19,7 @@ import net.minecraft.world.Heightmap;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Iterator;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -23,11 +27,9 @@ import java.util.UUID;
 public final class VillageOutrageSystem {
     private static final double VILLAGE_RADIUS = 24.0;
     private static final long PUNISHMENT_DURATION = 160L;
-    private static final long PUNISHMENT_COOLDOWN = 2400L;
     private static final float HEALTH_FLOOR = 4.0F;
 
     private static final Map<UUID, Punishment> ACTIVE = new HashMap<>();
-    private static final Map<UUID, Long> NEXT_ALLOWED = new HashMap<>();
 
     private VillageOutrageSystem() {}
 
@@ -46,7 +48,7 @@ public final class VillageOutrageSystem {
         List<VillagerEntity> residents = findResidents(world, pos);
         if (residents.isEmpty()) return true;
 
-        boolean crop = state.getBlock() instanceof CropBlock;
+        boolean crop = state.isIn(BlockTags.CROPS);
         boolean chest = state.isOf(net.minecraft.block.Blocks.CHEST)
             || state.isOf(net.minecraft.block.Blocks.TRAPPED_CHEST);
         if (crop) {
@@ -64,7 +66,19 @@ public final class VillageOutrageSystem {
     }
 
     public static boolean onChestAccess(ServerWorld world, ServerPlayerEntity player, BlockPos pos) {
+        if (player.isCreative() || player.isSpectator()) return false;
         if (ChestOwnershipState.get(world).isOwned(pos)) return false;
+        List<VillagerEntity> residents = findResidents(world, pos);
+        if (residents.isEmpty()) return false;
+        startPunishment(world, player, residents);
+        return true;
+    }
+
+    public static boolean onCropAccess(ServerWorld world, ServerPlayerEntity player, BlockPos pos) {
+        if (player.isCreative() || player.isSpectator()
+                || CropOwnershipState.get(world).getOwnedCrops().containsKey(pos)) {
+            return false;
+        }
         List<VillagerEntity> residents = findResidents(world, pos);
         if (residents.isEmpty()) return false;
         startPunishment(world, player, residents);
@@ -77,7 +91,6 @@ public final class VillageOutrageSystem {
 
     public static void clear(UUID playerId) {
         ACTIVE.remove(playerId);
-        NEXT_ALLOWED.remove(playerId);
     }
 
     public static void tick(MinecraftServer server) {
@@ -126,9 +139,7 @@ public final class VillageOutrageSystem {
         UUID playerId = player.getUuid();
         long now = world.getServer().getTicks();
 
-        if (ACTIVE.containsKey(playerId) || now < NEXT_ALLOWED.getOrDefault(playerId, 0L)) {
-            return;
-        }
+        if (ACTIVE.containsKey(playerId)) return;
 
         double centerX = 0.0;
         double centerZ = 0.0;
@@ -147,13 +158,29 @@ public final class VillageOutrageSystem {
             .formatted(net.minecraft.util.Formatting.DARK_RED, net.minecraft.util.Formatting.BOLD), false);
 
         ACTIVE.put(playerId, new Punishment(residentIds, now + PUNISHMENT_DURATION, now + 20L));
-        NEXT_ALLOWED.put(playerId, now + PUNISHMENT_COOLDOWN);
     }
 
     private static List<VillagerEntity> findResidents(ServerWorld world, BlockPos pos) {
+        List<BlockPos> meetingPoints = world.getPointOfInterestStorage().getInCircle(
+            type -> type.matchesKey(PointOfInterestTypes.MEETING),
+            pos,
+            (int) VILLAGE_RADIUS,
+            PointOfInterestStorage.OccupationStatus.ANY
+        ).map(PointOfInterest::getPos).toList();
+
+        if (meetingPoints.isEmpty()) return List.of();
+
+        BlockPos villageCenter = meetingPoints.stream()
+            .min(Comparator.comparingLong(point -> point.getSquaredDistance(pos)))
+            .orElse(null);
+        if (villageCenter == null || villageCenter.getSquaredDistance(pos)
+                > VILLAGE_RADIUS * VILLAGE_RADIUS) {
+            return List.of();
+        }
+
         return world.getEntitiesByClass(
             VillagerEntity.class,
-            new Box(pos).expand(VILLAGE_RADIUS),
+            new Box(villageCenter).expand(32.0),
             VillagerEntity::isAlive
         );
     }

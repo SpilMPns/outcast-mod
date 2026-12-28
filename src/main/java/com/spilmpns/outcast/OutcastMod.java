@@ -7,7 +7,6 @@ import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
 import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.fabricmc.fabric.api.event.player.UseEntityCallback;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
-import net.minecraft.block.CropBlock;
 import net.minecraft.block.Blocks;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.mob.MobEntity;
@@ -15,6 +14,7 @@ import net.minecraft.entity.passive.WanderingTraderEntity;
 import net.minecraft.entity.passive.VillagerEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
+import net.minecraft.registry.tag.BlockTags;
 import net.minecraft.util.Hand;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ServerPlayerEntity;
@@ -69,7 +69,15 @@ public final class OutcastMod implements ModInitializer {
         "[Паук] Мы тут обсуждали тебя. Было неловко даже за тебя.",
         "[Неизвестный] В деревне тебя помнят. К сожалению.",
         "[Житель] Торговля закрыта. Причина очевидна.",
-        "[Зомби] Буу. Это всё, что ты заслужил."
+        "[Зомби] Буу. Это всё, что ты заслужил.",
+        "[Неизвестный] Мы знаем, где ты прячешь свои сундуки. Не расслабляйся.",
+        "[Житель] У нас есть свидетели того, что ты сделал в деревне.",
+        "[Скелет] Отдай найденные ресурсы — и мы забудем о твоём тайнике.",
+        "[Неизвестный] Ещё раз появишься у деревни — увидишь, как быстро все соберутся.",
+        "[Паук] Мы сохранили запись твоего позора. Она уже у всех.",
+        "[Житель] Верни украденное. У нас достаточно доказательств.",
+        "[Лама] Думаешь, спрятался? За тобой наблюдают.",
+        "[Неизвестный] Последнее предупреждение: твои вещи больше не в безопасности."
     };
 
     private static final String[] CROWD_COMMENTS = {
@@ -190,7 +198,7 @@ public final class OutcastMod implements ModInitializer {
         while (pendingIterator.hasNext()) {
             PendingCrop pending = pendingIterator.next();
             if (pending.world != world) continue;
-            if (world.getBlockState(pending.pos).getBlock() instanceof CropBlock) {
+            if (world.getBlockState(pending.pos).isIn(BlockTags.CROPS)) {
                 CropOwnershipState.get(world).claim(pending.pos, pending.owner);
             }
             pendingIterator.remove();
@@ -199,14 +207,17 @@ public final class OutcastMod implements ModInitializer {
         if (world.getServer().getTicks() % 20L != 0L) return;
 
         CropOwnershipState ownership = CropOwnershipState.get(world);
+        Set<UUID> assignedMobs = new HashSet<>();
+
         for (BlockPos cropPos : ownership.getOwnedCrops().keySet()) {
-            if (!(world.getBlockState(cropPos).getBlock() instanceof CropBlock)) {
+            if (!world.getBlockState(cropPos).isIn(BlockTags.CROPS)) {
                 ownership.remove(cropPos);
                 continue;
             }
 
             List<MobEntity> nearbyMobs = world.getEntitiesByClass(
-                MobEntity.class, new Box(cropPos).expand(8.0), MobEntity::isAlive
+                MobEntity.class, new Box(cropPos).expand(8.0),
+                mob -> mob.isAlive() && !assignedMobs.contains(mob.getUuid())
             );
             if (nearbyMobs.isEmpty()) continue;
 
@@ -223,10 +234,12 @@ public final class OutcastMod implements ModInitializer {
             }
 
             if (closest == null) continue;
+            assignedMobs.add(closest.getUuid());
+
             if (closestDistance <= 2.25) {
                 world.breakBlock(cropPos, false, closest);
                 ownership.remove(cropPos);
-            } else if (closest.getNavigation().isIdle()) {
+            } else {
                 closest.getNavigation().startMovingTo(
                     cropPos.getX() + 0.5, cropPos.getY(), cropPos.getZ() + 0.5, 1.0
                 );

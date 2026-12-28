@@ -1,8 +1,8 @@
-# OUTCAST 0.4.0
+# OUTCAST 0.5.0
 
 Minecraft 1.21.1 · Fabric · Java 21
 
-OUTCAST turns the world into a hostile place for the player. The mod is built around harassment, social rejection, theft, and escalating retaliation.
+OUTCAST turns the world into a hostile place for the player, with harassment, social rejection, theft, village retaliation, and escalating pursuit.
 
 ## Implemented systems
 
@@ -10,28 +10,30 @@ OUTCAST turns the world into a hostile place for the player. The mod is built ar
 - Ordinary harassment cannot reduce player health below 2 hearts.
 - Sneaking near a threatening mob switches the player model into a defensive curled pose; the bully still completes the session.
 - Other nearby mobs watch, hold a phone when possible, and comment.
-- Attacking the bully starts escalation: nearby mobs pursue the player and attack without the ordinary health floor.
+- Attacking the bully starts escalation: nearby mobs pursue the player and new mobs can join the pursuit.
 - Llamas, including trader llamas, use the vanilla spit projectile against nearby players.
 - Ender Dragon, Wither, and Warden are prioritized during escalation and use a larger attack range.
 - Villagers and wandering traders refuse interaction/trading.
-- The dirty phone item opens a GUI. Server messages arrive every five minutes and up to 100 received messages are stored locally in the client config.
+- The dirty phone item opens a GUI. Messages arrive every five minutes and include insults, threats, and coercive in-game messages. Up to 100 received messages are stored locally; the history can be scrolled.
 - One 10% inventory-theft roll occurs per harassment session. If successful, a mob takes one item and the player receives a temporary prone-style knockdown.
 - Mobs can take one item from registered player-placed chests. Chest ownership is saved with the world.
-- Player-planted wheat, carrots, potatoes, beetroot, pumpkin, melon, torchflower, and pitcher crops are tracked. Nearby mobs are sent to destroy tracked crops.
-- Breaking likely village structures/crops or accessing an unowned chest near villagers can trigger village retaliation. The player is moved to an open spot near the residents and the village-wide punishment begins.
+- Player-planted wheat, carrots, potatoes, beetroot, pumpkin, melon, torchflower, and pitcher crops are tracked using Minecraft's crop block tag. Nearby mobs are assigned to different crops and sent to destroy them.
+- Attempting to break or interact with unowned village crops can trigger village retaliation.
+- Village detection uses Minecraft's meeting-point POI (bell) and villagers around that center, rather than treating every nearby villager as proof of village territory.
+- Breaking likely village structures or accessing an unowned village chest can trigger the message “ИЗГОЙ МНОГО СЕБЕ ПОЗВОЛЯЕТ” and a village-wide retaliation event.
 - Mining blocks produces a random insult.
 
 ## Known limitations
 
 - Curling and knockdown are render/pose approximations, not full physical ragdoll animations.
 - Boss participation is integrated into escalation, but each boss's native movement and attack AI differs; this is not a custom boss fight.
-- Village-property detection relies on nearby villagers and block-type heuristics. It can misclassify a player-built structure close to villagers.
-- Only chests placed through normal player block placement are registered as player-owned. Existing/generated/command-placed chests are not automatically claimed; double-chest edge cases need in-game testing.
-- Chest thieves currently require an empty main hand and take one item per cooldown. Their behavior needs in-game balance testing.
-- Crop ownership is limited to the supported farmland crops above; it does not yet cover every plantable block in Minecraft.
-- Phone history is stored locally on the client and is not synchronized between computers. The notification history can be scrolled with the mouse wheel.
+- Village ownership is still inferred from the village meeting-point and nearby villagers; a player-built structure inside the village boundary can still be treated as village property.
+- Only chests placed through normal player block placement are registered as player-owned. Existing/generated/command-placed chests are not automatically claimed; double-chest edge cases still need in-game testing.
+- Chest thieves currently require an empty main hand and take one item per cooldown.
+- Crop ownership is limited to the supported vanilla crops that use the minecraft:crops block tag and the listed planting items.
+- Phone history is stored locally on the client and is not synchronized between computers.
 - CI confirms compilation and artifact creation, not that every mechanic has been verified in a live Minecraft session.
 
 ## Build
 
-Requires Java 21. Run `gradle build`; the JAR is created in `build/libs/`. GitHub Actions also builds the mod on each push.
+Requires Java 21. Run gradle build; the JAR is created in build/libs/. GitHub Actions also builds the mod on each push.

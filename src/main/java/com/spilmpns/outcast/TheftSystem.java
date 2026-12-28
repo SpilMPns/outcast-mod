@@ -6,6 +6,7 @@ import net.minecraft.block.entity.ChestBlockEntity;
 import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ItemStack;
+import net.minecraft.registry.tag.BlockTags;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.ActionResult;
@@ -40,6 +41,11 @@ public final class TheftSystem {
         }
 
         BlockPos clicked = hit.getBlockPos().toImmutable();
+        if (serverWorld.getBlockState(clicked).isIn(BlockTags.CROPS)
+                && VillageOutrageSystem.onCropAccess(serverWorld, serverPlayer, clicked)) {
+            return ActionResult.FAIL;
+        }
+
         if (isChest(serverWorld, clicked)) {
             ChestOwnershipState ownership = ChestOwnershipState.get(serverWorld);
             if (!ownership.isOwned(clicked)) {
