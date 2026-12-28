@@ -44,33 +44,26 @@ public abstract class PlayerCurlPoseMixin {
 
         PlayerEntityModel model = (PlayerEntityModel)(Object)this;
 
-        // Instant seated pose: no interpolation, breathing, or curl-up animation.
-        // Shift the complete model down slightly so the player looks seated on the block.
-        model.body.setPivot(0.0F, 4.0F, 0.0F);
-        model.head.setPivot(0.0F, 4.0F, 0.0F);
-        model.rightArm.setPivot(-5.0F, 6.0F, 0.0F);
-        model.leftArm.setPivot(5.0F, 6.0F, 0.0F);
-        model.rightLeg.setPivot(-1.9F, 16.0F, 0.0F);
-        model.leftLeg.setPivot(1.9F, 16.0F, 0.0F);
-
+        // Match vanilla BipedEntityModel riding pose (used by players in boats).
+        // Keep the model's normal pivots; vanilla riding changes limb rotations,
+        // not the distance between the legs.
         model.body.pitch = 0.0F;
         model.body.yaw = 0.0F;
         model.body.roll = 0.0F;
 
-        model.rightArm.pitch = -0.30F;
-        model.leftArm.pitch = -0.30F;
-        model.rightArm.yaw = -0.10F;
-        model.leftArm.yaw = 0.10F;
-        model.rightArm.roll = 0.05F;
-        model.leftArm.roll = -0.05F;
+        model.rightArm.pitch = -0.62831855F;
+        model.leftArm.pitch = -0.62831855F;
+        model.rightArm.yaw = 0.0F;
+        model.leftArm.yaw = 0.0F;
+        model.rightArm.roll = 0.0F;
+        model.leftArm.roll = 0.0F;
 
-        // Fixed seated leg bend.
         model.rightLeg.pitch = -1.4137167F;
+        model.rightLeg.yaw = 0.31415927F;
+        model.rightLeg.roll = 0.07853982F;
         model.leftLeg.pitch = -1.4137167F;
-        model.rightLeg.yaw = -0.25F;
-        model.leftLeg.yaw = 0.25F;
-        model.rightLeg.roll = -0.05F;
-        model.leftLeg.roll = 0.05F;
+        model.leftLeg.yaw = -0.31415927F;
+        model.leftLeg.roll = -0.07853982F;
 
         outcast$syncSecondLayer(model);
     }
