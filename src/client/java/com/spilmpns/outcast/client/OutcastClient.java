@@ -1,7 +1,7 @@
 package com.spilmpns.outcast.client;
 
 import com.spilmpns.outcast.ModItems;
-import com.spilmpns.outcast.client.gui.PhoneScreen;
+import com.spilmpns.outcast.client.gui.PhoneScreen;\nimport com.spilmpns.outcast.client.animation.CurlAnimationConfig;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
@@ -39,7 +39,7 @@ public final class OutcastClient implements ClientModInitializer {
             "key.outcast.curl", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_Z, "category.outcast.controls"
         ));
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
-            if (client.player == null) {
+            CurlAnimationConfig.load(client);\n            if (client.player == null) {
                 previousCurlKey = false;
                 curling = false;
                 harassmentActive = false;
