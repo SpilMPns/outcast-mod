@@ -206,9 +206,12 @@ public final class OutcastMod implements ModInitializer {
                 if (isCurled(player)) {
                     Vec3d velocity = player.getVelocity();
                     Session activeSession = SESSIONS.get(player.getUuid());
+                    // Curling must never cancel gravity: airborne players keep falling,
+                    // while grounded players have no residual vertical movement.
                     double verticalVelocity = activeSession != null && activeSession.humiliationTriggered
                         ? 0.0 : activeSession != null && activeSession.escalated
-                        ? Math.min(0.0, velocity.y) : velocity.y;
+                        ? Math.min(0.0, velocity.y) : player.isOnGround()
+                        ? 0.0 : Math.min(velocity.y, -0.08);
                     player.setVelocity(0.0, verticalVelocity, 0.0);
                     player.velocityModified = true;
                     if (activeSession != null && activeSession.airborneAtStart && !player.isOnGround()) {
