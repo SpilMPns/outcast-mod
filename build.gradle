@@ -39,9 +39,17 @@ java {
     targetCompatibility = JavaVersion.VERSION_21
 }
 
-
 loom {
     splitEnvironmentSourceSets()
+
+    // The client mixin lives in src/client, so it needs its own remapping
+    // metadata. Without this, the named setAngles selector can reach the
+    // distributed JAR unchanged and fail on Fabric's intermediary runtime.
+    mixin {
+        add(sourceSets.client, "outcast-client-refmap.json") {
+            include "outcast.client.mixins.json"
+        }
+    }
 
     mods {
         "outcast" {
