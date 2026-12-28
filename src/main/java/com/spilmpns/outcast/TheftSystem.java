@@ -170,7 +170,6 @@ public final class TheftSystem {
 
         mob.setStackInHand(Hand.MAIN_HAND, stolen);
         mob.getNavigation().stop();
-        mob.setPersistent();
     }
 
     private static boolean isChest(ServerWorld world, BlockPos pos) {

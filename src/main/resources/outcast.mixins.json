@@ -1,0 +1,11 @@
+{
+  "required": true,
+  "package": "com.spilmpns.outcast.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "LlamaSpitInvoker"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

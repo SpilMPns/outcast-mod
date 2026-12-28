@@ -136,6 +136,7 @@ public final class OutcastMod implements ModInitializer {
         });
 
         ServerTickEvents.END_SERVER_TICK.register(OutcastMod::tick);
+        ServerTickEvents.END_SERVER_TICK.register(MobBehaviorSystem::tick);
         ServerTickEvents.END_WORLD_TICK.register(world -> {
             processPlayerCrops(world);
             TheftSystem.tickWorld(world);
@@ -340,14 +341,17 @@ public final class OutcastMod implements ModInitializer {
             mob -> mob.isAlive() && !mob.isTeammate(player)
         );
         for (MobEntity mob : attackers) {
+            mob.setTarget(player);
             mob.getNavigation().startMovingTo(player, 1.15);
             mob.lookAtEntity(player, 30.0F, 30.0F);
         }
 
         if (now - session.nextEscalation >= 20L && !attackers.isEmpty()) {
-            MobEntity attacker = attackers.get(player.getRandom().nextInt(attackers.size()));
-            if (attacker.squaredDistanceTo(player) <= 6.25) {
-                player.damage(attacker.getDamageSources().mobAttack(attacker), 2.0F);
+            MobEntity attacker = MobBehaviorSystem.chooseEscalationAttacker(attackers, player.getRandom());
+            double attackRange = MobBehaviorSystem.isBoss(attacker) ? 12.25 : 6.25;
+            if (attacker.squaredDistanceTo(player) <= attackRange) {
+                float damage = MobBehaviorSystem.isBoss(attacker) ? 3.0F : 2.0F;
+                player.damage(attacker.getDamageSources().mobAttack(attacker), damage);
                 Vec3d push = player.getPos().subtract(attacker.getPos()).normalize().multiply(0.7);
                 player.setVelocity(player.getVelocity().add(push.x, 0.22, push.z));
                 player.velocityModified = true;
