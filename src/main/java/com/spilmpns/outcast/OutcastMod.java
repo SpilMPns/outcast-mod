@@ -54,6 +54,7 @@ public final class OutcastMod implements ModInitializer {
     private static final Map<UUID, Long> NEXT_MESSAGE = new HashMap<>();
     private static final Map<UUID, Long> NEXT_ATTEMPT = new HashMap<>();
     private static final Map<UUID, Session> SESSIONS = new HashMap<>();
+    private static final Map<UUID, Long> URINE_EFFECT_UNTIL = new HashMap<>();
     private static final Set<UUID> CURLED_PLAYERS = new HashSet<>();
     private static final Map<UUID, EntityPose> CURL_ORIGINAL_POSES = new HashMap<>();
     private static final List<PendingCrop> PENDING_CROPS = new ArrayList<>();
@@ -93,6 +94,7 @@ public final class OutcastMod implements ModInitializer {
         ModItems.initialize();
         PayloadTypeRegistry.playC2S().register(CurlPayload.ID, CurlPayload.CODEC);
         PayloadTypeRegistry.playS2C().register(HarassmentStatePayload.ID, HarassmentStatePayload.CODEC);
+        PayloadTypeRegistry.playS2C().register(HumiliationStatusPayload.ID, HumiliationStatusPayload.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(CurlPayload.ID, (payload, context) ->
             setCurlState(context.player(), payload.curled())
         );
@@ -204,7 +206,8 @@ public final class OutcastMod implements ModInitializer {
                 if (isCurled(player)) {
                     Vec3d velocity = player.getVelocity();
                     Session activeSession = SESSIONS.get(player.getUuid());
-                    double verticalVelocity = activeSession != null && activeSession.escalated
+                    double verticalVelocity = activeSession != null && activeSession.humiliationTriggered
+                        ? 0.0 : activeSession != null && activeSession.escalated
                         ? Math.min(0.0, velocity.y) : velocity.y;
                     player.setVelocity(0.0, verticalVelocity, 0.0);
                     player.velocityModified = true;
@@ -261,6 +264,11 @@ public final class OutcastMod implements ModInitializer {
             newPlayer.fallDistance = 0.0F;
             ServerPlayNetworking.send(newPlayer, new HarassmentStatePayload(false, true));
             NEXT_ATTEMPT.put(playerId, newPlayer.getServer().getTicks() + COOLDOWN);
+            Long urineUntil = URINE_EFFECT_UNTIL.get(playerId);
+            if (urineUntil != null && urineUntil > newPlayer.getServer().getTicks()) {
+                ServerPlayNetworking.send(newPlayer, new HumiliationStatusPayload(true,
+                    (int)(urineUntil - newPlayer.getServer().getTicks())));
+            }
         });
         ServerPlayerEvents.LEAVE.register(player -> {
             NEXT_MESSAGE.remove(player.getUuid());
@@ -294,6 +302,13 @@ public final class OutcastMod implements ModInitializer {
                 : "Ты свернулся клубочком. Мобы тебя не тронут, пока ты не развернёшься."), true);
             pacifyNearbyForCurl(player);
         } else {
+            if (session != null && !session.escalated && session.playerCurled && !session.humiliationTriggered) {
+                session.humiliationTriggered = true;
+                session.humiliationEndsAt = player.getServer().getTicks() + 7L * 20L;
+                ServerPlayNetworking.send(player, new HarassmentStatePayload(false, false, true));
+                player.sendMessage(Text.literal("Ты застыл. Осталось семь секунд...").formatted(Formatting.YELLOW), true);
+                return;
+            }
             if (!CURLED_PLAYERS.remove(playerId)) return;
             EntityPose originalPose = CURL_ORIGINAL_POSES.remove(playerId);
             if (originalPose != null && !player.isTouchingWater() && !player.isInLava()) player.setPose(originalPose);
@@ -413,6 +428,8 @@ public final class OutcastMod implements ModInitializer {
                 NEXT_MESSAGE.put(player.getUuid(), now + MESSAGE_INTERVAL);
             }
 
+            tickUrineEffect(player, now);
+
             Session session = SESSIONS.get(player.getUuid());
             if (session != null) {
                 if (player.isSpectator() || player.isCreative()) finish(player, session, now, "Тебя оставили в покое.");
@@ -462,6 +479,10 @@ public final class OutcastMod implements ModInitializer {
     }
 
     private static void tickSession(ServerPlayerEntity player, Session session, long now) {
+        if (session.humiliationTriggered) {
+            tickHumiliation(player, session, now);
+            return;
+        }
         if (session.escalated) {
             // Group escalation continues even when the player curls up.
             tickEscalation(player, session, now);
@@ -588,6 +609,42 @@ public final class OutcastMod implements ModInitializer {
                 ? "Ты свернулся, пережил все пинки, и им наскучило."
                 : "Им наскучило. Следующий раз будет не скоро.";
             finish(player, session, now, endMessage);
+        }
+    }
+
+    private static void tickHumiliation(ServerPlayerEntity player, Session session, long now) {
+        Entity entity = player.getServerWorld().getEntity(session.bullyId);
+        if (entity instanceof MobEntity bully && bully.isAlive()) {
+            freezeMob(bully, session);
+            bully.setAttacking(false);
+            bully.lookAtEntity(player, 360.0F, 360.0F);
+        }
+
+        player.setVelocity(Vec3d.ZERO);
+        player.velocityModified = true;
+        player.setSprinting(false);
+
+        if (now < session.humiliationEndsAt) return;
+
+        Text announcement = Text.literal(session.bullyName + " обоссал " + player.getName().getString())
+            .formatted(Formatting.YELLOW, Formatting.BOLD);
+        player.getServer().getPlayerManager().broadcast(announcement, false);
+
+        long effectUntil = now + 2L * 60L * 20L;
+        URINE_EFFECT_UNTIL.put(player.getUuid(), effectUntil);
+        ServerPlayNetworking.send(player, new HumiliationStatusPayload(true, 2 * 60 * 20));
+
+        setCurlState(player, false);
+        finish(player, session, now, "");
+    }
+
+    private static void tickUrineEffect(ServerPlayerEntity player, long now) {
+        Long until = URINE_EFFECT_UNTIL.get(player.getUuid());
+        if (until == null) return;
+
+        if (player.isTouchingWater() || now >= until) {
+            URINE_EFFECT_UNTIL.remove(player.getUuid());
+            ServerPlayNetworking.send(player, new HumiliationStatusPayload(false, 0));
         }
     }
 
@@ -763,6 +820,8 @@ public final class OutcastMod implements ModInitializer {
         private boolean theftChecked;
         private boolean forcedApproach;
         private boolean calloutSent;
+        private boolean humiliationTriggered;
+        private long humiliationEndsAt;
         private boolean airborneAtStart;
         private float fallDistanceAtStart;
         private double lastBullyDistance = Double.MAX_VALUE;
