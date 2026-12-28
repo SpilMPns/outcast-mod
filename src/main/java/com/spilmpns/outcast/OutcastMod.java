@@ -154,11 +154,11 @@ public final class OutcastMod implements ModInitializer {
         AttackEntityCallback.EVENT.register((player, world, hand, target, hit) -> {
             if (!world.isClient() && world instanceof ServerWorld serverWorld
                     && player instanceof ServerPlayerEntity serverPlayer) {
+                if (isCurled(serverPlayer)) return ActionResult.FAIL;
                 if (target instanceof VillagerEntity villager) {
                     VillageOutrageSystem.onVillagerAttacked(serverWorld, serverPlayer, villager);
                 }
                 Session session = SESSIONS.get(serverPlayer.getUuid());
-                if (isCurled(serverPlayer)) return ActionResult.FAIL;
                 if (session != null && !session.escalated) {
                     if (!target.getUuid().equals(session.bullyId)) return ActionResult.FAIL;
                     session.escalated = true;
