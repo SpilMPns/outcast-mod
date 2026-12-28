@@ -117,7 +117,7 @@ public final class PhoneScreen extends Screen {
             context.drawText(this.textRenderer, "АНОНИМНЫЙ ИСТОЧНИК",
                 x + 25, cardY + 8, 0xFF8E9BAA, false);
             String message = messages.get(i);
-            List<String> lines = this.textRenderer.wrapLines(Text.literal(message), cardWidth - 20);
+            var lines = this.textRenderer.wrapLines(Text.literal(message), cardWidth - 20);
             int lineY = cardY + 23;
             for (int line = 0; line < Math.min(3, lines.size()) && lineY < cardY + cardHeight - 3; line++) {
                 context.drawText(this.textRenderer, lines.get(line), x + 25, lineY,
