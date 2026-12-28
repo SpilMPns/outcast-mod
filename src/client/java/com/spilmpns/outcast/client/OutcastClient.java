@@ -158,6 +158,18 @@ public final class OutcastClient implements ClientModInitializer {
                         client.world.addParticle(ParticleTypes.FALLING_HONEY, x, y, z,
                             Math.cos(angle) * 0.008, -0.015, Math.sin(angle) * 0.008);
                     }
+
+                    // At the final stage, show bubbles rising from the player's mouth
+                    // to make the suffocation countdown visible to every client.
+                    if (entry.getValue().stage == 3) {
+                        double mouthX = affected.getX() + (affected.getRandom().nextDouble() - 0.5) * 0.16;
+                        double mouthY = affected.getY() + affected.getHeight() * 0.82;
+                        double mouthZ = affected.getZ() + (affected.getRandom().nextDouble() - 0.5) * 0.16;
+                        client.world.addParticle(ParticleTypes.BUBBLE, mouthX, mouthY, mouthZ,
+                            (affected.getRandom().nextDouble() - 0.5) * 0.012,
+                            0.035 + affected.getRandom().nextDouble() * 0.02,
+                            (affected.getRandom().nextDouble() - 0.5) * 0.012);
+                    }
                 }
             }
 
