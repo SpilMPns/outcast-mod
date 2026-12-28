@@ -1,0 +1,215 @@
+package com.spilmpns.outcast;
+
+import net.minecraft.block.BlockState;
+import net.minecraft.block.CropBlock;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.entity.passive.VillagerEntity;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.server.world.ServerWorld;
+import net.minecraft.util.Hand;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Box;
+import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.Heightmap;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+public final class VillageOutrageSystem {
+    private static final double VILLAGE_RADIUS = 24.0;
+    private static final long PUNISHMENT_DURATION = 160L;
+    private static final long PUNISHMENT_COOLDOWN = 2400L;
+    private static final float HEALTH_FLOOR = 4.0F;
+
+    private static final Map<UUID, Punishment> ACTIVE = new HashMap<>();
+    private static final Map<UUID, Long> NEXT_ALLOWED = new HashMap<>();
+
+    private VillageOutrageSystem() {}
+
+    public static boolean isVillageArea(ServerWorld world, BlockPos pos) {
+        return !findResidents(world, pos).isEmpty();
+    }
+
+    /**
+     * Returns false when the block is protected as village property and the
+     * village retaliation event has been started.
+     */
+    public static boolean allowBlockBreak(ServerWorld world, ServerPlayerEntity player,
+                                          BlockPos pos, BlockState state) {
+        if (player.isCreative() || player.isSpectator()) return true;
+
+        List<VillagerEntity> residents = findResidents(world, pos);
+        if (residents.isEmpty()) return true;
+
+        boolean crop = state.getBlock() instanceof CropBlock;
+        if (crop) {
+            // Crops explicitly planted by this player are not village property.
+            if (CropOwnershipState.get(world).getOwnedCrops().containsKey(pos)) return true;
+        } else if (!isVillageStructureBlock(state)) {
+            return true;
+        }
+
+        startPunishment(world, player, residents);
+        return false;
+    }
+
+    public static boolean isPunishing(UUID playerId) {
+        return ACTIVE.containsKey(playerId);
+    }
+
+    public static void clear(UUID playerId) {
+        ACTIVE.remove(playerId);
+        NEXT_ALLOWED.remove(playerId);
+    }
+
+    public static void tick(MinecraftServer server) {
+        long now = server.getTicks();
+        Iterator<Map.Entry<UUID, Punishment>> iterator = ACTIVE.entrySet().iterator();
+
+        while (iterator.hasNext()) {
+            Map.Entry<UUID, Punishment> entry = iterator.next();
+            ServerPlayerEntity player = server.getPlayerManager().getPlayer(entry.getKey());
+            Punishment punishment = entry.getValue();
+
+            if (player == null || !player.isAlive() || now >= punishment.endsAt) {
+                if (player != null && player.isAlive()) {
+                    player.sendMessage(net.minecraft.text.Text.literal(
+                        "Жители решили, что с тебя пока хватит."
+                    ), false);
+                }
+                iterator.remove();
+                continue;
+            }
+
+            ServerWorld world = player.getServerWorld();
+            VillagerEntity nearest = null;
+            double nearestDistance = Double.MAX_VALUE;
+
+            for (UUID villagerId : punishment.residents) {
+                if (world.getEntity(villagerId) instanceof VillagerEntity villager && villager.isAlive()) {
+                    villager.lookAtEntity(player, 30.0F, 30.0F);
+                    villager.getNavigation().startMovingTo(player, 1.15);
+
+                    double distance = villager.squaredDistanceTo(player);
+                    if (distance <= 16.0) {
+                        villager.swingHand(Hand.MAIN_HAND);
+                    }
+                    if (distance < nearestDistance) {
+                        nearestDistance = distance;
+                        nearest = villager;
+                    }
+                }
+            }
+
+            if (nearest != null && now >= punishment.nextHit) {
+                if (nearestDistance <= 6.25 && player.getHealth() > HEALTH_FLOOR) {
+                    float damage = Math.min(1.0F, player.getHealth() - HEALTH_FLOOR);
+                    player.damage(nearest.getDamageSources().mobAttack(nearest), damage);
+                }
+                punishment.nextHit = now + 20L;
+            }
+        }
+    }
+
+    private static void startPunishment(ServerWorld world, ServerPlayerEntity player,
+                                        List<VillagerEntity> residents) {
+        UUID playerId = player.getUuid();
+        long now = world.getServer().getTicks();
+
+        if (ACTIVE.containsKey(playerId) || now < NEXT_ALLOWED.getOrDefault(playerId, 0L)) {
+            return;
+        }
+
+        double centerX = 0.0;
+        double centerZ = 0.0;
+        List<UUID> residentIds = new ArrayList<>();
+        for (VillagerEntity villager : residents) {
+            centerX += villager.getX();
+            centerZ += villager.getZ();
+            residentIds.add(villager.getUuid());
+        }
+        centerX /= residents.size();
+        centerZ /= residents.size();
+
+        BlockPos safePos = findOpenVillagePosition(world, centerX, centerZ);
+        player.requestTeleport(safePos.getX() + 0.5, safePos.getY(), safePos.getZ() + 0.5);
+        player.sendMessage(net.minecraft.text.Text.literal("ИЗГОЙ МНОГО СЕБЕ ПОЗВОЛЯЕТ")
+            .formatted(net.minecraft.util.Formatting.DARK_RED, net.minecraft.util.Formatting.BOLD), false);
+
+        ACTIVE.put(playerId, new Punishment(residentIds, now + PUNISHMENT_DURATION, now + 20L));
+        NEXT_ALLOWED.put(playerId, now + PUNISHMENT_COOLDOWN);
+    }
+
+    private static List<VillagerEntity> findResidents(ServerWorld world, BlockPos pos) {
+        return world.getEntitiesByClass(
+            VillagerEntity.class,
+            new Box(pos).expand(VILLAGE_RADIUS),
+            VillagerEntity::isAlive
+        );
+    }
+
+    private static BlockPos findOpenVillagePosition(ServerWorld world, double centerX, double centerZ) {
+        int baseX = (int) Math.floor(centerX);
+        int baseZ = (int) Math.floor(centerZ);
+
+        for (int radius = 0; radius <= 6; radius++) {
+            for (int dx = -radius; dx <= radius; dx++) {
+                for (int dz = -radius; dz <= radius; dz++) {
+                    if (Math.max(Math.abs(dx), Math.abs(dz)) != radius) continue;
+                    int x = baseX + dx;
+                    int z = baseZ + dz;
+                    BlockPos top = world.getTopPosition(
+                        Heightmap.Type.MOTION_BLOCKING_NO_LEAVES,
+                        new BlockPos(x, 0, z)
+                    );
+                    if (world.getBlockState(top).isAir()
+                            && world.getBlockState(top.up()).isAir()
+                            && !world.getBlockState(top.down()).isAir()) {
+                        return top;
+                    }
+                }
+            }
+        }
+
+        return world.getTopPosition(
+            Heightmap.Type.MOTION_BLOCKING_NO_LEAVES,
+            BlockPos.ofFloored(centerX, playerSafeY(world, centerX, centerZ), centerZ)
+        );
+    }
+
+    private static int playerSafeY(ServerWorld world, double x, double z) {
+        return world.getBottomY();
+    }
+
+    private static boolean isVillageStructureBlock(BlockState state) {
+        String path = net.minecraft.registry.Registries.BLOCK.getId(state.getBlock()).getPath();
+        return path.contains("planks") || path.contains("log") || path.contains("wood")
+            || path.contains("stairs") || path.contains("slab") || path.contains("fence")
+            || path.contains("door") || path.contains("trapdoor") || path.contains("glass")
+            || path.contains("bed") || path.contains("brick") || path.contains("cobble")
+            || path.contains("stone_brick") || path.contains("terracotta") || path.contains("wool")
+            || path.contains("hay") || path.contains("lantern") || path.contains("torch")
+            || path.contains("bell") || path.contains("composter") || path.contains("lectern")
+            || path.contains("smoker") || path.contains("furnace") || path.contains("barrel")
+            || path.contains("chest") || path.equals("crafting_table") || path.equals("bookshelf")
+            || path.equals("cartography_table") || path.equals("fletching_table")
+            || path.equals("smithing_table") || path.equals("grindstone") || path.equals("stonecutter");
+    }
+
+    private static final class Punishment {
+        private final List<UUID> residents;
+        private final long endsAt;
+        private long nextHit;
+
+        private Punishment(List<UUID> residents, long endsAt, long nextHit) {
+            this.residents = residents;
+            this.endsAt = endsAt;
+            this.nextHit = nextHit;
+        }
+    }
+}
