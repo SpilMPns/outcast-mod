@@ -17,6 +17,7 @@ import com.spilmpns.outcast.CurlPayload;
 import com.spilmpns.outcast.HarassmentStatePayload;
 import com.spilmpns.outcast.HumiliationStatusPayload;
 import com.spilmpns.outcast.RecordingStatePayload;
+import com.spilmpns.outcast.PhonePhotoPayload;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.sound.AbstractSoundInstance;
 import net.minecraft.client.sound.SoundInstance;
@@ -89,11 +90,15 @@ public final class OutcastClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         PhoneHistory.load();
+        PhonePhotoCapture.initialize();
         ClientPlayNetworking.registerGlobalReceiver(RecordingStatePayload.ID, (payload, context) ->
             context.client().execute(() -> setRecordingLoop(payload.active()))
         );
         ClientPlayNetworking.registerGlobalReceiver(com.spilmpns.outcast.PhoneNewsPayload.ID, (payload, context) ->
             context.client().execute(() -> PhoneHistory.add(payload.message()))
+        );
+        ClientPlayNetworking.registerGlobalReceiver(PhonePhotoPayload.ID, (payload, context) ->
+            context.client().execute(() -> PhonePhotoCapture.request(payload.observerId()))
         );
         ClientPlayNetworking.registerGlobalReceiver(HumiliationStatusPayload.ID, (payload, context) ->
             context.client().execute(() -> {
