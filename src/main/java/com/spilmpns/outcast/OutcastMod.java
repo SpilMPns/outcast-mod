@@ -62,7 +62,8 @@ public final class OutcastMod implements ModInitializer {
 
     @Override
     public void onInitialize() {
-        LOGGER.info("OUTCAST 0.2.0 initializing");
+        LOGGER.info("OUTCAST 0.3.0 initializing");
+        ModItems.initialize();
 
         PlayerBlockBreakEvents.AFTER.register((world, player, pos, state, blockEntity) -> {
             if (!world.isClient() && player instanceof ServerPlayerEntity serverPlayer) {
