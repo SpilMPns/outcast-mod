@@ -9,11 +9,9 @@ import net.minecraft.entity.Entity;
 import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.util.Identifier;
 
-import java.util.UUID;
-
 /** Temporarily renders one world frame from an observer mob and stores it as a phone photo. */
 public final class PhonePhotoCapture {
-    private static UUID requestedObserver;
+    private static int requestedObserverEntityId = -1;
     private static Entity cameraToRestore;
     private static Identifier photoTexture;
     private static int photoWidth;
@@ -26,21 +24,21 @@ public final class PhonePhotoCapture {
         WorldRenderEvents.END.register(context -> finishCapture());
     }
 
-    public static void request(UUID observerId) {
-        requestedObserver = observerId;
+    public static void request(int observerEntityId) {
+        requestedObserverEntityId = observerEntityId;
     }
 
     private static void beginCaptureWhenReady(MinecraftClient client) {
         if (client.player == null || client.world == null) {
-            requestedObserver = null;
+            requestedObserverEntityId = -1;
             cameraToRestore = null;
             return;
         }
-        if (cameraToRestore != null || requestedObserver == null) return;
+        if (cameraToRestore != null || requestedObserverEntityId < 0) return;
         if (client.getCameraEntity() != client.player) return;
 
-        Entity entity = client.world.getEntity(requestedObserver);
-        requestedObserver = null;
+        Entity entity = client.world.getEntityById(requestedObserverEntityId);
+        requestedObserverEntityId = -1;
         if (!(entity instanceof MobEntity observer) || !observer.isAlive()) return;
 
         cameraToRestore = client.getCameraEntity();
