@@ -562,7 +562,7 @@ public final class OutcastMod implements ModInitializer {
         setRecordingActive(player, session, !observers.isEmpty() && !session.recordingSuppressed);
         if (!observers.isEmpty() && !session.photoRequested) {
             MobEntity cameraMob = observers.get(player.getRandom().nextInt(observers.size()));
-            ServerPlayNetworking.send(player, new PhonePhotoPayload(cameraMob.getUuid()));
+            ServerPlayNetworking.send(player, new PhonePhotoPayload(cameraMob.getId()));
             session.photoRequested = true;
         }
         for (MobEntity observer : observers) {
