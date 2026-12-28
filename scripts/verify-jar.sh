@@ -56,7 +56,8 @@ PY
 javap -v -classpath "$JAR" com.spilmpns.outcast.MobBehaviorSystem > /tmp/outcast-mob-system.txt
 javap -v -classpath "$JAR" com.spilmpns.outcast.client.mixin.PlayerCurlPoseMixin > /tmp/outcast-player-mixin.txt
 javap -v -classpath "$JAR" com.spilmpns.outcast.client.mixin.BipedCurlPoseMixin > /tmp/outcast-biped-mixin.txt
-grep -Fq 'shootAt' /tmp/outcast-mob-system.txt
+# remapJar outputs intermediary names, so shootAt becomes method_7105.
+grep -Fq 'method_7105' /tmp/outcast-mob-system.txt
 grep -Fq 'method_17087' /tmp/outcast-player-mixin.txt
 grep -Fq 'method_17087' /tmp/outcast-biped-mixin.txt
 unzip -t "$JAR" >/dev/null
