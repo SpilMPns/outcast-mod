@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -41,3 +41,17 @@ jobs:
           path: dist/*
           if-no-files-found: error
           retention-days: 90
+
+      - name: Publish direct JAR download
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="build-${GITHUB_SHA::12}"
+          gh release create "$tag" dist/*.jar dist/outcast.sha256 \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "OUTCAST build ${GITHUB_SHA::7}" \
+            --notes "Automated Fabric 1.21.1 build from commit $GITHUB_SHA. Includes the JAR and SHA-256 checksum." \
+            --prerelease
