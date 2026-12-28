@@ -47,7 +47,7 @@ https://github.com/SpilMPns/outcast-mod/releases
 Each release includes a `.sha256` checksum generated from the exact JAR that was published. On Windows PowerShell, verify it with:
 
 ```powershell
-Get-FileHash .\\outcast-<version>.jar -Algorithm SHA256
+Get-FileHash .\outcast-<version>.jar -Algorithm SHA256
 ```
 
 Compare the displayed hash with the contents of the matching `.jar.sha256` asset. A matching hash confirms that the downloaded file is byte-for-byte identical to the release asset; it does not by itself certify that Chrome or another antivirus will classify the file as safe.
