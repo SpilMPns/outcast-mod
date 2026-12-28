@@ -56,7 +56,6 @@ public final class OutcastMod implements ModInitializer {
     private static final Map<UUID, Session> SESSIONS = new HashMap<>();
     private static final Set<UUID> CURLED_PLAYERS = new HashSet<>();
     private static final Map<UUID, EntityPose> CURL_ORIGINAL_POSES = new HashMap<>();
-    private static final Map<UUID, Map<UUID, Boolean>> CURL_FROZEN_MOBS = new HashMap<>();
     private static final List<PendingCrop> PENDING_CROPS = new ArrayList<>();
 
     private static final String[] MINING_INSULTS = {
@@ -164,7 +163,9 @@ public final class OutcastMod implements ModInitializer {
                     session.escalated = true;
                     session.nextEscalation = serverPlayer.getServer().getTicks();
                     restoreMobStates(serverPlayer.getServer(), session);
-                    ServerPlayNetworking.send(serverPlayer, new HarassmentStatePayload(false));
+                    // A stale held curl key must not trap the player in the seated pose.
+                    if (isCurled(serverPlayer)) setCurlState(serverPlayer, false);
+                    ServerPlayNetworking.send(serverPlayer, new HarassmentStatePayload(false, true));
                     List<MobEntity> joining = serverPlayer.getWorld().getEntitiesByClass(
                         MobEntity.class, serverPlayer.getBoundingBox().expand(16.0),
                         mob -> mob.isAlive() && !mob.isTeammate(serverPlayer)
@@ -182,19 +183,20 @@ public final class OutcastMod implements ModInitializer {
             for (ServerPlayerEntity player : world.getPlayers()) {
                 if (isCurled(player)) {
                     Vec3d velocity = player.getVelocity();
-                    double downVelocity = player.isOnGround() ? 0.0 : Math.min(velocity.y, -0.18);
-                    player.setVelocity(0.0, downVelocity, 0.0);
+                    player.setVelocity(0.0, velocity.y, 0.0);
                     player.velocityModified = true;
-                    player.fallDistance = 0.0F;
-                    player.setSprinting(false);
                     Session activeSession = SESSIONS.get(player.getUuid());
+                    if (activeSession != null && activeSession.airborneAtStart && !player.isOnGround()) {
+                        player.fallDistance = Math.max(player.fallDistance, activeSession.fallDistanceAtStart);
+                    }
+                    player.setSprinting(false);
                     if (activeSession == null || !activeSession.escalated) {
-                        freezeNearbyForCurl(player);
+                        pacifyNearbyForCurl(player);
                     }
                 } else if (isSessionLocked(player) && !isForcedApproach(player)) {
-                    player.setVelocity(Vec3d.ZERO);
+                    Vec3d velocity = player.getVelocity();
+                    player.setVelocity(0.0, velocity.y, 0.0);
                     player.velocityModified = true;
-                    player.fallDistance = 0.0F;
                     player.setSprinting(false);
                 }
             }
@@ -222,7 +224,6 @@ public final class OutcastMod implements ModInitializer {
         });
         ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> {
             UUID playerId = oldPlayer.getUuid();
-            restoreCurlMobs(newPlayer.getServer(), playerId);
             Session oldSession = SESSIONS.remove(playerId);
             if (oldSession != null && newPlayer.getServer() != null) {
                 restoreObserverHands(newPlayer.getServer(), oldSession);
@@ -230,7 +231,6 @@ public final class OutcastMod implements ModInitializer {
             }
             CURLED_PLAYERS.remove(playerId);
             CURL_ORIGINAL_POSES.remove(playerId);
-            CURL_FROZEN_MOBS.remove(playerId);
             newPlayer.setPose(EntityPose.STANDING);
             newPlayer.setVelocity(Vec3d.ZERO);
             newPlayer.fallDistance = 0.0F;
@@ -240,7 +240,6 @@ public final class OutcastMod implements ModInitializer {
         ServerPlayerEvents.LEAVE.register(player -> {
             NEXT_MESSAGE.remove(player.getUuid());
             NEXT_ATTEMPT.remove(player.getUuid());
-            restoreCurlMobs(player.getServer(), player.getUuid());
             CURLED_PLAYERS.remove(player.getUuid());
             CURL_ORIGINAL_POSES.remove(player.getUuid());
             Session session = SESSIONS.remove(player.getUuid());
@@ -265,7 +264,7 @@ public final class OutcastMod implements ModInitializer {
             // Keep the player upright in the world collision system; the client model supplies the seated curl pose.\n            player.setPose(EntityPose.CROUCHING);
             player.calculateDimensions();
             player.sendMessage(Text.literal("Ты свернулся клубочком. Мобы тебя не тронут, пока ты не развернёшься."), true);
-            freezeNearbyForCurl(player);
+            pacifyNearbyForCurl(player);
         } else {
             if (!CURLED_PLAYERS.remove(playerId)) return;
             EntityPose originalPose = CURL_ORIGINAL_POSES.remove(playerId);
@@ -285,42 +284,22 @@ public final class OutcastMod implements ModInitializer {
         return CURLED_PLAYERS.contains(player.getUuid());
     }
 
-    private static void freezeNearbyForCurl(ServerPlayerEntity player) {
+    private static void pacifyNearbyForCurl(ServerPlayerEntity player) {
         Session session = SESSIONS.get(player.getUuid());
+        // Group escalation is meant to attack, even if the player is curled.
+        if (session != null && session.escalated) return;
+
         List<MobEntity> mobs = player.getServerWorld().getEntitiesByClass(
             MobEntity.class, player.getBoundingBox().expand(32.0),
             mob -> mob.isAlive() && !mob.isTeammate(player)
         );
-        if (session != null) {
-            // Escalation is intentionally allowed to continue while curled.
-            if (session.escalated) return;
-            for (MobEntity mob : mobs) {
-                // The selected bully must finish its already-started solo beating.
-                if (!mob.getUuid().equals(session.bullyId)) freezeMob(mob, session);
-            }
-            return;
-        }
-        Map<UUID, Boolean> frozen = CURL_FROZEN_MOBS.computeIfAbsent(player.getUuid(), id -> new HashMap<>());
         for (MobEntity mob : mobs) {
-            frozen.putIfAbsent(mob.getUuid(), mob.isAiDisabled());
-            mob.setTarget(null);
-            mob.getNavigation().stop();
-            mob.setVelocity(Vec3d.ZERO);
-            mob.setAiDisabled(true);
-        }
-    }
-
-    private static void restoreCurlMobs(MinecraftServer server, UUID playerId) {
-        Map<UUID, Boolean> frozen = CURL_FROZEN_MOBS.remove(playerId);
-        if (server == null || frozen == null) return;
-        for (Map.Entry<UUID, Boolean> entry : frozen.entrySet()) {
-            for (ServerWorld world : server.getWorlds()) {
-                Entity entity = world.getEntity(entry.getKey());
-                if (entity instanceof MobEntity mob) {
-                    mob.setAiDisabled(entry.getValue());
-                    mob.setTarget(null);
-                    break;
-                }
+            if (session != null && mob.getUuid().equals(session.bullyId)) continue;
+            // Remove hostility without disabling AI or immobilizing the mob.
+            if (mob.getTarget() == player) {
+                mob.setTarget(null);
+                mob.setAttacking(false);
+                mob.getNavigation().stop();
             }
         }
     }
@@ -426,6 +405,8 @@ public final class OutcastMod implements ModInitializer {
 
         MobEntity bully = mobs.get(player.getRandom().nextInt(mobs.size()));
         Session session = new Session(bully.getUuid(), 20, now, player.getPose());
+        session.airborneAtStart = !player.isOnGround();
+        session.fallDistanceAtStart = player.fallDistance;
         session.lastBullyDistance = bully.squaredDistanceTo(player);
         session.lastBullyProgressAt = now;
         SESSIONS.put(player.getUuid(), session);
@@ -447,9 +428,12 @@ public final class OutcastMod implements ModInitializer {
         }
 
         if (!session.forcedApproach) {
-            player.setVelocity(Vec3d.ZERO);
+            Vec3d velocity = player.getVelocity();
+            player.setVelocity(0.0, velocity.y, 0.0);
             player.velocityModified = true;
-            player.fallDistance = 0.0F;
+            if (session.airborneAtStart && !player.isOnGround()) {
+                player.fallDistance = Math.max(player.fallDistance, session.fallDistanceAtStart);
+            }
             player.setSprinting(false);
         }
 
@@ -590,6 +574,8 @@ public final class OutcastMod implements ModInitializer {
         }
 
         List<MobEntity> attackers = new ArrayList<>();
+        keepObserverPhones(world, session);
+
         for (UUID mobId : session.escalationMobIds) {
             Entity entity = world.getEntity(mobId);
             if (!(entity instanceof MobEntity mob) || !mob.isAlive()) continue;
@@ -621,6 +607,16 @@ public final class OutcastMod implements ModInitializer {
         }
 
         if (!player.isAlive()) finish(player, session, now, "");
+    }
+
+    private static void keepObserverPhones(ServerWorld world, Session session) {
+        for (UUID mobId : session.originalObserverHands.keySet()) {
+            Entity entity = world.getEntity(mobId);
+            if (entity instanceof MobEntity mob && mob.isAlive()
+                    && !mob.getMainHandStack().isOf(ModItems.PHONE)) {
+                mob.setStackInHand(Hand.MAIN_HAND, new ItemStack(ModItems.PHONE));
+            }
+        }
     }
 
     private static void finish(ServerPlayerEntity player, Session session, long now, String message) {
@@ -677,7 +673,7 @@ public final class OutcastMod implements ModInitializer {
                 observer = world.getEntity(entry.getKey());
                 if (observer != null) break;
             }
-            if (observer instanceof MobEntity mob && mob.getMainHandStack().isOf(ModItems.PHONE)) {
+            if (observer instanceof MobEntity mob) {
                 mob.setStackInHand(Hand.MAIN_HAND, entry.getValue().copy());
             }
         }
@@ -696,6 +692,8 @@ public final class OutcastMod implements ModInitializer {
         private boolean theftChecked;
         private boolean forcedApproach;
         private boolean calloutSent;
+        private boolean airborneAtStart;
+        private float fallDistanceAtStart;
         private double lastBullyDistance = Double.MAX_VALUE;
         private long lastBullyProgressAt;
         private long nextEscalation;
