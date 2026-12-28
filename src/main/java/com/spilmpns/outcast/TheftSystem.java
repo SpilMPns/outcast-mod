@@ -1,0 +1,135 @@
+package com.spilmpns.outcast;
+
+import net.minecraft.block.Block;
+import net.minecraft.block.Blocks;
+import net.minecraft.block.entity.ChestBlockEntity;
+import net.minecraft.entity.mob.MobEntity;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.item.ItemStack;
+import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.server.world.ServerWorld;
+import net.minecraft.util.ActionResult;
+import net.minecraft.util.Hand;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Box;
+import net.minecraft.util.math.random.Random;
+import net.minecraft.world.World;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+public final class TheftSystem {
+    private static final List<PendingChest> PENDING = new ArrayList<>();
+    private static final Map<UUID, TargetChest> ACTIVE_THIEVES = new HashMap<>();
+    private static final Map<UUID, Long> NEXT_THEFT = new HashMap<>();
+    private static final long THEFT_COOLDOWN = 20L * 60L;
+
+    private TheftSystem() {}
+
+    public static ActionResult onUseBlock(PlayerEntity player, World world, Hand hand,
+                                          net.minecraft.util.hit.BlockHitResult hit) {
+        if (world.isClient() || !(world instanceof ServerWorld serverWorld)
+                || !(player instanceof ServerPlayerEntity serverPlayer)) {
+            return ActionResult.PASS;
+        }
+
+        BlockPos clicked = hit.getBlockPos().toImmutable();
+        if (isChest(serverWorld, clicked)) {
+            ChestOwnershipState ownership = ChestOwnershipState.get(serverWorld);
+            if (!ownership.isOwned(clicked)) {
+                if (VillageOutrageSystem.onChestAccess(serverWorld, serverPlayer, clicked)) {
+                    return ActionResult.FAIL;
+                }
+            }
+        }
+
+        ItemStack held = player.getStackInHand(hand);
+        if (held.isOf(Blocks.CHEST.asItem()) || held.isOf(Blocks.TRAPPED_CHEST.asItem())) {
+            PENDING.add(new PendingChest(serverWorld,
+                clicked.offset(hit.getSide()).toImmutable(), serverPlayer.getUuid()));
+        }
+        return ActionResult.PASS;
+    }
+
+    public static void onBlockBroken(ServerWorld world, BlockPos pos) {
+        ChestOwnershipState.get(world).remove(pos);
+        ACTIVE_THIEVES.entrySet().removeIf(entry -> entry.getValue().pos.equals(pos));
+    }
+
+    public static void tickWorld(ServerWorld world) {
+        Iterator<PendingChest> pending = PENDING.iterator();
+        while (pending.hasNext()) {
+            PendingChest chest = pending.next();
+            if (chest.world != world) continue;
+            if (isChest(world, chest.pos)) {
+                ChestOwnershipState.get(world).claim(chest.pos, chest.owner);
+            }
+            pending.remove();
+        }
+
+        long now = world.getServer().getTicks();
+        if (now % 20L != 0L) return;
+
+        ChestOwnershipState ownership = ChestOwnershipState.get(world);
+        for (BlockPos pos : ownership.getOwnedChests().keySet()) {
+            if (!isChest(world, pos)) {
+                ownership.remove(pos);
+                continue;
+            }
+
+            List<MobEntity> mobs = world.getEntitiesByClass(
+                MobEntity.class, new Box(pos).expand(12.0),
+                mob -> mob.isAlive() && !mob.isRemoved()
+                    && mob.getMainHandStack().isEmpty()
+                    && now >= NEXT_THEFT.getOrDefault(mob.getUuid(), 0L)
+            );
+
+            for (MobEntity mob : mobs) {
+                TargetChest current = ACTIVE_THIEVES.get(mob.getUuid());
+                if (current == null) {
+                    ACTIVE_THIEVES.put(mob.getUuid(), new TargetChest(pos.toImmutable()));
+                    current = ACTIVE_THIEVES.get(mob.getUuid());
+                }
+                if (!current.pos.equals(pos)) continue;
+
+                mob.getNavigation().startMovingTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, 0.9);
+                if (mob.squaredDistanceTo(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) <= 4.0) {
+                    stealOne(world, mob, pos);
+                    ACTIVE_THIEVES.remove(mob.getUuid());
+                    NEXT_THEFT.put(mob.getUuid(), now + THEFT_COOLDOWN);
+                }
+            }
+        }
+    }
+
+    private static void stealOne(ServerWorld world, MobEntity mob, BlockPos pos) {
+        if (!(world.getBlockEntity(pos) instanceof ChestBlockEntity chest)) return;
+
+        List<Integer> occupied = new ArrayList<>();
+        for (int slot = 0; slot < chest.size(); slot++) {
+            if (!chest.getStack(slot).isEmpty()) occupied.add(slot);
+        }
+        if (occupied.isEmpty()) return;
+
+        int slot = occupied.get(Random.create().nextInt(occupied.size()));
+        ItemStack stolen = chest.removeStack(slot, 1);
+        chest.markDirty();
+        if (stolen.isEmpty()) return;
+
+        mob.setStackInHand(Hand.MAIN_HAND, stolen);
+        mob.getNavigation().stop();
+        mob.setPersistent();
+    }
+
+    private static boolean isChest(ServerWorld world, BlockPos pos) {
+        Block block = world.getBlockState(pos).getBlock();
+        return block == Blocks.CHEST || block == Blocks.TRAPPED_CHEST;
+    }
+
+    private record PendingChest(ServerWorld world, BlockPos pos, UUID owner) {}
+    private record TargetChest(BlockPos pos) {}
+}
