@@ -46,7 +46,7 @@ public final class OutcastMod implements ModInitializer {
     public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
 
     private static final long MESSAGE_INTERVAL = 20L * 60L * 5L;
-    private static final long COOLDOWN = 20L * 60L;
+    private static final long COOLDOWN = 20L * 30L;
 
     private static final Map<UUID, Long> NEXT_MESSAGE = new HashMap<>();
     private static final Map<UUID, Long> NEXT_ATTEMPT = new HashMap<>();
@@ -163,6 +163,16 @@ public final class OutcastMod implements ModInitializer {
             return ActionResult.PASS;
         });
 
+        ServerTickEvents.START_WORLD_TICK.register(world -> {
+            for (ServerPlayerEntity player : world.getPlayers()) {
+                if (isSessionLocked(player) && !isForcedApproach(player)) {
+                    player.setVelocity(Vec3d.ZERO);
+                    player.velocityModified = true;
+                    player.fallDistance = 0.0F;
+                    player.setSprinting(false);
+                }
+            }
+        });
         ServerTickEvents.END_SERVER_TICK.register(OutcastMod::tick);
         ServerTickEvents.END_SERVER_TICK.register(MobBehaviorSystem::tick);
         ServerTickEvents.END_WORLD_TICK.register(world -> {
@@ -307,7 +317,10 @@ public final class OutcastMod implements ModInitializer {
         }
 
         MobEntity bully = mobs.get(player.getRandom().nextInt(mobs.size()));
-        SESSIONS.put(player.getUuid(), new Session(bully.getUuid(), 20, now));
+        Session session = new Session(bully.getUuid(), 20, now);
+        session.lastBullyDistance = bully.squaredDistanceTo(player);
+        session.lastBullyProgressAt = now;
+        SESSIONS.put(player.getUuid(), session);
         NEXT_ATTEMPT.put(player.getUuid(), now + COOLDOWN);
         ServerPlayNetworking.send(player, new HarassmentStatePayload(true));
         player.sendMessage(Text.literal("Кажется, кто-то решил к тебе прицепиться...")
@@ -322,10 +335,12 @@ public final class OutcastMod implements ModInitializer {
             return;
         }
 
-        player.setVelocity(Vec3d.ZERO);
-        player.velocityModified = true;
-        player.fallDistance = 0.0F;
-        player.setSprinting(false);
+        if (!session.forcedApproach) {
+            player.setVelocity(Vec3d.ZERO);
+            player.velocityModified = true;
+            player.fallDistance = 0.0F;
+            player.setSprinting(false);
+        }
 
         Entity entity = player.getServerWorld().getEntity(session.bullyId);
         if (!(entity instanceof MobEntity bully) || !bully.isAlive() || now - session.startedAt > 600L) {
@@ -356,14 +371,33 @@ public final class OutcastMod implements ModInitializer {
             }
         }
 
-        // The bully is staged as a scripted scene, not a vanilla combat target.
-        if (bully.squaredDistanceTo(player) > 4.0) {
+        // The bully first tries to reach the player. If its distance stops
+        // improving for three seconds, it calls the player over and guides them
+        // by movement velocity instead of teleporting.
+        double bullyDistance = bully.squaredDistanceTo(player);
+        if (bullyDistance > 4.0) {
             bully.setTarget(null);
-            bully.getNavigation().startMovingTo(player, 1.05);
+            if (bullyDistance + 0.12 < session.lastBullyDistance) {
+                session.lastBullyDistance = bullyDistance;
+                session.lastBullyProgressAt = now;
+            } else if (now - session.lastBullyProgressAt >= 60L) {
+                session.forcedApproach = true;
+                if (!session.calloutSent) {
+                    player.sendMessage(Text.literal("[" + bully.getType().getName().getString()
+                        + "] Эй, подойди сюда!").formatted(Formatting.RED, Formatting.BOLD), false);
+                    session.calloutSent = true;
+                }
+            }
+
+            if (now % 10L == 0L && !session.forcedApproach) {
+                bully.getNavigation().startMovingTo(player, 1.05);
+            }
+            if (session.forcedApproach) guidePlayerTowardBully(player, bully);
             bully.lookAtEntity(player, 30.0F, 30.0F);
             return;
         }
 
+        session.forcedApproach = false;
         freezeMob(bully, session);
         bully.setTarget(null);
         bully.getNavigation().stop();
@@ -402,6 +436,27 @@ public final class OutcastMod implements ModInitializer {
                 : "Им наскучило. Следующий раз будет не скоро.";
             finish(player, session, now, endMessage);
         }
+    }
+
+    private static void guidePlayerTowardBully(ServerPlayerEntity player, MobEntity bully) {
+        Vec3d delta = bully.getPos().subtract(player.getPos());
+        Vec3d horizontal = new Vec3d(delta.x, 0.0, delta.z);
+        if (horizontal.lengthSquared() < 0.16) {
+            double yaw = Math.toRadians(bully.getYaw());
+            horizontal = new Vec3d(-Math.sin(yaw), 0.0, Math.cos(yaw));
+        }
+        horizontal = horizontal.normalize();
+        Vec3d current = player.getVelocity();
+        double vertical = current.y;
+        if (delta.y < -1.0 && player.isOnGround()) vertical = -0.08;
+        player.setVelocity(horizontal.x * 0.16, vertical, horizontal.z * 0.16);
+        player.velocityModified = true;
+        player.setSprinting(false);
+    }
+
+    public static boolean isForcedApproach(ServerPlayerEntity player) {
+        Session session = SESSIONS.get(player.getUuid());
+        return session != null && !session.escalated && session.forcedApproach;
     }
 
     private static void tickEscalation(ServerPlayerEntity player, Session session, long now) {
@@ -519,6 +574,10 @@ public final class OutcastMod implements ModInitializer {
         private boolean escalated;
         private boolean playerCurled;
         private boolean theftChecked;
+        private boolean forcedApproach;
+        private boolean calloutSent;
+        private double lastBullyDistance = Double.MAX_VALUE;
+        private long lastBullyProgressAt;
         private long nextEscalation;
         private final Set<UUID> escalationMobIds = new HashSet<>();
         private final Map<UUID, ItemStack> originalObserverHands = new HashMap<>();
