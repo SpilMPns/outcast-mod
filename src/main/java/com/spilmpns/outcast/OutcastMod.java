@@ -278,9 +278,10 @@ public final class OutcastMod implements ModInitializer {
             }
         }
 
-        if (player.isSneaking() && session.kicks >= 2) {
-            finish(player, session, now, "Ты свернулся и они потеряли интерес.");
-            return;
+        // Sneaking activates the defensive curl pose, but does not end the
+        // harassment early: the bully still completes the requested 4-5 kicks.
+        if (player.isSneaking()) {
+            session.playerCurled = true;
         }
 
         if (bully.squaredDistanceTo(player) > 4.0) {
@@ -311,7 +312,10 @@ public final class OutcastMod implements ModInitializer {
         }
 
         if (session.kicks >= session.requiredKicks) {
-            finish(player, session, now, "Им наскучило. Следующий раз будет не скоро.");
+            String endMessage = session.playerCurled
+                ? "Ты свернулся, пережил все пинки, и им наскучило."
+                : "Им наскучило. Следующий раз будет не скоро.";
+            finish(player, session, now, endMessage);
         }
     }
 
@@ -359,6 +363,7 @@ public final class OutcastMod implements ModInitializer {
         private int kicks;
         private long lastKick;
         private boolean escalated;
+        private boolean playerCurled;
         private long nextEscalation;
         private final Map<UUID, ItemStack> originalObserverHands = new HashMap<>();
 
