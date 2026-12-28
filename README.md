@@ -37,3 +37,19 @@ OUTCAST turns the world into a hostile place for the player, with harassment, so
 ## Build
 
 Requires Java 21. Run gradle build; the JAR is created in build/libs/. GitHub Actions also builds the mod on each push.
+
+
+## Downloads and file verification
+
+Download the JAR only from the **Assets** section of an OUTCAST GitHub Release:
+https://github.com/SpilMPns/outcast-mod/releases
+
+Each release includes a `.sha256` checksum generated from the exact JAR that was published. On Windows PowerShell, verify it with:
+
+```powershell
+Get-FileHash .\\outcast-<version>.jar -Algorithm SHA256
+```
+
+Compare the displayed hash with the contents of the matching `.jar.sha256` asset. A matching hash confirms that the downloaded file is byte-for-byte identical to the release asset; it does not by itself certify that Chrome or another antivirus will classify the file as safe.
+
+Chrome may still warn about a newly published Java mod because JAR files contain executable code and may have little download reputation. OUTCAST does not disable browser protection, use an installer, or ask users to bypass security warnings. The source and build workflow are public so the release can be inspected and reproduced.
