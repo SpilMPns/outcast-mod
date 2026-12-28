@@ -100,6 +100,7 @@ public final class OutcastMod implements ModInitializer {
         PayloadTypeRegistry.playS2C().register(HarassmentStatePayload.ID, HarassmentStatePayload.CODEC);
         PayloadTypeRegistry.playS2C().register(RecordingStatePayload.ID, RecordingStatePayload.CODEC);
         PayloadTypeRegistry.playS2C().register(PhoneNewsPayload.ID, PhoneNewsPayload.CODEC);
+        PayloadTypeRegistry.playS2C().register(PhonePhotoPayload.ID, PhonePhotoPayload.CODEC);
         PayloadTypeRegistry.playS2C().register(HumiliationStatusPayload.ID, HumiliationStatusPayload.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(CurlPayload.ID, (payload, context) ->
             setCurlState(context.player(), payload.curled())
@@ -559,6 +560,11 @@ public final class OutcastMod implements ModInitializer {
             mob -> mob.isAlive() && !mob.getUuid().equals(bully.getUuid())
         );
         setRecordingActive(player, session, !observers.isEmpty() && !session.recordingSuppressed);
+        if (!observers.isEmpty() && !session.photoRequested) {
+            MobEntity cameraMob = observers.get(player.getRandom().nextInt(observers.size()));
+            ServerPlayNetworking.send(player, new PhonePhotoPayload(cameraMob.getUuid()));
+            session.photoRequested = true;
+        }
         for (MobEntity observer : observers) {
             observer.setTarget(null);
             if (!isCurled(player)) observer.getNavigation().stop();
@@ -937,6 +943,7 @@ public final class OutcastMod implements ModInitializer {
         private long nextSpitAt;
         private boolean recordingActive;
         private boolean recordingSuppressed;
+        private boolean photoRequested;
         private boolean airborneAtStart;
         private float fallDistanceAtStart;
         private double lastBullyDistance = Double.MAX_VALUE;
