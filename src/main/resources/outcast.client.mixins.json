@@ -1,0 +1,11 @@
+{
+  "required": true,
+  "package": "com.spilmpns.outcast.client.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "BipedCurlPoseMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
