@@ -80,14 +80,9 @@ public final class OutcastMod implements ModInitializer {
         "[Неизвестный] Последнее предупреждение: твои вещи больше не в безопасности."
     };
 
-    private static final String[] CROWD_COMMENTS = {
-        "Смотри, опять он.", "Вот это зрелище!", "Кто-нибудь, снимите это.",
-        "Он даже не знает, что делать.", "Не вмешивайтесь, это представление."
-    };
-
     @Override
     public void onInitialize() {
-        LOGGER.info("OUTCAST 0.6.0 initializing");
+        LOGGER.info("OUTCAST 0.7.0 initializing");
         ModItems.initialize();
 
         UseBlockCallback.EVENT.register((player, world, hand, hitResult) -> {
@@ -356,9 +351,15 @@ public final class OutcastMod implements ModInitializer {
             player.damage(bully.getDamageSources().mobAttack(bully), Math.min(1.0F, safeDamage));
         }
 
+        String bullyComment = MobBehaviorSystem.bullyComment(bully, player.getRandom());
+        player.sendMessage(Text.literal("[" + bully.getType().getName().getString() + "] " + bullyComment)
+            .formatted(Formatting.RED, Formatting.ITALIC), false);
+
         if (!observers.isEmpty()) {
-            String comment = CROWD_COMMENTS[player.getRandom().nextInt(CROWD_COMMENTS.length)];
-            player.sendMessage(Text.literal("[Толпа] " + comment).formatted(Formatting.GRAY, Formatting.ITALIC), false);
+            MobEntity observer = observers.get(player.getRandom().nextInt(observers.size()));
+            String comment = MobBehaviorSystem.crowdComment(observer, player.getRandom());
+            player.sendMessage(Text.literal("[Толпа / " + observer.getType().getName().getString() + "] " + comment)
+                .formatted(Formatting.GRAY, Formatting.ITALIC), false);
         }
 
         if (session.kicks >= session.requiredKicks) {

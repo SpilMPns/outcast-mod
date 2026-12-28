@@ -6,11 +6,12 @@ import net.minecraft.entity.boss.WitherEntity;
 import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.entity.mob.WardenEntity;
 import net.minecraft.entity.passive.LlamaEntity;
+import net.minecraft.registry.Registries;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
-import net.minecraft.util.math.random.Random;
 import net.minecraft.util.math.Box;
+import net.minecraft.util.math.random.Random;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -19,13 +20,26 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * Species-specific reactions for the outcast system.
- * Llamas use their own vanilla spit projectile and animation.
- * Bosses are prioritized during the retaliation phase.
+ * Central behavior profiles for the outcast system.
+ * All MobEntity types can participate; common mob families and bosses have
+ * their own taunts, while unknown/future mobs receive a generic profile.
  */
 public final class MobBehaviorSystem {
     private static final long LLAMA_SPIT_COOLDOWN = 100L;
     private static final Map<UUID, Long> NEXT_LLAMA_SPIT = new HashMap<>();
+
+    private static final String[] DEFAULT_BULLY = {
+        "Тебя даже прогонять скучно.",
+        "Ты здесь лишний. Все уже поняли.",
+        "Неужели это твой лучший план?",
+        "Даже смотреть на тебя утомительно."
+    };
+    private static final String[] DEFAULT_CROWD = {
+        "Смотрите, он опять пытается.",
+        "Кто-нибудь, запишите это.",
+        "Не вмешивайтесь, это представление.",
+        "Он правда думает, что справится?"
+    };
 
     private MobBehaviorSystem() {}
 
@@ -60,6 +74,121 @@ public final class MobBehaviorSystem {
                 return true;
             });
         }
+    }
+
+    public static String bullyComment(MobEntity mob, Random random) {
+        String path = Registries.ENTITY_TYPE.getId(mob.getType()).getPath();
+        String[] lines = switch (path) {
+            case "creeper" -> new String[] {
+                "Подойди поближе. У меня для тебя сюрприз.",
+                "Твои планы сейчас громко закончатся.",
+                "Даже мой фитиль работает увереннее тебя."
+            };
+            case "zombie", "husk", "drowned", "zombie_villager" -> new String[] {
+                "Бу! И это всё равно страшнее твоих идей.",
+                "Я медленный, но даже так тебя догнал.",
+                "От тебя уже давно все отвернулись."
+            };
+            case "skeleton", "stray", "bogged", "wither_skeleton",
+                 "pillager", "vindicator", "evoker", "illusioner" -> new String[] {
+                "Стой смирно. Так проще попасть в цель.",
+                "У тебя даже уклонение не получается.",
+                "Смотри, как надо действовать."
+            };
+            case "spider", "cave_spider" -> new String[] {
+                "Паутина уже готова. Место для тебя тоже.",
+                "Куда ни побежишь — я найду дорогу.",
+                "Даже стены от тебя отворачиваются."
+            };
+            case "enderman" -> new String[] {
+                "Не смотри на меня. Хотя кому ты нужен?",
+                "Я переношу блоки, а ты только проблемы.",
+                "Исчезни. Это мой совет."
+            };
+            case "slime", "magma_cube" -> new String[] {
+                "Прыг-прыг. А ты всё ещё на месте.",
+                "Даже кубик умеет двигаться лучше тебя.",
+                "Отскочи, пока не поздно."
+            };
+            case "witch" -> new String[] {
+                "Мне даже зелье не нужно, чтобы тебя осудить.",
+                "У меня есть рецепт. Тебе он не поможет.",
+                "Твоя репутация хуже любого эффекта."
+            };
+            case "warden" -> new String[] {
+                "Я услышал твою неудачу ещё издалека.",
+                "Тише. Даже тьма не хочет тебя слушать.",
+                "Тебе не спрятаться от внимания."
+            };
+            case "wither" -> new String[] {
+                "Три головы — и ни одной причины тебя уважать.",
+                "Даже пустота выглядит перспективнее тебя.",
+                "Тебя заметили. Это плохая новость."
+            };
+            case "ender_dragon" -> new String[] {
+                "Ты заблудился даже в собственном мире.",
+                "Край был спокойнее до твоего появления.",
+                "Возвращайся туда, откуда пришёл."
+            };
+            case "ravager" -> new String[] {
+                "Отойди с дороги. Здесь решают не словами.",
+                "Ты даже не выглядишь препятствием.",
+                "Деревня уже знает, кто здесь лишний."
+            };
+            case "iron_golem" -> new String[] {
+                "Я охраняю деревню. От таких, как ты.",
+                "Тебе здесь не рады. Это приказ.",
+                "Не испытывай моё терпение."
+            };
+            case "piglin", "piglin_brute", "hoglin", "zoglin" -> new String[] {
+                "Твои вещи выглядят лучше, чем твои решения.",
+                "Ты не заслужил даже нашего внимания.",
+                "Уходи, пока мы не передумали."
+            };
+            case "phantom" -> new String[] {
+                "Даже ночью от тебя нет покоя.",
+                "Ты не выспался? Мир тоже.",
+                "Я прилетел посмотреть на твой очередной провал."
+            };
+            default -> DEFAULT_BULLY;
+        };
+        return lines[random.nextInt(lines.length)];
+    }
+
+    public static String crowdComment(MobEntity mob, Random random) {
+        String path = Registries.ENTITY_TYPE.getId(mob.getType()).getPath();
+        String[] lines = switch (path) {
+            case "creeper" -> new String[] {
+                "Сейчас будет громко. Снимайте!",
+                "Я бы взорвался от такого позора."
+            };
+            case "skeleton", "stray", "bogged", "wither_skeleton" -> new String[] {
+                "У меня уже готова стрела для этого цирка.",
+                "Даже мишень ведёт себя увереннее."
+            };
+            case "spider", "cave_spider" -> new String[] {
+                "Запутался ещё до начала.",
+                "Я бы сплёл сеть, но он и так застрял."
+            };
+            case "villager", "wandering_trader" -> new String[] {
+                "Хм. Торговля с ним всё равно закрыта.",
+                "Я такого покупателя не обслуживаю."
+            };
+            case "warden" -> new String[] {
+                "Даже без звука понятно, что происходит.",
+                "Тишина была бы лучше."
+            };
+            case "ender_dragon", "wither" -> new String[] {
+                "Даже нам пришлось отвлечься на это.",
+                "Запомните этот момент. Такое не каждый день."
+            };
+            case "llama", "trader_llama" -> new String[] {
+                "Пф-ф! Вот это зрелище.",
+                "Не подходи. Я просто наблюдаю."
+            };
+            default -> DEFAULT_CROWD;
+        };
+        return lines[random.nextInt(lines.length)];
     }
 
     public static boolean isBoss(MobEntity mob) {

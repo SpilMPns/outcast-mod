@@ -26,35 +26,14 @@ jobs:
       - name: Build mod
         run: gradle clean build
       - name: Verify distributable JAR
+        run: bash scripts/verify-jar.sh
+      - name: Prepare distributable and checksum
         shell: bash
         run: |
           set -euo pipefail
-          VERSION="$(sed -n 's/^mod_version=//p' gradle.properties)"
-          ARCHIVE="$(sed -n 's/^archives_base_name=//p' gradle.properties)"
-          JAR="build/libs/${ARCHIVE}-${VERSION}.jar"
-          test -f "$JAR"
-          jar tf "$JAR" > jar-contents.txt
-          grep -Fxq 'fabric.mod.json' jar-contents.txt
-          grep -Fxq 'com/spilmpns/outcast/OutcastMod.class' jar-contents.txt
-          grep -Fxq 'com/spilmpns/outcast/client/mixin/BipedCurlPoseMixin.class' jar-contents.txt
-          grep -Fxq 'outcast.client.mixins.json' jar-contents.txt
-          unzip -p "$JAR" fabric.mod.json > fabric-mod-check.json
-          grep -Fq '"id": "outcast"' fabric-mod-check.json
-          grep -Fq "\"version\": \"${VERSION}\"" fabric-mod-check.json
-          unzip -p "$JAR" outcast.client.mixins.json > client-mixin-check.json
-          grep -Fq '"refmap": "outcast-client-refmap.json"' client-mixin-check.json
-          if grep -Fq '"refmap": "outcast-refmap.json"' client-mixin-check.json; then
-            echo "Client mixin config points to the common refmap" >&2
-            exit 1
-          fi
-          javap -v -classpath "$JAR" com.spilmpns.outcast.client.mixin.BipedCurlPoseMixin > mixin-bytecode.txt
-          grep -Fq 'method_17087' mixin-bytecode.txt
-          unzip -t "$JAR"
           mkdir -p dist
-          cp "$JAR" dist/
-          sha256sum "$JAR" > "dist/$(basename "$JAR").sha256"
-          echo "Verified distributable: $JAR"
-          cat "dist/$(basename "$JAR").sha256"
+          cp "build/libs/outcast-$(sed -n 's/^mod_version=//p' gradle.properties).jar" dist/
+          sha256sum dist/*.jar > dist/outcast.sha256
       - name: Upload distributable JAR and checksum
         uses: actions/upload-artifact@v4
         with:

@@ -1,54 +1,60 @@
-# OUTCAST 0.6.0
+# OUTCAST 0.7.0
 
 Minecraft 1.21.1 · Fabric · Java 21
 
-OUTCAST turns the world into a hostile place for the player, with harassment, social rejection, theft, village retaliation, and escalating pursuit.
+OUTCAST makes the world treat the player as an outcast: mobs harass the player, bystanders mock and film the event, villages reject the player, and retaliation can escalate.
 
-## Implemented systems
+## 0.7.0 milestone: mob personalities and player reactions
 
-- Nearby mobs can start a harassment session; one mob approaches and performs 4–5 kick attempts.
-- Ordinary harassment cannot reduce player health below 2 hearts.
-- Sneaking near a threatening mob switches the player model into a defensive curled pose; the bully still completes the session.
-- Other nearby mobs watch, hold a phone when possible, and comment.
-- Attacking the bully starts escalation: nearby mobs pursue the player and new mobs can join the pursuit.
-- Llamas, including trader llamas, use the vanilla spit projectile against nearby players.
-- Ender Dragon, Wither, and Warden are prioritized during escalation and use a larger attack range.
+- Every nearby `MobEntity` can be selected as the active bully; there is one active bully per player.
+- The active bully approaches, performs 4–5 kick attempts, and receives a species-family-specific taunt in chat. Unlisted and future mob types use a generic profile.
+- Nearby mobs watch the event, temporarily hold a phone when possible, and add their own species-family-specific crowd comments.
+- Llamas, including trader llamas, spit at nearby players using the vanilla spit routine.
+- Ender Dragon, Wither, and Warden are prioritized during escalation.
+- The player's defensive curled pose now targets `PlayerEntityModel` directly. This matters because it overrides the base biped model's angle method.
+- Biped mobs that use the base biped angle method get a best-effort kick-leg animation.
+- A theft knockdown now has an explicit timer, restores the prior swimming state more carefully, and is cleared if the player dies.
+- If the bully already has an item in its main hand, it tries its offhand before dropping the stolen item.
+- The second villager hit escalates punishment only when the target belongs to the currently active village crowd.
+
+## Existing gameplay systems
+
+- Ordinary harassment damage is capped so it cannot reduce the player below 2 hearts. A 10% roll per harassment session can instead steal one inventory item and trigger a temporary knockdown.
+- Attacking the active bully recruits nearby mobs and begins an uncapped pursuit that ends when the player is defeated.
+- The dirty phone item opens a GUI. Messages arrive every five minutes and up to 100 notifications are stored locally and can be scrolled.
 - Villagers and wandering traders refuse interaction/trading.
-- The dirty phone item opens a GUI. Messages arrive every five minutes and include insults, threats, and coercive in-game messages. Up to 100 received messages are stored locally; the history can be scrolled.
-- One 10% inventory-theft roll occurs per harassment session. If successful, a mob takes one item and the player receives a temporary prone-style knockdown.
-- Mobs can take one item from registered player-placed chests. Chest ownership is saved with the world; both halves of a newly placed double chest are registered.
-- Player-planted wheat, carrots, potatoes, beetroot, pumpkin, melon, torchflower, and pitcher crops are tracked. Nearby mobs are assigned to different crops and sent to destroy them.
-- Attempting to break or interact with unowned village crops can trigger village retaliation.
-- Village detection uses Minecraft meeting-point POIs and nearby villagers. The resident search area was widened to include more of the village population.
-- Breaking likely village structures or accessing an unowned village chest can trigger the message “ИЗГОЙ МНОГО СЕБЕ ПОЗВОЛЯЕТ” and a village-wide retaliation event.
-- Hitting a villager in a recognized village starts the ordinary village retaliation. Hitting a villager again while the crowd is active escalates it: residents stop holding back and the punishment can become lethal.
-- Mining blocks produces a random insult.
+- Player-planted supported vanilla crops are tracked and mobs are sent to trample them. Village crops not planted by the player remain protected.
+- Village offenses such as breaking likely village structures, accessing unowned village chests, or attempting to take village crops can trigger a mass resident retaliation.
+- The first hit on a resident starts ordinary village punishment; hitting a resident again during that same crowd event escalates it.
+- Player-placed chests are tracked as player property. Mobs can steal one item from an owned chest.
+- Every block mined produces a short random insult.
 
 ## Known limitations
 
-- Curling and knockdown are render/pose approximations, not full physical ragdoll animations.
-- Boss participation is integrated into escalation, but each boss's native movement and attack AI differs; this is not a custom boss fight.
-- Village ownership is inferred from meeting-point POIs and nearby villagers; this is not an exact ownership map. Player-built structures inside the inferred area can still be treated as village property.
-- The resident search radius is wider but still heuristic; unusually large villages or distant residents may fall outside it.
-- Only chests placed through normal player block placement are registered as player-owned. Existing/generated/command-placed chests are not automatically claimed; double-chest handling still needs in-game verification.
-- Chest thieves currently require an empty main hand and take one item per cooldown.
+- Curling and knockdown are model-pose approximations, not full physical ragdoll physics.
+- The biped kick animation applies only to mobs whose renderer uses the base `BipedEntityModel#setAngles`; species with their own model override may not show it.
+- Species-specific dialogue is provided for major mob families; all other mob types use generic fallback lines.
+- Bosses join the general escalation system, but their native movement and attack behavior remains their own.
+- Village boundaries and resident membership are inferred from meeting-point POIs and nearby villagers, not from an exact structure-ownership map. Player-built blocks inside the inferred area may still be treated as village property.
+- Only chests placed through normal player block placement are registered. Generated, command-placed, and pre-existing chests are not automatically claimed.
 - Crop ownership is limited to supported vanilla crops and planting items.
 - Phone history is stored locally on the client and is not synchronized between computers.
-- CI confirms compilation and JAR structure, not that every mechanic has been verified in a live Minecraft session.
+- GitHub Actions verifies compilation, JAR structure, mixin configs, and refmap files. It does not replace a live Minecraft launch and gameplay test.
 
 ## Build
 
-Requires Java 21. Run `gradle build`; the distributable JAR is created in `build/libs/`. GitHub Actions builds and verifies the JAR on each push.
+Requires Java 21. Run `gradle clean build`. The distributable JAR is created in `build/libs/`.
 
-## Downloads and file verification
+## Downloads
 
-Download the JAR from the **Assets** section of an OUTCAST GitHub Release:
+GitHub Actions build artifacts are attached to each successful build:
+https://github.com/SpilMPns/outcast-mod/actions
+
+Published release assets are available when a version tag is published:
 https://github.com/SpilMPns/outcast-mod/releases
 
-Each release includes a `.sha256` checksum generated from the exact JAR that was published. On Windows PowerShell, verify it with:
+Each published release includes a SHA-256 checksum. On Windows PowerShell, verify a downloaded JAR with:
 
 ```powershell
 Get-FileHash .\outcast-<version>.jar -Algorithm SHA256
 ```
-
-Compare the displayed hash with the matching `.jar.sha256` asset. A matching hash confirms byte-for-byte identity; it does not certify how Chrome or antivirus software will classify the file.

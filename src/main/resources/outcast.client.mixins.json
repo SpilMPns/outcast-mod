@@ -4,7 +4,8 @@
   "refmap": "outcast-client-refmap.json",
   "compatibilityLevel": "JAVA_21",
   "client": [
-    "BipedCurlPoseMixin"
+    "BipedCurlPoseMixin",
+    "PlayerCurlPoseMixin"
   ],
   "injectors": {
     "defaultRequire": 1

@@ -102,7 +102,7 @@ public final class VillageOutrageSystem {
             return;
         }
 
-        if (!active.strong) {
+        if (active.residents.contains(target.getUuid()) && !active.strong) {
             active.strong = true;
             active.nextHit = Math.min(active.nextHit, world.getServer().getTicks());
             player.sendMessage(net.minecraft.text.Text.literal(

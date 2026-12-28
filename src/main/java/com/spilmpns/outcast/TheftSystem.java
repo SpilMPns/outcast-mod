@@ -28,7 +28,7 @@ public final class TheftSystem {
     private static final List<PendingChest> PENDING = new ArrayList<>();
     private static final Map<UUID, TargetChest> ACTIVE_THIEVES = new HashMap<>();
     private static final Map<UUID, Long> NEXT_THEFT = new HashMap<>();
-    private static final Map<UUID, Long> KNOCKDOWN_UNTIL = new HashMap<>();
+    private static final Map<UUID, KnockdownState> KNOCKDOWN_UNTIL = new HashMap<>();
     private static final long THEFT_COOLDOWN = 20L * 60L;
     private static final long KNOCKDOWN_DURATION = 30L;
 
@@ -78,6 +78,8 @@ public final class TheftSystem {
 
         if (bully.getMainHandStack().isEmpty()) {
             bully.setStackInHand(Hand.MAIN_HAND, stolen);
+        } else if (bully.getOffHandStack().isEmpty()) {
+            bully.setStackInHand(Hand.OFF_HAND, stolen);
         } else {
             bully.dropStack(stolen);
         }
@@ -85,9 +87,13 @@ public final class TheftSystem {
         net.minecraft.util.math.Vec3d away = player.getPos().subtract(bully.getPos()).normalize().multiply(0.65);
         player.setVelocity(player.getVelocity().add(away.x, 0.12, away.z));
         player.velocityModified = true;
+        boolean wasSwimming = player.isSwimming();
         player.setSwimming(true);
         player.setSprinting(false);
-        KNOCKDOWN_UNTIL.put(player.getUuid(), player.getServer().getTicks() + KNOCKDOWN_DURATION);
+        KNOCKDOWN_UNTIL.put(player.getUuid(), new KnockdownState(
+            player.getServer().getTicks() + KNOCKDOWN_DURATION,
+            wasSwimming
+        ));
         player.sendMessage(net.minecraft.text.Text.literal(
             "Тебя сбили с ног и стащили предмет из инвентаря!"
         ).formatted(net.minecraft.util.Formatting.DARK_RED, net.minecraft.util.Formatting.BOLD), false);
@@ -111,15 +117,16 @@ public final class TheftSystem {
         }
 
         long now = world.getServer().getTicks();
-        Iterator<Map.Entry<UUID, Long>> knockdowns = KNOCKDOWN_UNTIL.entrySet().iterator();
+        Iterator<Map.Entry<UUID, KnockdownState>> knockdowns = KNOCKDOWN_UNTIL.entrySet().iterator();
         while (knockdowns.hasNext()) {
-            Map.Entry<UUID, Long> entry = knockdowns.next();
+            Map.Entry<UUID, KnockdownState> entry = knockdowns.next();
             ServerPlayerEntity player = world.getServer().getPlayerManager().getPlayer(entry.getKey());
-            if (player == null) {
+            if (player == null || !player.isAlive()) {
                 knockdowns.remove();
             } else if (player.getServerWorld() == world) {
-                if (now >= entry.getValue()) {
-                    player.setSwimming(false);
+                KnockdownState state = entry.getValue();
+                if (now >= state.untilTick()) {
+                    player.setSwimming(state.wasSwimming() && player.isTouchingWater());
                     knockdowns.remove();
                 } else {
                     player.setSwimming(true);
@@ -151,7 +158,7 @@ public final class TheftSystem {
                 }
                 if (!current.pos.equals(pos)) continue;
 
-                mob.getNavigation().startMovingTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, 0.9);
+                mob.getNavigation().startMovingTo(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, 0.9);
                 if (mob.squaredDistanceTo(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) <= 4.0) {
                     stealOne(world, mob, pos);
                     ACTIVE_THIEVES.remove(mob.getUuid());
@@ -184,8 +191,6 @@ public final class TheftSystem {
         ChestOwnershipState ownership = ChestOwnershipState.get(world);
         ownership.claim(pos, owner);
 
-        // A double chest is two block positions but one inventory. Claim both
-        // halves so opening either side never misclassifies player property.
         for (Direction direction : new Direction[] {
                 Direction.NORTH, Direction.SOUTH, Direction.EAST, Direction.WEST }) {
             BlockPos neighbor = pos.offset(direction);
@@ -202,4 +207,5 @@ public final class TheftSystem {
 
     private record PendingChest(ServerWorld world, BlockPos pos, UUID owner) {}
     private record TargetChest(BlockPos pos) {}
+    private record KnockdownState(long untilTick, boolean wasSwimming) {}
 }

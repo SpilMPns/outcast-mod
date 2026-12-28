@@ -42,12 +42,12 @@ java {
 loom {
     splitEnvironmentSourceSets()
 
-    // The client mixin lives in src/client, so it needs its own remapping
-    // metadata. Without this, the named setAngles selector can reach the
-    // distributed JAR unchanged and fail on Fabric's intermediary runtime.
     mixin {
-        // Register the client source set directly with Loom's Mixin AP.
-        // The mixin config itself names this refmap in outcast.client.mixins.json.
+        // Keep the legacy annotation processor enabled for Yarn 1.21.1.
+        // Common and client mixins use separate refmaps because the project
+        // uses splitEnvironmentSourceSets().
+        useLegacyMixinAp = true
+        defaultRefmapName = "outcast-refmap.json"
         add(sourceSets.client, "outcast-client-refmap.json")
     }
 

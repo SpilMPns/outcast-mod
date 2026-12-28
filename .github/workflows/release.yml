@@ -24,31 +24,14 @@ jobs:
         with:
           gradle-version: '8.10.2'
       - name: Build and verify
-        shell: bash
         run: |
-          set -euo pipefail
           gradle clean build
-          VERSION="$(sed -n 's/^mod_version=//p' gradle.properties)"
-          ARCHIVE="$(sed -n 's/^archives_base_name=//p' gradle.properties)"
-          JAR="build/libs/${ARCHIVE}-${VERSION}.jar"
-          test -f "$JAR"
-          jar tf "$JAR" > jar-contents.txt
-          grep -Fxq 'fabric.mod.json' jar-contents.txt
-          grep -Fxq 'com/spilmpns/outcast/OutcastMod.class' jar-contents.txt
-          grep -Fxq 'com/spilmpns/outcast/client/mixin/BipedCurlPoseMixin.class' jar-contents.txt
-          unzip -p "$JAR" fabric.mod.json > fabric-mod-check.json
-          grep -Fq "\"version\": \"${VERSION}\"" fabric-mod-check.json
-          unzip -p "$JAR" outcast.client.mixins.json > client-mixin-check.json
-          grep -Fq '"refmap": "outcast-client-refmap.json"' client-mixin-check.json
-          javap -v -classpath "$JAR" com.spilmpns.outcast.client.mixin.BipedCurlPoseMixin > mixin-bytecode.txt
-          grep -Fq 'method_17087' mixin-bytecode.txt
-          unzip -t "$JAR"
+          bash scripts/verify-jar.sh
+          JAR="build/libs/outcast-$(sed -n 's/^mod_version=//p' gradle.properties).jar"
           sha256sum "$JAR" > "$JAR.sha256"
-          echo "Verified: $JAR"
-          cat "$JAR.sha256"
           echo "OUTCAST release $GITHUB_REF_NAME" > release-notes.txt
           echo "Minecraft 1.21.1 · Fabric · Java 21" >> release-notes.txt
-          echo "The JAR is built from this tag's source and checked before publishing." >> release-notes.txt
+          echo "The JAR is compiled and verified from this tag's source." >> release-notes.txt
       - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
