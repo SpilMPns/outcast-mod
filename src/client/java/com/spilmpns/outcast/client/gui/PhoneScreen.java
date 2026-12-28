@@ -11,13 +11,23 @@ import java.util.List;
 
 public final class PhoneScreen extends Screen {
     private static final int ACCENT = 0xFFFFC928;
-    private static final int PANEL = 0xF20D1118;
+    private static final int PANEL = 0xFF0D1118;
     private static final int CARD = 0xFF1B222D;
     private boolean showingNews;
     private int scrollOffset;
 
     public PhoneScreen() {
         super(Text.literal("OUTCAST PHONE"));
+    }
+
+    /**
+     * This is a handheld phone overlay, not a pause/menu screen.
+     * Disable Minecraft's screen blur pass so both the world and the
+     * phone UI remain sharp.
+     */
+    @Override
+    protected void applyBlur(float delta) {
+        // Intentionally empty.
     }
 
     private int phoneWidth() {
