@@ -158,10 +158,30 @@ public final class OutcastMod implements ModInitializer {
                     VillageOutrageSystem.onVillagerAttacked(serverWorld, serverPlayer, villager);
                 }
                 Session session = SESSIONS.get(serverPlayer.getUuid());
-                if (session != null && !session.escalated) {
+                long now = serverPlayer.getServer().getTicks();
+                boolean truceActive = session == null
+                    && now < NEXT_ATTEMPT.getOrDefault(serverPlayer.getUuid(), 0L);
+                if (truceActive && target instanceof MobEntity mob
+                        && mob.isAlive() && !mob.isTeammate(serverPlayer)) {
+                    // Breaking the post-harassment truce by attacking any mob immediately triggers the crowd.
+                    session = new Session(mob.getUuid(), 20, now, serverPlayer.getPose());
+                    session.escalated = true;
+                    session.nextEscalation = now;
+                    SESSIONS.put(serverPlayer.getUuid(), session);
+                    List<MobEntity> joining = serverPlayer.getWorld().getEntitiesByClass(
+                        MobEntity.class, serverPlayer.getBoundingBox().expand(16.0),
+                        nearby -> nearby.isAlive() && !nearby.isTeammate(serverPlayer)
+                    );
+                    for (MobEntity nearby : joining) session.escalationMobIds.add(nearby.getUuid());
+                    session.escalationMobIds.add(mob.getUuid());
+                    setCurlState(serverPlayer, true);
+                    ServerPlayNetworking.send(serverPlayer, new HarassmentStatePayload(false, false, true));
+                    serverPlayer.sendMessage(Text.literal("Ты нарушил перемирие. Все мобы набросились на тебя!")
+                        .formatted(Formatting.DARK_RED, Formatting.BOLD), false);
+                } else if (session != null && !session.escalated) {
                     if (!target.getUuid().equals(session.bullyId)) return ActionResult.FAIL;
                     session.escalated = true;
-                    session.nextEscalation = serverPlayer.getServer().getTicks();
+                    session.nextEscalation = now;
                     restoreMobStates(serverPlayer.getServer(), session);
                     // The crowd escalation is a forced surrender: curl up and stay still until death.
                     setCurlState(serverPlayer, true);
