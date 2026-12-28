@@ -262,7 +262,7 @@ public final class OutcastMod implements ModInitializer {
                 session.playerCurled = true;
                 session.requiredKicks = 4 + player.getRandom().nextInt(2);
             }
-            player.setPose(EntityPose.SWIMMING);
+            // Keep the player upright in the world collision system; the client model supplies the seated curl pose.\n            player.setPose(EntityPose.CROUCHING);
             player.calculateDimensions();
             player.sendMessage(Text.literal("Ты свернулся клубочком. Мобы тебя не тронут, пока ты не развернёшься."), true);
             freezeNearbyForCurl(player);
