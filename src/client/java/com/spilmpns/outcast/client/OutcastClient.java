@@ -14,6 +14,7 @@ import java.util.Map;
 import java.util.UUID;
 import com.spilmpns.outcast.CurlPayload;
 import com.spilmpns.outcast.HarassmentStatePayload;
+import com.spilmpns.outcast.HumiliationStatusPayload;
 import org.lwjgl.glfw.GLFW;
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import net.fabricmc.fabric.api.event.player.UseItemCallback;
