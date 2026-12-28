@@ -5,6 +5,9 @@ on:
   pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -22,9 +25,24 @@ jobs:
           gradle-version: '8.10.2'
       - name: Build mod
         run: gradle build
-      - name: Upload JAR
+      - name: Verify distributable JAR
+        shell: bash
+        run: |
+          set -euo pipefail
+          JAR="$(find build/libs -maxdepth 1 -type f -name '*.jar' ! -name '*-sources.jar' ! -name '*-javadoc.jar' | head -n 1)"
+          test -n "$JAR"
+          jar tf "$JAR" | grep -Fxq 'fabric.mod.json'
+          jar tf "$JAR" | grep -Fxq 'com/spilmpns/outcast/OutcastMod.class'
+          unzip -p "$JAR" fabric.mod.json | grep -Fq '"id": "outcast"'
+          sha256sum "$JAR" > "$JAR.sha256"
+          echo "Verified: $JAR"
+          cat "$JAR.sha256"
+      - name: Upload JAR and checksum
         uses: actions/upload-artifact@v4
         with:
           name: outcast-fabric-1.21.1
-          path: build/libs/*.jar
+          path: |
+            build/libs/*.jar
+            build/libs/*.jar.sha256
           if-no-files-found: error
+          retention-days: 90
