@@ -11,10 +11,7 @@ import net.minecraft.client.render.entity.feature.FeatureRendererContext;
 import net.minecraft.client.render.entity.model.PlayerEntityModel;
 import net.minecraft.client.util.math.MatrixStack;
 
-/**
- * Draws the temporary humiliation effect as a translucent third player-model layer.
- * It uses the already-posed player model, so it follows skin, armor silhouette and animation.
- */
+/** Draws an opaque yellow tint over the player model without making the player translucent. */
 public final class HumiliationAuraFeature extends FeatureRenderer<AbstractClientPlayerEntity, PlayerEntityModel<AbstractClientPlayerEntity>> {
     public HumiliationAuraFeature(
             FeatureRendererContext<AbstractClientPlayerEntity, PlayerEntityModel<AbstractClientPlayerEntity>> context) {
@@ -25,17 +22,22 @@ public final class HumiliationAuraFeature extends FeatureRenderer<AbstractClient
     public void render(MatrixStack matrices, VertexConsumerProvider vertexConsumers, int light,
                        AbstractClientPlayerEntity player, float limbAngle, float limbDistance,
                        float tickDelta, float animationProgress, float headYaw, float headPitch) {
-        if (!OutcastClient.hasUrineEffect(player.getUuid()) || player.isInvisible() || player.isSpectator()) {
-            return;
-        }
+        int stage = OutcastClient.getUrineStage(player.getUuid());
+        if (stage == 0 || player.isInvisible() || player.isSpectator()) return;
+
+        // Opaque tint avoids the ghost-like semi-transparency of the previous alpha-blended layer.
+        int tint = switch (stage) {
+            case 1 -> 0xFFFFF0A8;
+            case 2 -> 0xFFFFD900;
+            default -> 0xFFFFFF00;
+        };
 
         matrices.push();
-        // Slightly enlarge the duplicate model so the yellow veil reads as a separate outer layer.
-        matrices.scale(1.035F, 1.025F, 1.035F);
+        matrices.scale(1.025F, 1.015F, 1.025F);
         VertexConsumer vertices = vertexConsumers.getBuffer(
-            RenderLayer.getEntityTranslucent(player.getSkinTextures().texture())
+            RenderLayer.getEntityCutoutNoCull(player.getSkinTextures().texture())
         );
-        getContextModel().render(matrices, vertices, light, OverlayTexture.DEFAULT_UV, 0x78FFE000);
+        getContextModel().render(matrices, vertices, light, OverlayTexture.DEFAULT_UV, tint);
         matrices.pop();
     }
 }
