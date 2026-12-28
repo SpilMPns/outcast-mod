@@ -7,6 +7,8 @@ import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
 import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.fabricmc.fabric.api.event.player.UseEntityCallback;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
+import net.fabricmc.fabric.api.event.player.UseItemCallback;
+import net.minecraft.util.TypedActionResult;
 import net.minecraft.sound.SoundEvents;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
@@ -52,6 +54,9 @@ public final class OutcastMod implements ModInitializer {
     private static final Map<UUID, Long> NEXT_MESSAGE = new HashMap<>();
     private static final Map<UUID, Long> NEXT_ATTEMPT = new HashMap<>();
     private static final Map<UUID, Session> SESSIONS = new HashMap<>();
+    private static final Set<UUID> CURLED_PLAYERS = new HashSet<>();
+    private static final Map<UUID, EntityPose> CURL_ORIGINAL_POSES = new HashMap<>();
+    private static final Map<UUID, Map<UUID, Boolean>> CURL_FROZEN_MOBS = new HashMap<>();
     private static final List<PendingCrop> PENDING_CROPS = new ArrayList<>();
 
     private static final String[] MINING_INSULTS = {
@@ -93,8 +98,16 @@ public final class OutcastMod implements ModInitializer {
             setCurlState(context.player(), payload.curled())
         );
 
+        UseItemCallback.EVENT.register((player, world, hand) -> {
+            if (!world.isClient() && player instanceof ServerPlayerEntity serverPlayer && isCurled(serverPlayer)) {
+                return TypedActionResult.fail(player.getStackInHand(hand));
+            }
+            return TypedActionResult.pass(player.getStackInHand(hand));
+        });
+
         UseBlockCallback.EVENT.register((player, world, hand, hitResult) -> {
-            if (!world.isClient() && player instanceof ServerPlayerEntity serverPlayer && isSessionLocked(serverPlayer)) return ActionResult.FAIL;
+            if (!world.isClient() && player instanceof ServerPlayerEntity serverPlayer
+                    && (isCurled(serverPlayer) || isSessionLocked(serverPlayer))) return ActionResult.FAIL;
             ActionResult theftResult = TheftSystem.onUseBlock(player, world, hand, hitResult);
             if (theftResult != ActionResult.PASS) return theftResult;
 
@@ -122,7 +135,7 @@ public final class OutcastMod implements ModInitializer {
         PlayerBlockBreakEvents.BEFORE.register((world, player, pos, state, blockEntity) -> {
             if (!world.isClient() && world instanceof ServerWorld serverWorld
                     && player instanceof ServerPlayerEntity serverPlayer) {
-                if (isSessionLocked(serverPlayer)) return false;
+                if (isCurled(serverPlayer) || isSessionLocked(serverPlayer)) return false;
                 return VillageOutrageSystem.allowBlockBreak(serverWorld, serverPlayer, pos, state);
             }
             return true;
@@ -145,6 +158,7 @@ public final class OutcastMod implements ModInitializer {
                     VillageOutrageSystem.onVillagerAttacked(serverWorld, serverPlayer, villager);
                 }
                 Session session = SESSIONS.get(serverPlayer.getUuid());
+                if (isCurled(serverPlayer)) return ActionResult.FAIL;
                 if (session != null && !session.escalated) {
                     if (!target.getUuid().equals(session.bullyId)) return ActionResult.FAIL;
                     session.escalated = true;
@@ -166,7 +180,15 @@ public final class OutcastMod implements ModInitializer {
 
         ServerTickEvents.START_WORLD_TICK.register(world -> {
             for (ServerPlayerEntity player : world.getPlayers()) {
-                if (isSessionLocked(player) && !isForcedApproach(player)) {
+                if (isCurled(player)) {
+                    Vec3d velocity = player.getVelocity();
+                    double downVelocity = player.isOnGround() ? 0.0 : Math.min(velocity.y, -0.08);
+                    player.setVelocity(0.0, downVelocity, 0.0);
+                    player.velocityModified = true;
+                    player.fallDistance = 0.0F;
+                    player.setSprinting(false);
+                    freezeNearbyForCurl(player);
+                } else if (isSessionLocked(player) && !isForcedApproach(player)) {
                     player.setVelocity(Vec3d.ZERO);
                     player.velocityModified = true;
                     player.fallDistance = 0.0F;
@@ -198,6 +220,9 @@ public final class OutcastMod implements ModInitializer {
         ServerPlayerEvents.LEAVE.register(player -> {
             NEXT_MESSAGE.remove(player.getUuid());
             NEXT_ATTEMPT.remove(player.getUuid());
+            restoreCurlMobs(player.getServer(), player.getUuid());
+            CURLED_PLAYERS.remove(player.getUuid());
+            CURL_ORIGINAL_POSES.remove(player.getUuid());
             Session session = SESSIONS.remove(player.getUuid());
             if (session != null && player.getServer() != null) {
                 restoreObserverHands(player.getServer(), session);
@@ -208,15 +233,69 @@ public final class OutcastMod implements ModInitializer {
     }
 
     private static void setCurlState(ServerPlayerEntity player, boolean curled) {
+        UUID playerId = player.getUuid();
+        Session session = SESSIONS.get(playerId);
+        if (curled) {
+            if (!CURLED_PLAYERS.add(playerId)) return;
+            CURL_ORIGINAL_POSES.put(playerId, player.getPose());
+            if (session != null && !session.escalated) {
+                session.playerCurled = true;
+                session.requiredKicks = 4 + player.getRandom().nextInt(2);
+            }
+            player.setPose(EntityPose.SWIMMING);
+            player.sendMessage(Text.literal("Ты свернулся клубочком. Мобы тебя не тронут, пока ты не развернёшься."), true);
+            freezeNearbyForCurl(player);
+        } else {
+            if (!CURLED_PLAYERS.remove(playerId)) return;
+            EntityPose originalPose = CURL_ORIGINAL_POSES.remove(playerId);
+            if (originalPose != null && !player.isTouchingWater() && !player.isInLava()) player.setPose(originalPose);
+            if (session != null) {
+                session.playerCurled = false;
+                if (!session.escalated) session.requiredKicks = 20;
+                else restoreMobStates(player.getServer(), session);
+            }
+            restoreCurlMobs(player.getServer(), playerId);
+            player.sendMessage(Text.literal("Ты развернулся."), true);
+        }
+    }
+
+    public static boolean isCurled(ServerPlayerEntity player) {
+        return CURLED_PLAYERS.contains(player.getUuid());
+    }
+
+    private static void freezeNearbyForCurl(ServerPlayerEntity player) {
         Session session = SESSIONS.get(player.getUuid());
-        if (session == null || session.escalated) return;
-        if (session.playerCurled == curled) return;
-        session.playerCurled = curled;
-        session.requiredKicks = curled ? 4 + player.getRandom().nextInt(2) : 20;
-        player.setPose(curled ? EntityPose.SWIMMING : session.originalPose);
-        player.sendMessage(Text.literal(curled
-            ? "Ты свернулся клубочком. Они скоро потеряют интерес."
-            : "Ты развернулся. Придётся терпеть дольше."), true);
+        List<MobEntity> mobs = player.getServerWorld().getEntitiesByClass(
+            MobEntity.class, player.getBoundingBox().expand(32.0),
+            mob -> mob.isAlive() && !mob.isTeammate(player)
+        );
+        if (session != null) {
+            for (MobEntity mob : mobs) freezeMob(mob, session);
+            return;
+        }
+        Map<UUID, Boolean> frozen = CURL_FROZEN_MOBS.computeIfAbsent(player.getUuid(), id -> new HashMap<>());
+        for (MobEntity mob : mobs) {
+            frozen.putIfAbsent(mob.getUuid(), mob.isAiDisabled());
+            mob.setTarget(null);
+            mob.getNavigation().stop();
+            mob.setVelocity(Vec3d.ZERO);
+            mob.setAiDisabled(true);
+        }
+    }
+
+    private static void restoreCurlMobs(MinecraftServer server, UUID playerId) {
+        Map<UUID, Boolean> frozen = CURL_FROZEN_MOBS.remove(playerId);
+        if (server == null || frozen == null) return;
+        for (Map.Entry<UUID, Boolean> entry : frozen.entrySet()) {
+            for (ServerWorld world : server.getWorlds()) {
+                Entity entity = world.getEntity(entry.getKey());
+                if (entity instanceof MobEntity mob) {
+                    mob.setAiDisabled(entry.getValue());
+                    mob.setTarget(null);
+                    break;
+                }
+            }
+        }
     }
 
     private static boolean isCropSeed(ItemStack stack) {
@@ -303,7 +382,7 @@ public final class OutcastMod implements ModInitializer {
                 else tickSession(player, session, now);
                 continue;
             }
-            if (player.isSpectator() || player.isCreative() || now % 20L != 0L) continue;
+            if (isCurled(player) || player.isSpectator() || player.isCreative() || now % 20L != 0L) continue;
             if (now >= NEXT_ATTEMPT.getOrDefault(player.getUuid(), now + 1L)) startSession(player, now);
         }
     }
@@ -331,9 +410,15 @@ public final class OutcastMod implements ModInitializer {
 
     private static void tickSession(ServerPlayerEntity player, Session session, long now) {
         if (session.escalated) {
-            // Retaliation is independent of the original bully's survival and has no
-            // ordinary-session timeout: it ends only when the player is defeated.
+            if (isCurled(player)) {
+                freezeNearbyForCurl(player);
+                return;
+            }
             tickEscalation(player, session, now);
+            return;
+        }
+        if (isCurled(player) || session.playerCurled) {
+            freezeNearbyForCurl(player);
             return;
         }
 
@@ -519,8 +604,9 @@ public final class OutcastMod implements ModInitializer {
             restoreObserverHands(player.getServer(), session);
         }
         SESSIONS.remove(player.getUuid());
-        if (!player.isTouchingWater() && !player.isInLava()) player.setPose(session.originalPose);
+        if (!isCurled(player) && !player.isTouchingWater() && !player.isInLava()) player.setPose(session.originalPose);
         restoreMobStates(player.getServer(), session);
+        if (isCurled(player)) freezeNearbyForCurl(player);
         ServerPlayNetworking.send(player, new HarassmentStatePayload(false));
         NEXT_ATTEMPT.put(player.getUuid(), now + COOLDOWN);
         if (!message.isBlank()) {

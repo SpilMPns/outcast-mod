@@ -15,7 +15,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class KeyboardInputLockMixin {
     @Inject(method = "method_3129", at = @At("TAIL"), remap = false)
     private void outcast$lockMovement(boolean slowDown, float slowDownFactor, CallbackInfo ci) {
-        if (!OutcastClient.isHarassmentActive()) return;
+        if (!OutcastClient.isMovementLocked()) return;
         KeyboardInput input = (KeyboardInput)(Object)this;
         input.movementForward = 0.0F;
         input.movementSideways = 0.0F;
