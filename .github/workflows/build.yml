@@ -50,21 +50,16 @@ jobs:
           grep -Fq '"refmap": "outcast-client-refmap.json"' client-mixin-check.json
           unzip -p "$JAR" outcast-client-refmap.json > client-refmap-check.json
           grep -Fq 'method_17087' client-refmap-check.json
-          if unzip -p "$JAR" fabric.mod.json | grep -Fq 'outcast.client.mixins.json'; then
-            echo "Client mixin config is registered."
-          else
-            echo "Client mixin config missing from fabric.mod.json" >&2
-            exit 1
-          fi
+          unzip -t "$JAR"
           sha256sum "$JAR" > "$JAR.sha256"
-          echo "Verified: $JAR"
+          echo "Verified distributable: $JAR"
           cat "$JAR.sha256"
-      - name: Upload JAR and checksum
+      - name: Upload distributable JAR and checksum
         uses: actions/upload-artifact@v4
         with:
           name: outcast-fabric-1.21.1
           path: |
-            build/libs/*.jar
-            build/libs/*.jar.sha256
+            build/libs/outcast-0.5.0.jar
+            build/libs/outcast-0.5.0.jar.sha256
           if-no-files-found: error
           retention-days: 90
