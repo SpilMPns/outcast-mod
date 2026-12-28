@@ -81,6 +81,9 @@ public final class OutcastMod implements ModInitializer {
         ModItems.initialize();
 
         UseBlockCallback.EVENT.register((player, world, hand, hitResult) -> {
+            ActionResult theftResult = TheftSystem.onUseBlock(player, world, hand, hitResult);
+            if (theftResult != ActionResult.PASS) return theftResult;
+
             if (world instanceof ServerWorld serverWorld
                     && player instanceof ServerPlayerEntity serverPlayer
                     && world.getBlockState(hitResult.getBlockPos()).isOf(Blocks.FARMLAND)
@@ -110,9 +113,12 @@ public final class OutcastMod implements ModInitializer {
         });
 
         PlayerBlockBreakEvents.AFTER.register((world, player, pos, state, blockEntity) -> {
-            if (!world.isClient() && player instanceof ServerPlayerEntity serverPlayer) {
-                String line = MINING_INSULTS[world.getRandom().nextInt(MINING_INSULTS.length)];
-                serverPlayer.sendMessage(Text.literal(line).formatted(Formatting.RED, Formatting.ITALIC), true);
+            if (!world.isClient() && world instanceof ServerWorld serverWorld) {
+                TheftSystem.onBlockBroken(serverWorld, pos);
+                if (player instanceof ServerPlayerEntity serverPlayer) {
+                    String line = MINING_INSULTS[world.getRandom().nextInt(MINING_INSULTS.length)];
+                    serverPlayer.sendMessage(Text.literal(line).formatted(Formatting.RED, Formatting.ITALIC), true);
+                }
             }
         });
 
@@ -130,7 +136,10 @@ public final class OutcastMod implements ModInitializer {
         });
 
         ServerTickEvents.END_SERVER_TICK.register(OutcastMod::tick);
-        ServerTickEvents.END_WORLD_TICK.register(OutcastMod::processPlayerCrops);
+        ServerTickEvents.END_WORLD_TICK.register(world -> {
+            processPlayerCrops(world);
+            TheftSystem.tickWorld(world);
+        });
         ServerPlayerEvents.JOIN.register(player -> {
             long now = player.getServer().getTicks();
             NEXT_MESSAGE.put(player.getUuid(), now + MESSAGE_INTERVAL);
@@ -295,6 +304,12 @@ public final class OutcastMod implements ModInitializer {
 
         session.lastKick = now;
         session.kicks++;
+        if (!session.theftChecked) {
+            session.theftChecked = true;
+            if (player.getRandom().nextFloat() < 0.10F) {
+                TheftSystem.stealInventoryItem(player, bully);
+            }
+        }
         bully.lookAtEntity(player, 360.0F, 360.0F);
         bully.swingHand(Hand.MAIN_HAND);
         Vec3d push = player.getPos().subtract(bully.getPos()).normalize().multiply(0.55);
@@ -364,6 +379,7 @@ public final class OutcastMod implements ModInitializer {
         private long lastKick;
         private boolean escalated;
         private boolean playerCurled;
+        private boolean theftChecked;
         private long nextEscalation;
         private final Map<UUID, ItemStack> originalObserverHands = new HashMap<>();
 
