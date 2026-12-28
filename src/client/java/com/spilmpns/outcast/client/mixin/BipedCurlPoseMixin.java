@@ -34,9 +34,25 @@ public abstract class BipedCurlPoseMixin {
             return;
         }
 
-        if (!(entity instanceof PlayerEntity player) || !player.isSneaking()) {
+        if (!(entity instanceof PlayerEntity player)) {
             return;
         }
+
+        // The theft event temporarily sets the player to the swimming pose on
+        // dry land. Render that state as a prone knockdown instead of a swim.
+        if (player.isSwimming() && !player.isTouchingWater()) {
+            body.pitch = -1.5708F;
+            head.pitch = 0.0F;
+            rightArm.pitch = -0.35F;
+            leftArm.pitch = -0.35F;
+            rightArm.yaw = -0.15F;
+            leftArm.yaw = 0.15F;
+            rightLeg.pitch = 0.25F;
+            leftLeg.pitch = 0.25F;
+            return;
+        }
+
+        if (!player.isSneaking()) return;
 
         boolean threatened = !player.getWorld().getEntitiesByClass(
             MobEntity.class,
@@ -44,9 +60,7 @@ public abstract class BipedCurlPoseMixin {
             mob -> mob.isAlive() && !mob.isTeammate(player)
         ).isEmpty();
 
-        if (!threatened) {
-            return;
-        }
+        if (!threatened) return;
 
         // A compact defensive posture: torso folds forward, knees tuck up,
         // and both arms cover the head/chest.
