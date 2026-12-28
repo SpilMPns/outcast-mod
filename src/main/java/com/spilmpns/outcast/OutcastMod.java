@@ -7,6 +7,8 @@ import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
 import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.mob.MobEntity;
+import net.minecraft.item.ItemStack;
+import net.minecraft.util.Hand;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.text.Text;
@@ -18,6 +20,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -90,6 +94,16 @@ public final class OutcastMod implements ModInitializer {
             long now = player.getServer().getTicks();
             NEXT_MESSAGE.put(player.getUuid(), now + MESSAGE_INTERVAL);
             NEXT_ATTEMPT.put(player.getUuid(), now + 200L);
+            boolean hasPhone = false;
+            for (int slot = 0; slot < player.getInventory().size(); slot++) {
+                if (player.getInventory().getStack(slot).isOf(ModItems.PHONE)) {
+                    hasPhone = true;
+                    break;
+                }
+            }
+            if (!hasPhone) {
+                player.giveItemStack(new ItemStack(ModItems.PHONE));
+            }
         });
         ServerPlayerEvents.LEAVE.register(player -> {
             NEXT_MESSAGE.remove(player.getUuid());
@@ -139,7 +153,7 @@ public final class OutcastMod implements ModInitializer {
     private static void tickSession(ServerPlayerEntity player, Session session, long now) {
         Entity entity = player.getServerWorld().getEntity(session.bullyId);
         if (!(entity instanceof MobEntity bully) || !bully.isAlive() || now - session.startedAt > 600L) {
-            finish(player, now, "На этот раз от тебя отстали.");
+            finish(player, session, now, "На этот раз от тебя отстали.");
             return;
         }
 
@@ -152,10 +166,16 @@ public final class OutcastMod implements ModInitializer {
             MobEntity.class, player.getBoundingBox().expand(8.0),
             mob -> mob.isAlive() && !mob.getUuid().equals(bully.getUuid())
         );
-        for (MobEntity observer : observers) observer.lookAtEntity(player, 20.0F, 20.0F);
+        for (MobEntity observer : observers) {
+            observer.lookAtEntity(player, 20.0F, 20.0F);
+            if (observer.getMainHandStack().isEmpty()) {
+                observer.setStackInHand(Hand.MAIN_HAND, new ItemStack(ModItems.PHONE));
+                session.phoneObservers.add(observer.getUuid());
+            }
+        }
 
         if (player.isSneaking() && session.kicks >= 2) {
-            finish(player, now, "Ты свернулся и они потеряли интерес.");
+            finish(player, session, now, "Ты свернулся и они потеряли интерес.");
             return;
         }
 
@@ -185,7 +205,7 @@ public final class OutcastMod implements ModInitializer {
         }
 
         if (session.kicks >= session.requiredKicks) {
-            finish(player, now, "Им наскучило. Следующий раз будет не скоро.");
+            finish(player, session, now, "Им наскучило. Следующий раз будет не скоро.");
         }
     }
 
@@ -212,7 +232,13 @@ public final class OutcastMod implements ModInitializer {
         if (!player.isAlive()) SESSIONS.remove(player.getUuid());
     }
 
-    private static void finish(ServerPlayerEntity player, long now, String message) {
+    private static void finish(ServerPlayerEntity player, Session session, long now, String message) {
+        for (UUID observerId : session.phoneObservers) {
+            Entity observer = player.getServerWorld().getEntity(observerId);
+            if (observer instanceof MobEntity mob && mob.getMainHandStack().isOf(ModItems.PHONE)) {
+                mob.setStackInHand(Hand.MAIN_HAND, ItemStack.EMPTY);
+            }
+        }
         SESSIONS.remove(player.getUuid());
         NEXT_ATTEMPT.put(player.getUuid(), now + COOLDOWN);
         player.sendMessage(Text.literal(message).formatted(Formatting.GRAY), false);
@@ -226,6 +252,7 @@ public final class OutcastMod implements ModInitializer {
         private long lastKick;
         private boolean escalated;
         private long nextEscalation;
+        private final Set<UUID> phoneObservers = new HashSet<>();
 
         private Session(UUID bullyId, int requiredKicks, long startedAt) {
             this.bullyId = bullyId;
