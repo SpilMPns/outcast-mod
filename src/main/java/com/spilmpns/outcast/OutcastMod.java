@@ -229,7 +229,7 @@ public final class OutcastMod implements ModInitializer {
             }
             session.nextEscalation = now;
         }
-        if (!player.isAlive()) SESSIONS.remove(player.getUuid());
+        if (!player.isAlive()) finish(player, session, now, "");
     }
 
     private static void finish(ServerPlayerEntity player, Session session, long now, String message) {
@@ -241,7 +241,9 @@ public final class OutcastMod implements ModInitializer {
         }
         SESSIONS.remove(player.getUuid());
         NEXT_ATTEMPT.put(player.getUuid(), now + COOLDOWN);
-        player.sendMessage(Text.literal(message).formatted(Formatting.GRAY), false);
+        if (!message.isBlank()) {
+            player.sendMessage(Text.literal(message).formatted(Formatting.GRAY), false);
+        }
     }
 
     private static final class Session {
