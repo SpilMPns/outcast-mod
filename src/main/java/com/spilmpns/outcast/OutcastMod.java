@@ -87,7 +87,7 @@ public final class OutcastMod implements ModInitializer {
 
     @Override
     public void onInitialize() {
-        LOGGER.info("OUTCAST 0.4.0 initializing");
+        LOGGER.info("OUTCAST 0.5.0 initializing");
         ModItems.initialize();
 
         UseBlockCallback.EVENT.register((player, world, hand, hitResult) -> {
