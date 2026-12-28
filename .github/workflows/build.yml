@@ -29,11 +29,20 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          JAR="$(find build/libs -maxdepth 1 -type f -name '*.jar' ! -name '*-sources.jar' ! -name '*-javadoc.jar' | head -n 1)"
+          shopt -s nullglob
+          JAR=""
+          for candidate in build/libs/*.jar; do
+            case "$candidate" in
+              *-sources.jar|*-javadoc.jar) ;;
+              *) JAR="$candidate"; break ;;
+            esac
+          done
           test -n "$JAR"
-          jar tf "$JAR" | grep -Fxq 'fabric.mod.json'
-          jar tf "$JAR" | grep -Fxq 'com/spilmpns/outcast/OutcastMod.class'
-          unzip -p "$JAR" fabric.mod.json | grep -Fq '"id": "outcast"'
+          jar tf "$JAR" > jar-contents.txt
+          grep -Fxq 'fabric.mod.json' jar-contents.txt
+          grep -Fxq 'com/spilmpns/outcast/OutcastMod.class' jar-contents.txt
+          unzip -p "$JAR" fabric.mod.json > fabric-mod-check.json
+          grep -Fq '"id": "outcast"' fabric-mod-check.json
           sha256sum "$JAR" > "$JAR.sha256"
           echo "Verified: $JAR"
           cat "$JAR.sha256"
