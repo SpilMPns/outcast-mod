@@ -204,6 +204,9 @@ public final class OutcastMod implements ModInitializer {
         ServerTickEvents.END_SERVER_TICK.register(OutcastMod::tick);
         ServerTickEvents.END_SERVER_TICK.register(MobBehaviorSystem::tick);
         ServerTickEvents.END_WORLD_TICK.register(world -> {
+            for (ServerPlayerEntity player : world.getPlayers()) {
+                if (isCurled(player)) pacifyNearbyForCurl(player);
+            }
             processPlayerCrops(world);
             TheftSystem.tickWorld(world);
         });
@@ -261,7 +264,8 @@ public final class OutcastMod implements ModInitializer {
                 session.playerCurled = true;
                 session.requiredKicks = 4 + player.getRandom().nextInt(2);
             }
-            // Keep the player upright in the world collision system; the client model supplies the seated curl pose.\n            player.setPose(EntityPose.CROUCHING);
+            // Keep the player upright in the world collision system; the client model supplies the seated curl pose.
+            player.setPose(EntityPose.CROUCHING);
             player.calculateDimensions();
             player.sendMessage(Text.literal("Ты свернулся клубочком. Мобы тебя не тронут, пока ты не развернёшься."), true);
             pacifyNearbyForCurl(player);
@@ -275,7 +279,6 @@ public final class OutcastMod implements ModInitializer {
                 if (!session.escalated) session.requiredKicks = 20;
                 else restoreMobStates(player.getServer(), session);
             }
-            restoreCurlMobs(player.getServer(), playerId);
             player.sendMessage(Text.literal("Ты развернулся."), true);
         }
     }
@@ -296,11 +299,15 @@ public final class OutcastMod implements ModInitializer {
         for (MobEntity mob : mobs) {
             if (session != null && mob.getUuid().equals(session.bullyId)) continue;
             // Remove hostility without disabling AI or immobilizing the mob.
-            if (mob.getTarget() == player) {
-                mob.setTarget(null);
-                mob.setAttacking(false);
-                mob.getNavigation().stop();
-            }
+            pacifyMob(mob, player);
+        }
+    }
+
+    private static void pacifyMob(MobEntity mob, ServerPlayerEntity player) {
+        if (mob.getTarget() == player) {
+            mob.setTarget(null);
+            mob.setAttacking(false);
+            mob.getNavigation().stop();
         }
     }
 
@@ -423,8 +430,8 @@ public final class OutcastMod implements ModInitializer {
             return;
         }
         if (isCurled(player) || session.playerCurled) {
-            // Freeze bystanders, not the active bully: it must finish 4-5 kicks.
-            freezeNearbyForCurl(player);
+            // Keep bystanders mobile while removing their hostility toward the curled player.
+            pacifyNearbyForCurl(player);
         }
 
         if (!session.forcedApproach) {
@@ -449,7 +456,13 @@ public final class OutcastMod implements ModInitializer {
             MobEntity.class, player.getBoundingBox().expand(10.0),
             mob -> mob.isAlive() && !mob.getUuid().equals(bully.getUuid())
         );
-        for (MobEntity nearby : nearbyMobs) freezeMob(nearby, session);
+        for (MobEntity nearby : nearbyMobs) {
+            if (isCurled(player)) {
+                pacifyMob(nearby, player);
+            } else {
+                freezeMob(nearby, session);
+            }
+        }
 
         List<MobEntity> observers = player.getWorld().getEntitiesByClass(
             MobEntity.class, player.getBoundingBox().expand(8.0),
@@ -457,11 +470,12 @@ public final class OutcastMod implements ModInitializer {
         );
         for (MobEntity observer : observers) {
             observer.setTarget(null);
-            observer.getNavigation().stop();
+            if (!isCurled(player)) observer.getNavigation().stop();
             observer.lookAtEntity(player, 20.0F, 20.0F);
-            if (!session.originalObserverHands.containsKey(observer.getUuid())
-                    && !observer.getMainHandStack().isOf(ModItems.PHONE)) {
+            if (!session.originalObserverHands.containsKey(observer.getUuid())) {
                 session.originalObserverHands.put(observer.getUuid(), observer.getMainHandStack().copy());
+            }
+            if (!observer.getMainHandStack().isOf(ModItems.PHONE)) {
                 observer.setStackInHand(Hand.MAIN_HAND, new ItemStack(ModItems.PHONE));
             }
         }
@@ -626,7 +640,7 @@ public final class OutcastMod implements ModInitializer {
         SESSIONS.remove(player.getUuid());
         if (!isCurled(player) && !player.isTouchingWater() && !player.isInLava()) player.setPose(session.originalPose);
         restoreMobStates(player.getServer(), session);
-        if (isCurled(player)) freezeNearbyForCurl(player);
+        if (isCurled(player)) pacifyNearbyForCurl(player);
         ServerPlayNetworking.send(player, new HarassmentStatePayload(false));
         NEXT_ATTEMPT.put(player.getUuid(), now + COOLDOWN);
         if (!message.isBlank()) {
