@@ -13,7 +13,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(PlayerEntityRenderer.class)
 public abstract class PlayerCurlSidewaysMixin {
-    @Inject(method = "render", at = @At("HEAD"))
+    // In this project mappings are addressed by intermediary names because no refmap is loaded.
+    // method_4215 is PlayerEntityRenderer.render in Minecraft 1.21.1 (Yarn build 3).
+    @Inject(method = "method_4215", at = @At("HEAD"), remap = false)
     private void outcast$beginSidewaysPose(AbstractClientPlayerEntity player, float yaw, float tickDelta,
                                            MatrixStack matrices, VertexConsumerProvider vertexConsumers,
                                            int light, CallbackInfo ci) {
@@ -26,7 +28,7 @@ public abstract class PlayerCurlSidewaysMixin {
         matrices.translate(0.0D, -0.9D, 0.0D);
     }
 
-    @Inject(method = "render", at = @At("TAIL"))
+    @Inject(method = "method_4215", at = @At("TAIL"), remap = false)
     private void outcast$endSidewaysPose(AbstractClientPlayerEntity player, float yaw, float tickDelta,
                                          MatrixStack matrices, VertexConsumerProvider vertexConsumers,
                                          int light, CallbackInfo ci) {
