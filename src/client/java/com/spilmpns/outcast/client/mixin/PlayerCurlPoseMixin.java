@@ -44,24 +44,25 @@ public abstract class PlayerCurlPoseMixin {
 
         PlayerEntityModel model = (PlayerEntityModel)(Object)this;
 
-        // Preserve the exact same vertical pivots as the previous seated pose.
-        model.body.setPivot(0.0F, 8.0F, 0.0F);
-        model.head.setPivot(0.0F, 8.0F, 0.0F);
-        model.rightArm.setPivot(-5.0F, 10.0F, 0.0F);
-        model.leftArm.setPivot(5.0F, 10.0F, 0.0F);
-        model.rightLeg.setPivot(-1.9F, 20.0F, 0.0F);
-        model.leftLeg.setPivot(1.9F, 20.0F, 0.0F);
+        // Lower the complete curled pose by five additional model pixels.
+        model.body.setPivot(0.0F, 13.0F, 0.0F);
+        model.head.setPivot(0.0F, 13.0F, 0.0F);
+        model.rightArm.setPivot(-5.0F, 15.0F, 0.0F);
+        model.leftArm.setPivot(5.0F, 15.0F, 0.0F);
+        model.rightLeg.setPivot(-1.9F, 25.0F, 0.0F);
+        model.leftLeg.setPivot(1.9F, 25.0F, 0.0F);
 
-        // Fold the torso forward and tuck the head toward the knees.
-        model.body.pitch = -1.15F;
+        // A fetal curl: round the back forward and tuck the chin toward the knees.
+        // Positive torso pitch bends the front of the torso down instead of arching backward.
+        model.body.pitch = 1.20F;
         model.body.yaw = 0.0F;
         model.body.roll = 0.0F;
 
-        model.head.pitch = 0.65F;
+        model.head.pitch = 0.50F;
         model.head.yaw = 0.0F;
         model.head.roll = 0.0F;
 
-        // Bring both arms inward and down, as if wrapping around the curled body.
+        // Keep the forearms raised close to the head, protecting the face.
         model.rightArm.pitch = -2.35F;
         model.leftArm.pitch = -2.35F;
         model.rightArm.yaw = 0.28F;
@@ -69,13 +70,13 @@ public abstract class PlayerCurlPoseMixin {
         model.rightArm.roll = 0.18F;
         model.leftArm.roll = -0.18F;
 
-        // Fold the legs upward toward the torso to create a compact curled-up pose.
-        model.rightLeg.pitch = -2.25F;
-        model.leftLeg.pitch = -2.25F;
-        model.rightLeg.yaw = 0.16F;
-        model.leftLeg.yaw = -0.16F;
-        model.rightLeg.roll = 0.08F;
-        model.leftLeg.roll = -0.08F;
+        // Draw both thighs and lower legs tightly toward the abdomen.
+        model.rightLeg.pitch = -2.35F;
+        model.leftLeg.pitch = -2.35F;
+        model.rightLeg.yaw = 0.22F;
+        model.leftLeg.yaw = -0.22F;
+        model.rightLeg.roll = 0.10F;
+        model.leftLeg.roll = -0.10F;
 
         outcast$syncSecondLayer(model);
     }
