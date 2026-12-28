@@ -164,7 +164,7 @@ public final class OutcastMod implements ModInitializer {
                 if (truceActive && target instanceof MobEntity mob
                         && mob.isAlive() && !mob.isTeammate(serverPlayer)) {
                     // Breaking the post-harassment truce by attacking any mob immediately triggers the crowd.
-                    session = new Session(mob.getUuid(), 20, now, serverPlayer.getPose());
+                    session = new Session(mob.getUuid(), mob.getName().getString(), 20, now, serverPlayer.getPose());
                     session.escalated = true;
                     session.nextEscalation = now;
                     SESSIONS.put(serverPlayer.getUuid(), session);
@@ -435,7 +435,7 @@ public final class OutcastMod implements ModInitializer {
         }
 
         MobEntity bully = mobs.get(player.getRandom().nextInt(mobs.size()));
-        Session session = new Session(bully.getUuid(), 20, now, player.getPose());
+        Session session = new Session(bully.getUuid(), bully.getName().getString(), 20, now, player.getPose());
         session.airborneAtStart = !player.isOnGround();
         session.fallDistanceAtStart = player.fallDistance;
         session.lastBullyDistance = bully.squaredDistanceTo(player);
@@ -677,17 +677,8 @@ public final class OutcastMod implements ModInitializer {
         Session session = SESSIONS.get(player.getUuid());
         if (session == null || !session.escalated) return null;
 
-        Entity bully = null;
-        if (player.getServer() != null) {
-            for (ServerWorld world : player.getServer().getWorlds()) {
-                bully = world.getEntity(session.bullyId);
-                if (bully != null) break;
-            }
-        }
-        if (bully == null) return null;
-
         return Text.literal(player.getName().getString() + " попытался/ась не стерпеть "
-            + bully.getType().getName().getString());
+            + session.bullyName);
     }
 
     public static boolean isHarassmentSceneActive(ServerPlayerEntity player) {
@@ -745,6 +736,7 @@ public final class OutcastMod implements ModInitializer {
 
     private static final class Session {
         private final UUID bullyId;
+        private final String bullyName;
         private int requiredKicks;
         private final long startedAt;
         private long nextCrowdComment;
@@ -765,8 +757,9 @@ public final class OutcastMod implements ModInitializer {
         private final Map<UUID, ItemStack> originalObserverHands = new HashMap<>();
         private final Map<UUID, Boolean> originalMobAiDisabled = new HashMap<>();
 
-        private Session(UUID bullyId, int requiredKicks, long startedAt, EntityPose originalPose) {
+        private Session(UUID bullyId, String bullyName, int requiredKicks, long startedAt, EntityPose originalPose) {
             this.bullyId = bullyId;
+            this.bullyName = bullyName;
             this.requiredKicks = requiredKicks;
             this.startedAt = startedAt;
             this.originalPose = originalPose;
