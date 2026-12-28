@@ -7,7 +7,6 @@ import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
 import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.fabricmc.fabric.api.event.player.UseEntityCallback;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
-import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvents;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
@@ -382,7 +381,7 @@ public final class OutcastMod implements ModInitializer {
         bully.swingHand(Hand.MAIN_HAND);
         bully.setAttacking(true);
         player.getWorld().sendEntityStatus(player, (byte) 2);
-        player.playSound(SoundEvents.ENTITY_PLAYER_HURT, SoundCategory.PLAYERS, 0.65F,
+        player.playSound(SoundEvents.ENTITY_PLAYER_HURT, 0.65F,
             0.88F + player.getRandom().nextFloat() * 0.18F);
 
         String bullyComment = MobBehaviorSystem.bullyComment(bully, player.getRandom());
