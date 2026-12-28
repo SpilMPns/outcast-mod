@@ -24,6 +24,7 @@ import net.minecraft.registry.tag.BlockTags;
 import net.minecraft.util.Hand;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.network.packet.s2c.play.TitleS2CPacket;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.text.Text;
 import net.minecraft.util.ActionResult;
@@ -176,8 +177,9 @@ public final class OutcastMod implements ModInitializer {
                     session.escalationMobIds.add(mob.getUuid());
                     setCurlState(serverPlayer, true);
                     ServerPlayNetworking.send(serverPlayer, new HarassmentStatePayload(false, false, true));
-                    serverPlayer.sendMessage(Text.literal("Ты нарушил перемирие. Все мобы набросились на тебя!")
-                        .formatted(Formatting.DARK_RED, Formatting.BOLD), false);
+                    serverPlayer.networkHandler.sendPacket(new TitleS2CPacket(
+                        Text.literal("АХ ТЫ ТВАРЬ").formatted(Formatting.DARK_RED, Formatting.BOLD)
+                    ));
                 } else if (session != null && !session.escalated) {
                     if (!target.getUuid().equals(session.bullyId)) return ActionResult.FAIL;
                     session.escalated = true;
@@ -203,9 +205,11 @@ public final class OutcastMod implements ModInitializer {
             for (ServerPlayerEntity player : world.getPlayers()) {
                 if (isCurled(player)) {
                     Vec3d velocity = player.getVelocity();
-                    player.setVelocity(0.0, velocity.y, 0.0);
-                    player.velocityModified = true;
                     Session activeSession = SESSIONS.get(player.getUuid());
+                    double verticalVelocity = activeSession != null && activeSession.escalated
+                        ? Math.min(0.0, velocity.y) : velocity.y;
+                    player.setVelocity(0.0, verticalVelocity, 0.0);
+                    player.velocityModified = true;
                     if (activeSession != null && activeSession.airborneAtStart && !player.isOnGround()) {
                         player.fallDistance = Math.max(player.fallDistance, activeSession.fallDistanceAtStart);
                     }
@@ -637,7 +641,7 @@ public final class OutcastMod implements ModInitializer {
                 player.damage(attacker.getDamageSources().mobAttack(attacker), damage);
                 // The crowd should damage the curled player without launching them upward or sideways.
                 Vec3d velocityAfterHit = player.getVelocity();
-                player.setVelocity(0.0, velocityAfterHit.y, 0.0);
+                player.setVelocity(0.0, Math.min(0.0, velocityAfterHit.y), 0.0);
                 player.velocityModified = true;
             }
             session.nextEscalation = now;
