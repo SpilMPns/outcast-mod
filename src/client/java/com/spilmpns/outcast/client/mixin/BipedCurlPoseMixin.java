@@ -26,12 +26,13 @@ public abstract class BipedCurlPoseMixin {
 
         float kick = (float) Math.sin(Math.sqrt(swing) * Math.PI);
         // A staged upright kick: arms lift for balance, then one leg extends.
-        model.body.pitch = -0.12F * kick;
-        model.rightArm.pitch = -2.25F * kick;
-        model.leftArm.pitch = -1.75F * kick;
-        model.rightArm.roll = 0.18F * kick;
-        model.leftArm.roll = -0.18F * kick;
-        model.rightLeg.pitch = -1.35F * kick;
-        model.leftLeg.pitch = 0.32F * kick;
+        boolean rightFoot = ((mob.age / 10) & 1) == 0;
+        model.body.pitch = 0.18F * kick;
+        model.rightArm.pitch = -2.55F * kick;
+        model.leftArm.pitch = -2.15F * kick;
+        model.rightArm.roll = 0.22F * kick;
+        model.leftArm.roll = -0.22F * kick;
+        model.rightLeg.pitch = (rightFoot ? -1.75F : 0.25F) * kick;
+        model.leftLeg.pitch = (rightFoot ? 0.25F : -1.75F) * kick;
     }
 }

@@ -9,6 +9,7 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.option.KeyBinding;
 import net.minecraft.client.util.InputUtil;
 import com.spilmpns.outcast.CurlPayload;
+import com.spilmpns.outcast.HarassmentStatePayload;
 import org.lwjgl.glfw.GLFW;
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import net.fabricmc.fabric.api.event.player.UseItemCallback;
@@ -18,11 +19,20 @@ public final class OutcastClient implements ClientModInitializer {
     private static KeyBinding curlKey;
     private static boolean previousCurlKey;
     private static boolean curling;
+    private static boolean harassmentActive;
 
     public static boolean isCurling() { return curling; }
+    public static boolean isHarassmentActive() { return harassmentActive; }
+    public static void setHarassmentActive(boolean active) {
+        harassmentActive = active;
+        if (!active) curling = false;
+    }
     @Override
     public void onInitializeClient() {
         PhoneHistory.load();
+        ClientPlayNetworking.registerGlobalReceiver(HarassmentStatePayload.ID, (payload, context) ->
+            context.client().execute(() -> setHarassmentActive(payload.active()))
+        );
         curlKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
             "key.outcast.curl", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_Z, "category.outcast.controls"
         ));
@@ -30,6 +40,7 @@ public final class OutcastClient implements ClientModInitializer {
             if (client.player == null) {
                 previousCurlKey = false;
                 curling = false;
+                harassmentActive = false;
                 return;
             }
             boolean pressed = curlKey.isPressed();

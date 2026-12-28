@@ -59,7 +59,7 @@ public final class MobBehaviorSystem {
         if (now % 10L != 0L) return;
 
         for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList()) {
-            if (player.isSpectator() || player.isCreative()) continue;
+            if (player.isSpectator() || player.isCreative() || OutcastMod.isHarassmentSceneActive(player)) continue;
             ServerWorld world = player.getServerWorld();
 
             List<LlamaEntity> llamas = world.getEntitiesByClass(

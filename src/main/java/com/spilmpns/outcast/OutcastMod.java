@@ -7,6 +7,8 @@ import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
 import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.fabricmc.fabric.api.event.player.UseEntityCallback;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
+import net.minecraft.sound.SoundCategory;
+import net.minecraft.sound.SoundEvents;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.block.Blocks;
@@ -83,14 +85,16 @@ public final class OutcastMod implements ModInitializer {
 
     @Override
     public void onInitialize() {
-        LOGGER.info("OUTCAST 0.8.0 initializing");
+        LOGGER.info("OUTCAST 0.9.0 initializing");
         ModItems.initialize();
         PayloadTypeRegistry.playC2S().register(CurlPayload.ID, CurlPayload.CODEC);
+        PayloadTypeRegistry.playS2C().register(HarassmentStatePayload.ID, HarassmentStatePayload.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(CurlPayload.ID, (payload, context) ->
             setCurlState(context.player(), payload.curled())
         );
 
         UseBlockCallback.EVENT.register((player, world, hand, hitResult) -> {
+            if (!world.isClient() && player instanceof ServerPlayerEntity serverPlayer && isSessionLocked(serverPlayer)) return ActionResult.FAIL;
             ActionResult theftResult = TheftSystem.onUseBlock(player, world, hand, hitResult);
             if (theftResult != ActionResult.PASS) return theftResult;
 
@@ -104,6 +108,7 @@ public final class OutcastMod implements ModInitializer {
         });
 
         UseEntityCallback.EVENT.register((player, world, hand, entity, hitResult) -> {
+            if (!world.isClient() && player instanceof ServerPlayerEntity serverPlayer && isSessionLocked(serverPlayer)) return ActionResult.FAIL;
             if (entity instanceof VillagerEntity || entity instanceof WanderingTraderEntity) {
                 if (!world.isClient() && player instanceof ServerPlayerEntity serverPlayer) {
                     serverPlayer.sendMessage(Text.literal("Тебе здесь ничего не продадут. Уходи.")
@@ -117,6 +122,7 @@ public final class OutcastMod implements ModInitializer {
         PlayerBlockBreakEvents.BEFORE.register((world, player, pos, state, blockEntity) -> {
             if (!world.isClient() && world instanceof ServerWorld serverWorld
                     && player instanceof ServerPlayerEntity serverPlayer) {
+                if (isSessionLocked(serverPlayer)) return false;
                 return VillageOutrageSystem.allowBlockBreak(serverWorld, serverPlayer, pos, state);
             }
             return true;
@@ -139,16 +145,17 @@ public final class OutcastMod implements ModInitializer {
                     VillageOutrageSystem.onVillagerAttacked(serverWorld, serverPlayer, villager);
                 }
                 Session session = SESSIONS.get(serverPlayer.getUuid());
-                if (session != null && !session.escalated && target.getUuid().equals(session.bullyId)) {
+                if (session != null && !session.escalated) {
+                    if (!target.getUuid().equals(session.bullyId)) return ActionResult.FAIL;
                     session.escalated = true;
                     session.nextEscalation = serverPlayer.getServer().getTicks();
+                    restoreMobStates(serverPlayer.getServer(), session);
+                    ServerPlayNetworking.send(serverPlayer, new HarassmentStatePayload(false));
                     List<MobEntity> joining = serverPlayer.getWorld().getEntitiesByClass(
                         MobEntity.class, serverPlayer.getBoundingBox().expand(16.0),
                         mob -> mob.isAlive() && !mob.isTeammate(serverPlayer)
                     );
-                    for (MobEntity mob : joining) {
-                        session.escalationMobIds.add(mob.getUuid());
-                    }
+                    for (MobEntity mob : joining) session.escalationMobIds.add(mob.getUuid());
                     session.escalationMobIds.add(session.bullyId);
                     serverPlayer.sendMessage(Text.literal("Они решили, что ты перешёл черту. Остальные мобы вмешиваются!")
                         .formatted(Formatting.DARK_RED, Formatting.BOLD), false);
@@ -184,6 +191,7 @@ public final class OutcastMod implements ModInitializer {
             Session session = SESSIONS.remove(player.getUuid());
             if (session != null && player.getServer() != null) {
                 restoreObserverHands(player.getServer(), session);
+                restoreMobStates(player.getServer(), session);
             }
             VillageOutrageSystem.clear(player.getUuid());
         });
@@ -278,21 +286,21 @@ public final class OutcastMod implements ModInitializer {
                 NEXT_MESSAGE.put(player.getUuid(), now + MESSAGE_INTERVAL);
             }
 
-            if (now % 20L != 0L || player.isSpectator() || player.isCreative()) continue;
-
             Session session = SESSIONS.get(player.getUuid());
             if (session != null) {
-                tickSession(player, session, now);
-            } else if (now >= NEXT_ATTEMPT.getOrDefault(player.getUuid(), now + 1L)) {
-                startSession(player, now);
+                if (player.isSpectator() || player.isCreative()) finish(player, session, now, "Тебя оставили в покое.");
+                else tickSession(player, session, now);
+                continue;
             }
+            if (player.isSpectator() || player.isCreative() || now % 20L != 0L) continue;
+            if (now >= NEXT_ATTEMPT.getOrDefault(player.getUuid(), now + 1L)) startSession(player, now);
         }
     }
 
     private static void startSession(ServerPlayerEntity player, long now) {
         List<MobEntity> mobs = player.getWorld().getEntitiesByClass(
             MobEntity.class, player.getBoundingBox().expand(10.0),
-            mob -> mob.isAlive() && !mob.isTeammate(player)
+            mob -> mob.isAlive() && !mob.isAiDisabled() && !mob.isTeammate(player)
         );
         if (mobs.isEmpty()) {
             NEXT_ATTEMPT.put(player.getUuid(), now + 100L);
@@ -300,8 +308,9 @@ public final class OutcastMod implements ModInitializer {
         }
 
         MobEntity bully = mobs.get(player.getRandom().nextInt(mobs.size()));
-        SESSIONS.put(player.getUuid(), new Session(bully.getUuid(), 20, now, player.getX(), player.getY(), player.getZ()));
+        SESSIONS.put(player.getUuid(), new Session(bully.getUuid(), 20, now));
         NEXT_ATTEMPT.put(player.getUuid(), now + COOLDOWN);
+        ServerPlayNetworking.send(player, new HarassmentStatePayload(true));
         player.sendMessage(Text.literal("Кажется, кто-то решил к тебе прицепиться...")
             .formatted(Formatting.RED, Formatting.ITALIC), false);
     }
@@ -314,7 +323,10 @@ public final class OutcastMod implements ModInitializer {
             return;
         }
 
-        lockPlayerInPlace(player, session);
+        player.setVelocity(Vec3d.ZERO);
+        player.velocityModified = true;
+        player.fallDistance = 0.0F;
+        player.setSprinting(false);
 
         Entity entity = player.getServerWorld().getEntity(session.bullyId);
         if (!(entity instanceof MobEntity bully) || !bully.isAlive() || now - session.startedAt > 600L) {
@@ -322,14 +334,13 @@ public final class OutcastMod implements ModInitializer {
             return;
         }
 
+        if (now - session.lastKick > 6L) bully.setAttacking(false);
+
         List<MobEntity> nearbyMobs = player.getWorld().getEntitiesByClass(
             MobEntity.class, player.getBoundingBox().expand(10.0),
             mob -> mob.isAlive() && !mob.getUuid().equals(bully.getUuid())
         );
-        for (MobEntity nearby : nearbyMobs) {
-            nearby.setTarget(null);
-            nearby.getNavigation().stop();
-        }
+        for (MobEntity nearby : nearbyMobs) freezeMob(nearby, session);
 
         List<MobEntity> observers = player.getWorld().getEntitiesByClass(
             MobEntity.class, player.getBoundingBox().expand(8.0),
@@ -347,13 +358,14 @@ public final class OutcastMod implements ModInitializer {
         }
 
         // The bully is staged as a scripted scene, not a vanilla combat target.
-        bully.setTarget(null);
         if (bully.squaredDistanceTo(player) > 4.0) {
+            bully.setTarget(null);
             bully.getNavigation().startMovingTo(player, 1.05);
             bully.lookAtEntity(player, 30.0F, 30.0F);
             return;
         }
 
+        freezeMob(bully, session);
         bully.setTarget(null);
         bully.getNavigation().stop();
         if (now - session.lastKick < 10L) return;
@@ -368,6 +380,10 @@ public final class OutcastMod implements ModInitializer {
         }
         bully.lookAtEntity(player, 360.0F, 360.0F);
         bully.swingHand(Hand.MAIN_HAND);
+        bully.setAttacking(true);
+        player.getWorld().sendEntityStatus(player, (byte) 2);
+        player.playSound(SoundEvents.ENTITY_PLAYER_HURT, SoundCategory.PLAYERS, 0.65F,
+            0.88F + player.getRandom().nextFloat() * 0.18F);
 
         String bullyComment = MobBehaviorSystem.bullyComment(bully, player.getRandom());
         player.sendMessage(Text.literal("[" + bully.getType().getName().getString() + "] " + bullyComment)
@@ -387,16 +403,6 @@ public final class OutcastMod implements ModInitializer {
                 : "Им наскучило. Следующий раз будет не скоро.";
             finish(player, session, now, endMessage);
         }
-    }
-
-    private static void lockPlayerInPlace(ServerPlayerEntity player, Session session) {
-        if (player.squaredDistanceTo(session.lockX, session.lockY, session.lockZ) > 0.01) {
-            player.requestTeleport(session.lockX, session.lockY, session.lockZ);
-        }
-        player.setVelocity(Vec3d.ZERO);
-        player.velocityModified = true;
-        player.fallDistance = 0.0F;
-        player.setSprinting(false);
     }
 
     private static void tickEscalation(ServerPlayerEntity player, Session session, long now) {
@@ -451,10 +457,44 @@ public final class OutcastMod implements ModInitializer {
             restoreObserverHands(player.getServer(), session);
         }
         SESSIONS.remove(player.getUuid());
+        restoreMobStates(player.getServer(), session);
+        ServerPlayNetworking.send(player, new HarassmentStatePayload(false));
         NEXT_ATTEMPT.put(player.getUuid(), now + COOLDOWN);
         if (!message.isBlank()) {
             player.sendMessage(Text.literal(message).formatted(Formatting.GRAY), false);
         }
+    }
+
+    public static boolean isHarassmentSceneActive(ServerPlayerEntity player) {
+        return isSessionLocked(player);
+    }
+
+    private static boolean isSessionLocked(ServerPlayerEntity player) {
+        Session session = SESSIONS.get(player.getUuid());
+        return session != null && !session.escalated;
+    }
+
+    private static void freezeMob(MobEntity mob, Session session) {
+        session.originalMobAiDisabled.putIfAbsent(mob.getUuid(), mob.isAiDisabled());
+        mob.setTarget(null);
+        mob.getNavigation().stop();
+        mob.setVelocity(Vec3d.ZERO);
+        mob.setAiDisabled(true);
+    }
+
+    private static void restoreMobStates(MinecraftServer server, Session session) {
+        if (server == null) return;
+        for (Map.Entry<UUID, Boolean> entry : session.originalMobAiDisabled.entrySet()) {
+            for (ServerWorld world : server.getWorlds()) {
+                Entity entity = world.getEntity(entry.getKey());
+                if (entity instanceof MobEntity mob) {
+                    mob.setAiDisabled(entry.getValue());
+                    mob.setAttacking(false);
+                    break;
+                }
+            }
+        }
+        session.originalMobAiDisabled.clear();
     }
 
     private static void restoreObserverHands(MinecraftServer server, Session session) {
@@ -474,9 +514,6 @@ public final class OutcastMod implements ModInitializer {
         private final UUID bullyId;
         private int requiredKicks;
         private final long startedAt;
-        private final double lockX;
-        private final double lockY;
-        private final double lockZ;
         private long nextCrowdComment;
         private int kicks;
         private long lastKick;
@@ -486,14 +523,12 @@ public final class OutcastMod implements ModInitializer {
         private long nextEscalation;
         private final Set<UUID> escalationMobIds = new HashSet<>();
         private final Map<UUID, ItemStack> originalObserverHands = new HashMap<>();
+        private final Map<UUID, Boolean> originalMobAiDisabled = new HashMap<>();
 
-        private Session(UUID bullyId, int requiredKicks, long startedAt, double lockX, double lockY, double lockZ) {
+        private Session(UUID bullyId, int requiredKicks, long startedAt) {
             this.bullyId = bullyId;
             this.requiredKicks = requiredKicks;
             this.startedAt = startedAt;
-            this.lockX = lockX;
-            this.lockY = lockY;
-            this.lockZ = lockZ;
             this.nextCrowdComment = startedAt + 40L;
             this.lastKick = startedAt - 10L;
         }

@@ -4,7 +4,9 @@
   "compatibilityLevel": "JAVA_21",
   "client": [
     "BipedCurlPoseMixin",
-    "PlayerCurlPoseMixin"
+    "PlayerCurlPoseMixin",
+    "KeyboardInputLockMixin",
+    "ClientInteractionLockMixin"
   ],
   "injectors": {
     "defaultRequire": 1

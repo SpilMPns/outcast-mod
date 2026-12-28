@@ -1,8 +1,18 @@
-# OUTCAST 0.8.0
+# OUTCAST 0.9.0
 
 Minecraft 1.21.1 · Fabric · Java 21
 
 OUTCAST makes the world treat the player as an outcast: mobs harass the player, bystanders mock and film the event, villages reject the player, and retaliation can escalate.
+
+## 0.9.0 milestone: restrained scene, impact feedback and curl pose
+
+- Removed the repeated server teleport used to hold the player. Movement input is disabled on the client and velocity is cleared server-side, so the player stays in place without snapping back.
+- Block breaking and block placement/interactions are blocked during a non-escalated bullying scene. Attacking the active bully remains available and triggers crowd retaliation.
+- Nearby mobs and the bully are put into AI-disabled idle during the scene; their original AI-disabled state is restored when the scene ends or escalates.
+- Each staged kick plays the player hurt animation and a hurt sound, but does not call the damage system or reduce health.
+- The curled pose tucks the legs inward, wraps the arms around the head, folds the torso, and adds a subtle breathing motion.
+- Added client-side input and interaction lock mixins and a server-to-client harassment-state payload.
+- Replaced the old phone icon with a custom 16×16 worn, cracked-screen pixel texture.
 
 ## 0.8.0 milestone: staged bullying and Z curl
 
@@ -15,7 +25,7 @@ OUTCAST makes the world treat the player as an outcast: mobs harass the player, 
 
 ## Existing gameplay systems
 
-- The staged bullying scene itself deals no damage. A 10% roll per harassment session can instead steal one inventory item and trigger a temporary knockdown.
+- The staged bullying scene itself deals no health damage; kick feedback is visual/audio only. A 10% roll per harassment session can instead steal one inventory item and trigger a temporary knockdown.
 - Attacking the active bully recruits nearby mobs and begins an uncapped pursuit that ends when the player is defeated.
 - The dirty phone item opens a GUI. Messages arrive every five minutes and up to 100 notifications are stored locally and can be scrolled.
 - Villagers and wandering traders refuse interaction/trading.

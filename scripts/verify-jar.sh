@@ -9,6 +9,9 @@ test -f "$JAR"
 jar tf "$JAR" > /tmp/outcast-jar-contents.txt
 
 required_entries=(
+  "com/spilmpns/outcast/HarassmentStatePayload.class"
+  "com/spilmpns/outcast/client/mixin/KeyboardInputLockMixin.class"
+  "com/spilmpns/outcast/client/mixin/ClientInteractionLockMixin.class"
   "fabric.mod.json"
   "outcast.client.mixins.json"
   "com/spilmpns/outcast/OutcastMod.class"
@@ -42,7 +45,7 @@ with zipfile.ZipFile(jar_path) as jar:
     if "outcast.mixins.json" in mixins:
         raise SystemExit("Obsolete common mixin config is still registered")
 
-    for name in ("BipedCurlPoseMixin", "PlayerCurlPoseMixin"):
+    for name in ("BipedCurlPoseMixin", "PlayerCurlPoseMixin", "KeyboardInputLockMixin", "ClientInteractionLockMixin"):
         if name not in client.get("client", []):
             raise SystemExit(f"{name} missing from client mixin config")
 
