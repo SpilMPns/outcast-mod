@@ -6,22 +6,31 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
 import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.fabricmc.fabric.api.event.player.UseEntityCallback;
+import net.fabricmc.fabric.api.event.player.UseBlockCallback;
+import net.minecraft.block.CropBlock;
+import net.minecraft.block.Blocks;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.entity.passive.WanderingTraderEntity;
 import net.minecraft.entity.passive.VillagerEntity;
 import net.minecraft.item.ItemStack;
+import net.minecraft.item.Items;
 import net.minecraft.util.Hand;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.server.world.ServerWorld;
 import net.minecraft.text.Text;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.Formatting;
 import net.minecraft.util.math.Vec3d;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Box;
 import net.minecraft.util.math.random.Random;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.util.ArrayList;
+import java.util.Iterator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -38,6 +47,7 @@ public final class OutcastMod implements ModInitializer {
     private static final Map<UUID, Long> NEXT_MESSAGE = new HashMap<>();
     private static final Map<UUID, Long> NEXT_ATTEMPT = new HashMap<>();
     private static final Map<UUID, Session> SESSIONS = new HashMap<>();
+    private static final List<PendingCrop> PENDING_CROPS = new ArrayList<>();
 
     private static final String[] MINING_INSULTS = {
         "Даже блоки устали от тебя.", "Руки прочь, немощь.", "Копаешь? Лучше бы не начинал.",
@@ -69,6 +79,16 @@ public final class OutcastMod implements ModInitializer {
     public void onInitialize() {
         LOGGER.info("OUTCAST 0.3.0 initializing");
         ModItems.initialize();
+
+        UseBlockCallback.EVENT.register((player, world, hand, hitResult) -> {
+            if (world instanceof ServerWorld serverWorld
+                    && player instanceof ServerPlayerEntity serverPlayer
+                    && world.getBlockState(hitResult.getBlockPos()).isOf(Blocks.FARMLAND)
+                    && isCropSeed(player.getStackInHand(hand))) {
+                PENDING_CROPS.add(new PendingCrop(serverWorld, hitResult.getBlockPos().up(), serverPlayer.getUuid()));
+            }
+            return ActionResult.PASS;
+        });
 
         UseEntityCallback.EVENT.register((player, world, hand, entity, hitResult) -> {
             if (entity instanceof VillagerEntity || entity instanceof WanderingTraderEntity) {
@@ -102,6 +122,7 @@ public final class OutcastMod implements ModInitializer {
         });
 
         ServerTickEvents.END_SERVER_TICK.register(OutcastMod::tick);
+        ServerTickEvents.END_WORLD_TICK.register(OutcastMod::processPlayerCrops);
         ServerPlayerEvents.JOIN.register(player -> {
             long now = player.getServer().getTicks();
             NEXT_MESSAGE.put(player.getUuid(), now + MESSAGE_INTERVAL);
@@ -123,6 +144,64 @@ public final class OutcastMod implements ModInitializer {
             SESSIONS.remove(player.getUuid());
         });
     }
+
+    private static boolean isCropSeed(ItemStack stack) {
+        return stack.isOf(Items.WHEAT_SEEDS)
+            || stack.isOf(Items.CARROT)
+            || stack.isOf(Items.POTATO)
+            || stack.isOf(Items.BEETROOT_SEEDS);
+    }
+
+    private static void processPlayerCrops(ServerWorld world) {
+        Iterator<PendingCrop> pendingIterator = PENDING_CROPS.iterator();
+        while (pendingIterator.hasNext()) {
+            PendingCrop pending = pendingIterator.next();
+            if (pending.world != world) continue;
+            if (world.getBlockState(pending.pos).getBlock() instanceof CropBlock) {
+                CropOwnershipState.get(world).claim(pending.pos, pending.owner);
+            }
+            pendingIterator.remove();
+        }
+
+        if (world.getServer().getTicks() % 20L != 0L) return;
+
+        CropOwnershipState ownership = CropOwnershipState.get(world);
+        for (BlockPos cropPos : ownership.getOwnedCrops().keySet()) {
+            if (!(world.getBlockState(cropPos).getBlock() instanceof CropBlock)) {
+                ownership.remove(cropPos);
+                continue;
+            }
+
+            List<MobEntity> nearbyMobs = world.getEntitiesByClass(
+                MobEntity.class, new Box(cropPos).expand(8.0), MobEntity::isAlive
+            );
+            if (nearbyMobs.isEmpty()) continue;
+
+            MobEntity closest = null;
+            double closestDistance = Double.MAX_VALUE;
+            for (MobEntity mob : nearbyMobs) {
+                double distance = mob.squaredDistanceTo(
+                    cropPos.getX() + 0.5, cropPos.getY() + 0.5, cropPos.getZ() + 0.5
+                );
+                if (distance < closestDistance) {
+                    closestDistance = distance;
+                    closest = mob;
+                }
+            }
+
+            if (closest == null) continue;
+            if (closestDistance <= 2.25) {
+                world.breakBlock(cropPos, false, closest);
+                ownership.remove(cropPos);
+            } else if (closest.getNavigation().isIdle()) {
+                closest.getNavigation().startMovingTo(
+                    cropPos.getX() + 0.5, cropPos.getY(), cropPos.getZ() + 0.5, 1.0
+                );
+            }
+        }
+    }
+
+    private record PendingCrop(ServerWorld world, BlockPos pos, UUID owner) {}
 
     private static void tick(MinecraftServer server) {
         long now = server.getTicks();
