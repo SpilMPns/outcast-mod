@@ -46,9 +46,9 @@ loom {
     // metadata. Without this, the named setAngles selector can reach the
     // distributed JAR unchanged and fail on Fabric's intermediary runtime.
     mixin {
-        add(sourceSets.client, "outcast-client-refmap.json") {
-            include "outcast.client.mixins.json"
-        }
+        // Register the client source set directly with Loom's Mixin AP.
+        // The mixin config itself names this refmap in outcast.client.mixins.json.
+        add(sourceSets.client, "outcast-client-refmap.json")
     }
 
     mods {
