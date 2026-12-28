@@ -18,7 +18,8 @@ import net.minecraft.util.TypedActionResult;
 public final class OutcastClient implements ClientModInitializer {
     private static KeyBinding curlKey;
     private static boolean previousCurlKey;
-    private static boolean curling;\n    private static boolean forcedCurl;
+    private static boolean curling;
+    private static boolean forcedCurl;
     private static boolean harassmentActive;
 
     public static boolean isCurling() { return curling; }
@@ -33,7 +34,12 @@ public final class OutcastClient implements ClientModInitializer {
         ClientPlayNetworking.registerGlobalReceiver(HarassmentStatePayload.ID, (payload, context) ->
             context.client().execute(() -> {
                 setHarassmentActive(payload.active());
-                if (payload.forceUncurl()) {
+                if (payload.forceCurl()) {
+                    forcedCurl = true;
+                    curling = true;
+                    previousCurlKey = curlKey != null && curlKey.isPressed();
+                } else if (payload.forceUncurl()) {
+                    forcedCurl = false;
                     curling = false;
                     previousCurlKey = curlKey != null && curlKey.isPressed();
                     if (ClientPlayNetworking.canSend(CurlPayload.ID)) {
@@ -49,6 +55,7 @@ public final class OutcastClient implements ClientModInitializer {
             if (client.player == null) {
                 previousCurlKey = false;
                 curling = false;
+                forcedCurl = false;
                 harassmentActive = false;
                 return;
             }
@@ -57,12 +64,18 @@ public final class OutcastClient implements ClientModInitializer {
                     ClientPlayNetworking.send(new CurlPayload(false));
                 }
                 curling = false;
+                forcedCurl = false;
                 previousCurlKey = curlKey.isPressed();
                 harassmentActive = false;
                 return;
             }
 
             boolean pressed = curlKey.isPressed();
+            if (forcedCurl) {
+                curling = true;
+                previousCurlKey = pressed;
+                return;
+            }
             if (pressed != previousCurlKey) {
                 previousCurlKey = pressed;
                 curling = pressed;
