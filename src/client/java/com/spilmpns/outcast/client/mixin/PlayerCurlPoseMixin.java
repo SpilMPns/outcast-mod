@@ -44,7 +44,7 @@ public abstract class PlayerCurlPoseMixin {
 
         PlayerEntityModel model = (PlayerEntityModel)(Object)this;
 
-        // Lower the complete curled pose by five additional model pixels.
+        // Keep the existing lowered pivots and all non-torso parts unchanged.
         model.body.setPivot(0.0F, 13.0F, 0.0F);
         model.head.setPivot(0.0F, 13.0F, 0.0F);
         model.rightArm.setPivot(-5.0F, 15.0F, 0.0F);
@@ -52,9 +52,8 @@ public abstract class PlayerCurlPoseMixin {
         model.rightLeg.setPivot(-1.9F, 25.0F, 0.0F);
         model.leftLeg.setPivot(1.9F, 25.0F, 0.0F);
 
-        // A fetal curl: round the back forward and tuck the chin toward the knees.
-        // Positive torso pitch bends the front of the torso down instead of arching backward.
-        model.body.pitch = 1.20F;
+        // Reduce only the torso bend so its lower edge stays aligned with the legs.
+        model.body.pitch = 0.25F;
         model.body.yaw = 0.0F;
         model.body.roll = 0.0F;
 
