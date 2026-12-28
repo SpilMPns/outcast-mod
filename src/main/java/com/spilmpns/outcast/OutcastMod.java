@@ -229,7 +229,7 @@ public final class OutcastMod implements ModInitializer {
             UUID playerId = oldPlayer.getUuid();
             Session oldSession = SESSIONS.remove(playerId);
             if (oldSession != null && newPlayer.getServer() != null) {
-                restoreObserverHands(newPlayer.getServer(), oldSession);
+                removePhonesFromAllMobs(newPlayer.getServer());
                 restoreMobStates(newPlayer.getServer(), oldSession);
             }
             CURLED_PLAYERS.remove(playerId);
@@ -247,7 +247,7 @@ public final class OutcastMod implements ModInitializer {
             CURL_ORIGINAL_POSES.remove(player.getUuid());
             Session session = SESSIONS.remove(player.getUuid());
             if (session != null && player.getServer() != null) {
-                restoreObserverHands(player.getServer(), session);
+                removePhonesFromAllMobs(player.getServer());
                 restoreMobStates(player.getServer(), session);
             }
             VillageOutrageSystem.clear(player.getUuid());
@@ -615,8 +615,9 @@ public final class OutcastMod implements ModInitializer {
                 MobEntity attacker = MobBehaviorSystem.chooseEscalationAttacker(inRange, player.getRandom());
                 float damage = MobBehaviorSystem.isBoss(attacker) ? 3.0F : 2.0F;
                 player.damage(attacker.getDamageSources().mobAttack(attacker), damage);
-                Vec3d push = player.getPos().subtract(attacker.getPos()).normalize().multiply(0.7);
-                player.setVelocity(player.getVelocity().add(push.x, 0.22, push.z));
+                // The crowd should damage the curled player without launching them upward or sideways.
+                Vec3d velocityAfterHit = player.getVelocity();
+                player.setVelocity(0.0, velocityAfterHit.y, 0.0);
                 player.velocityModified = true;
             }
             session.nextEscalation = now;
@@ -637,7 +638,7 @@ public final class OutcastMod implements ModInitializer {
 
     private static void finish(ServerPlayerEntity player, Session session, long now, String message) {
         if (player.getServer() != null) {
-            restoreObserverHands(player.getServer(), session);
+            removePhonesFromAllMobs(player.getServer());
         }
         SESSIONS.remove(player.getUuid());
         if (!isCurled(player) && !player.isTouchingWater() && !player.isInLava()) player.setPose(session.originalPose);
@@ -682,15 +683,18 @@ public final class OutcastMod implements ModInitializer {
         session.originalMobAiDisabled.clear();
     }
 
-    private static void restoreObserverHands(MinecraftServer server, Session session) {
-        for (Map.Entry<UUID, ItemStack> entry : session.originalObserverHands.entrySet()) {
-            Entity observer = null;
-            for (ServerWorld world : server.getWorlds()) {
-                observer = world.getEntity(entry.getKey());
-                if (observer != null) break;
-            }
-            if (observer instanceof MobEntity mob) {
-                mob.setStackInHand(Hand.MAIN_HAND, entry.getValue().copy());
+    private static void removePhonesFromAllMobs(MinecraftServer server) {
+        if (server == null) return;
+        for (ServerWorld world : server.getWorlds()) {
+            for (MobEntity mob : world.getEntitiesByClass(
+                    MobEntity.class, new Box(-3.0E7, world.getBottomY(), -3.0E7,
+                        3.0E7, world.getTopY(), 3.0E7), entity -> true)) {
+                if (mob.getMainHandStack().isOf(ModItems.PHONE)) {
+                    mob.setStackInHand(Hand.MAIN_HAND, ItemStack.EMPTY);
+                }
+                if (mob.getOffHandStack().isOf(ModItems.PHONE)) {
+                    mob.setStackInHand(Hand.OFF_HAND, ItemStack.EMPTY);
+                }
             }
         }
     }
