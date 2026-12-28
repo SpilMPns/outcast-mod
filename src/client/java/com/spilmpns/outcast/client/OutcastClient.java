@@ -31,7 +31,16 @@ public final class OutcastClient implements ClientModInitializer {
     public void onInitializeClient() {
         PhoneHistory.load();
         ClientPlayNetworking.registerGlobalReceiver(HarassmentStatePayload.ID, (payload, context) ->
-            context.client().execute(() -> setHarassmentActive(payload.active()))
+            context.client().execute(() -> {
+                setHarassmentActive(payload.active());
+                if (payload.forceUncurl()) {
+                    curling = false;
+                    previousCurlKey = curlKey != null && curlKey.isPressed();
+                    if (ClientPlayNetworking.canSend(CurlPayload.ID)) {
+                        ClientPlayNetworking.send(new CurlPayload(false));
+                    }
+                }
+            })
         );
         curlKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
             "key.outcast.curl", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_Z, "category.outcast.controls"
