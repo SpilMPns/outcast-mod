@@ -7,6 +7,7 @@
     "PlayerCurlPoseMixin",
     "PlayerCurlCameraMixin",
     "PlayerCurlSidewaysMixin",
+    "PlayerCurlWorldRollMixin",
     "KeyboardInputLockMixin"
   ],
   "injectors": {
