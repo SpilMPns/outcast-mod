@@ -87,7 +87,7 @@ public final class OutcastMod implements ModInitializer {
 
     @Override
     public void onInitialize() {
-        LOGGER.info("OUTCAST 0.5.0 initializing");
+        LOGGER.info("OUTCAST 0.6.0 initializing");
         ModItems.initialize();
 
         UseBlockCallback.EVENT.register((player, world, hand, hitResult) -> {
@@ -133,7 +133,11 @@ public final class OutcastMod implements ModInitializer {
         });
 
         AttackEntityCallback.EVENT.register((player, world, hand, target, hit) -> {
-            if (!world.isClient() && player instanceof ServerPlayerEntity serverPlayer) {
+            if (!world.isClient() && world instanceof ServerWorld serverWorld
+                    && player instanceof ServerPlayerEntity serverPlayer) {
+                if (target instanceof VillagerEntity villager) {
+                    VillageOutrageSystem.onVillagerAttacked(serverWorld, serverPlayer, villager);
+                }
                 Session session = SESSIONS.get(serverPlayer.getUuid());
                 if (session != null && !session.escalated && target.getUuid().equals(session.bullyId)) {
                     session.escalated = true;
