@@ -51,7 +51,7 @@ public final class OutcastMod implements ModInitializer {
     public static final String MOD_ID = "outcast";
     public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
 
-    private static final long MESSAGE_INTERVAL = 20L * 60L * 5L;
+    private static final long MESSAGE_INTERVAL = 20L * 60L;
     private static final long COOLDOWN = 20L * 30L;
 
     private static final Map<UUID, Long> NEXT_MESSAGE = new HashMap<>();
@@ -99,6 +99,7 @@ public final class OutcastMod implements ModInitializer {
         PayloadTypeRegistry.playC2S().register(CurlPayload.ID, CurlPayload.CODEC);
         PayloadTypeRegistry.playS2C().register(HarassmentStatePayload.ID, HarassmentStatePayload.CODEC);
         PayloadTypeRegistry.playS2C().register(RecordingStatePayload.ID, RecordingStatePayload.CODEC);
+        PayloadTypeRegistry.playS2C().register(PhoneNewsPayload.ID, PhoneNewsPayload.CODEC);
         PayloadTypeRegistry.playS2C().register(HumiliationStatusPayload.ID, HumiliationStatusPayload.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(CurlPayload.ID, (payload, context) ->
             setCurlState(context.player(), payload.curled())
@@ -447,7 +448,7 @@ public final class OutcastMod implements ModInitializer {
             long messageAt = NEXT_MESSAGE.getOrDefault(player.getUuid(), now + MESSAGE_INTERVAL);
             if (now >= messageAt) {
                 String message = PHONE_MESSAGES[Random.create().nextInt(PHONE_MESSAGES.length)];
-                player.sendMessage(Text.literal("📱 " + message).formatted(Formatting.LIGHT_PURPLE), false);
+                ServerPlayNetworking.send(player, new PhoneNewsPayload(message));
                 NEXT_MESSAGE.put(player.getUuid(), now + MESSAGE_INTERVAL);
             }
 
