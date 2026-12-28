@@ -98,6 +98,7 @@ public final class OutcastMod implements ModInitializer {
         ModItems.initialize();
         PayloadTypeRegistry.playC2S().register(CurlPayload.ID, CurlPayload.CODEC);
         PayloadTypeRegistry.playS2C().register(HarassmentStatePayload.ID, HarassmentStatePayload.CODEC);
+        PayloadTypeRegistry.playS2C().register(RecordingStatePayload.ID, RecordingStatePayload.CODEC);
         PayloadTypeRegistry.playS2C().register(HumiliationStatusPayload.ID, HumiliationStatusPayload.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(CurlPayload.ID, (payload, context) ->
             setCurlState(context.player(), payload.curled())
@@ -164,6 +165,10 @@ public final class OutcastMod implements ModInitializer {
                     VillageOutrageSystem.onVillagerAttacked(serverWorld, serverPlayer, villager);
                 }
                 Session session = SESSIONS.get(serverPlayer.getUuid());
+                if (session != null && !session.escalated && target instanceof MobEntity) {
+                    session.recordingSuppressed = true;
+                    setRecordingActive(serverPlayer, session, false);
+                }
                 long now = serverPlayer.getServer().getTicks();
                 boolean truceActive = session == null
                     && now < NEXT_ATTEMPT.getOrDefault(serverPlayer.getUuid(), 0L);
@@ -552,6 +557,7 @@ public final class OutcastMod implements ModInitializer {
             MobEntity.class, player.getBoundingBox().expand(8.0),
             mob -> mob.isAlive() && !mob.getUuid().equals(bully.getUuid())
         );
+        setRecordingActive(player, session, !observers.isEmpty() && !session.recordingSuppressed);
         for (MobEntity observer : observers) {
             observer.setTarget(null);
             if (!isCurled(player)) observer.getNavigation().stop();
@@ -807,6 +813,12 @@ public final class OutcastMod implements ModInitializer {
         if (!player.isAlive()) finish(player, session, now, "");
     }
 
+    private static void setRecordingActive(ServerPlayerEntity player, Session session, boolean active) {
+        if (session.recordingActive == active) return;
+        session.recordingActive = active;
+        ServerPlayNetworking.send(player, new RecordingStatePayload(active));
+    }
+
     private static void keepObserverPhones(ServerWorld world, Session session) {
         for (UUID mobId : session.originalObserverHands.keySet()) {
             Entity entity = world.getEntity(mobId);
@@ -818,6 +830,7 @@ public final class OutcastMod implements ModInitializer {
     }
 
     private static void finish(ServerPlayerEntity player, Session session, long now, String message) {
+        setRecordingActive(player, session, false);
         if (player.getServer() != null) {
             removePhonesFromSessionMobs(player.getServer(), session);
         }
@@ -921,6 +934,8 @@ public final class OutcastMod implements ModInitializer {
         private boolean humiliationTriggered;
         private long humiliationEndsAt;
         private long nextSpitAt;
+        private boolean recordingActive;
+        private boolean recordingSuppressed;
         private boolean airborneAtStart;
         private float fallDistanceAtStart;
         private double lastBullyDistance = Double.MAX_VALUE;
