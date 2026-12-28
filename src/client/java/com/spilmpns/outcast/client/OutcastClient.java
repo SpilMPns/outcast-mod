@@ -19,6 +19,7 @@ import org.lwjgl.glfw.GLFW;
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import net.fabricmc.fabric.api.event.player.UseItemCallback;
 import net.minecraft.util.TypedActionResult;
+import net.minecraft.entity.player.PlayerEntity;
 
 public final class OutcastClient implements ClientModInitializer {
     private static KeyBinding curlKey;
@@ -26,12 +27,28 @@ public final class OutcastClient implements ClientModInitializer {
     private static boolean curling;
     private static boolean forcedCurl;
     private static boolean harassmentActive;
-    private static final Map<UUID, Integer> urineEffects = new HashMap<>();
+    private static final Map<UUID, UrineEffect> urineEffects = new HashMap<>();
 
     public static boolean isCurling() { return curling; }
+    public static boolean isCurling(PlayerEntity entity) {
+        var client = net.minecraft.client.MinecraftClient.getInstance();
+        return curling && client.player != null && client.player.getUuid().equals(entity.getUuid());
+    }
     public static boolean isHarassmentActive() { return harassmentActive; }
     public static boolean isMovementLocked() { return harassmentActive || curling; }
     public static boolean hasUrineEffect(UUID playerId) { return urineEffects.containsKey(playerId); }
+    public static int getUrineStage(UUID playerId) {
+        UrineEffect effect = urineEffects.get(playerId);
+        return effect == null ? 0 : effect.stage;
+    }
+    private static final class UrineEffect {
+        private int remainingTicks;
+        private final int stage;
+        private UrineEffect(int remainingTicks, int stage) {
+            this.remainingTicks = remainingTicks;
+            this.stage = Math.max(1, Math.min(3, stage));
+        }
+    }
     public static void setHarassmentActive(boolean active) {
         harassmentActive = active;
     }
@@ -40,7 +57,7 @@ public final class OutcastClient implements ClientModInitializer {
         PhoneHistory.load();
         ClientPlayNetworking.registerGlobalReceiver(HumiliationStatusPayload.ID, (payload, context) ->
             context.client().execute(() -> {
-                if (payload.active()) urineEffects.put(payload.playerId(), payload.durationTicks());
+                if (payload.active()) urineEffects.put(payload.playerId(), new UrineEffect(payload.durationTicks(), payload.stage()));
                 else urineEffects.remove(payload.playerId());
             })
         );
@@ -85,12 +102,12 @@ public final class OutcastClient implements ClientModInitializer {
 
             if (client.world != null) {
                 for (var entry : new HashMap<>(urineEffects).entrySet()) {
-                    int remaining = entry.getValue() - 1;
+                    int remaining = entry.getValue().remainingTicks - 1;
                     if (remaining <= 0) {
                         urineEffects.remove(entry.getKey());
                         continue;
                     }
-                    urineEffects.put(entry.getKey(), remaining);
+                    entry.getValue().remainingTicks = remaining;
                     var affected = client.world.getPlayers().stream()
                         .filter(candidate -> candidate.getUuid().equals(entry.getKey()))
                         .findFirst().orElse(null);
