@@ -90,7 +90,9 @@ public final class OutcastClient implements ClientModInitializer {
                         continue;
                     }
                     urineEffects.put(entry.getKey(), remaining);
-                    var affected = client.world.getEntity(entry.getKey());
+                    var affected = client.world.getPlayers().stream()
+                        .filter(candidate -> candidate.getUuid().equals(entry.getKey()))
+                        .findFirst().orElse(null);
                     if (affected == null || affected.age % 2 != 0) continue;
                     for (int i = 0; i < 4; i++) {
                         double angle = affected.age * 0.12 + i * Math.PI / 2.0;
