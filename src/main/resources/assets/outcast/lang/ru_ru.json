@@ -1,3 +1,5 @@
 {
-  "item.outcast.phone": "Грязный телефон"
+  "item.outcast.phone": "Телефон изгоя",
+  "key.outcast.curl": "Свернуться клубочком",
+  "category.outcast.controls": "OUTCAST"
 }

@@ -1,26 +1,21 @@
-# OUTCAST 0.7.0
+# OUTCAST 0.8.0
 
 Minecraft 1.21.1 · Fabric · Java 21
 
 OUTCAST makes the world treat the player as an outcast: mobs harass the player, bystanders mock and film the event, villages reject the player, and retaliation can escalate.
 
-## 0.7.0 milestone: mob personalities and player reactions
+## 0.8.0 milestone: staged bullying and Z curl
 
-- Every nearby `MobEntity` can be selected as the active bully; there is one active bully per player.
-- The active bully approaches, performs 4–5 kick attempts, and receives a species-family-specific taunt in chat. Unlisted and future mob types use a generic profile.
-- Nearby mobs watch the event, temporarily hold a phone when possible, and add their own species-family-specific crowd comments.
-- Llamas, including trader llamas, spit at nearby players through Minecraft's built-in `RangedAttackMob.shootAt` method.
-- Ender Dragon, Wither, and Warden are prioritized during escalation.
-- The player's defensive curled pose targets `PlayerEntityModel` directly, rather than relying on the base biped model's overridden method.
-- Biped mobs that use the base biped angle method get a best-effort kick-leg animation.
-- The unnecessary common Mixin was removed: llama behavior uses the public vanilla ranged-attack API, leaving only the client-side pose Mixins.
-- A theft knockdown has an explicit timer, restores the prior swimming state more carefully, and is cleared if the player dies.
-- If the bully already has an item in its main hand, it tries its offhand before dropping the stolen item.
-- The second villager hit escalates punishment only when the target belongs to the currently active village crowd.
+- One nearby mob is selected as the bully. During the scene, the player is held in place and the bully's staged kicks do not deal damage.
+- Without curling, the bully performs 20 staged kicks. Hold **Z** to curl up; the session then ends after 4–5 kicks. Releasing Z returns to the longer sequence.
+- The active bully is kept out of vanilla target-based combat during the scene. Nearby bystanders stop, watch, hold a phone when possible, and periodically laugh/comment.
+- Hitting the active bully is the explicit trigger for crowd retaliation. The nearby crowd then joins the escalation.
+- Bully and bystander dialogue pools have been expanded to reduce repetition.
+- Biped mob models receive a stronger raised-arm, leg-extension kick pose. Models with custom non-biped animation systems may not display this pose.
 
 ## Existing gameplay systems
 
-- Ordinary harassment damage is capped so it cannot reduce the player below 2 hearts. A 10% roll per harassment session can instead steal one inventory item and trigger a temporary knockdown.
+- The staged bullying scene itself deals no damage. A 10% roll per harassment session can instead steal one inventory item and trigger a temporary knockdown.
 - Attacking the active bully recruits nearby mobs and begins an uncapped pursuit that ends when the player is defeated.
 - The dirty phone item opens a GUI. Messages arrive every five minutes and up to 100 notifications are stored locally and can be scrolled.
 - Villagers and wandering traders refuse interaction/trading.

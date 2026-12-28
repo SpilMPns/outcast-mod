@@ -3,7 +3,7 @@ package com.spilmpns.outcast.client.mixin;
 import net.minecraft.client.render.entity.model.BipedEntityModel;
 import net.minecraft.client.render.entity.model.PlayerEntityModel;
 import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.mob.MobEntity;
+import com.spilmpns.outcast.client.OutcastClient;
 import net.minecraft.entity.player.PlayerEntity;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -38,15 +38,7 @@ public abstract class PlayerCurlPoseMixin {
             return;
         }
 
-        if (!player.isSneaking()) return;
-
-        boolean threatened = !player.getWorld().getEntitiesByClass(
-            MobEntity.class,
-            player.getBoundingBox().expand(3.0),
-            mob -> mob.isAlive() && !mob.isTeammate(player)
-        ).isEmpty();
-
-        if (!threatened) return;
+        if (!OutcastClient.isCurling()) return;
 
         model.body.pitch = -1.05F;
         model.head.pitch = 0.72F;
