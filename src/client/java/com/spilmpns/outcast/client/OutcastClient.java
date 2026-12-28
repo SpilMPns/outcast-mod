@@ -9,6 +9,9 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.option.KeyBinding;
 import net.minecraft.client.util.InputUtil;
 import net.minecraft.particle.ParticleTypes;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
 import com.spilmpns.outcast.CurlPayload;
 import com.spilmpns.outcast.HarassmentStatePayload;
 import org.lwjgl.glfw.GLFW;
@@ -22,7 +25,7 @@ public final class OutcastClient implements ClientModInitializer {
     private static boolean curling;
     private static boolean forcedCurl;
     private static boolean harassmentActive;
-    private static int urineEffectTicks;
+    private static final Map<UUID, Integer> urineEffects = new HashMap<>();
 
     public static boolean isCurling() { return curling; }
     public static boolean isHarassmentActive() { return harassmentActive; }
@@ -34,7 +37,10 @@ public final class OutcastClient implements ClientModInitializer {
     public void onInitializeClient() {
         PhoneHistory.load();
         ClientPlayNetworking.registerGlobalReceiver(HumiliationStatusPayload.ID, (payload, context) ->
-            context.client().execute(() -> urineEffectTicks = payload.active() ? payload.durationTicks() : 0)
+            context.client().execute(() -> {
+                if (payload.active()) urineEffects.put(payload.playerId(), payload.durationTicks());
+                else urineEffects.remove(payload.playerId());
+            })
         );
         ClientPlayNetworking.registerGlobalReceiver(HarassmentStatePayload.ID, (payload, context) ->
             context.client().execute(() -> {
@@ -75,15 +81,22 @@ public final class OutcastClient implements ClientModInitializer {
                 return;
             }
 
-            if (urineEffectTicks > 0) {
-                urineEffectTicks--;
-                if (client.world != null && client.player.age % 2 == 0) {
+            if (client.world != null) {
+                for (var entry : new HashMap<>(urineEffects).entrySet()) {
+                    int remaining = entry.getValue() - 1;
+                    if (remaining <= 0) {
+                        urineEffects.remove(entry.getKey());
+                        continue;
+                    }
+                    urineEffects.put(entry.getKey(), remaining);
+                    var affected = client.world.getEntity(entry.getKey());
+                    if (affected == null || affected.age % 2 != 0) continue;
                     for (int i = 0; i < 4; i++) {
-                        double angle = client.player.age * 0.12 + i * Math.PI / 2.0;
+                        double angle = affected.age * 0.12 + i * Math.PI / 2.0;
                         double radius = 0.48;
-                        double x = client.player.getX() + Math.cos(angle) * radius;
-                        double z = client.player.getZ() + Math.sin(angle) * radius;
-                        double y = client.player.getY() + 0.15 + client.player.getRandom().nextDouble() * 1.45;
+                        double x = affected.getX() + Math.cos(angle) * radius;
+                        double z = affected.getZ() + Math.sin(angle) * radius;
+                        double y = affected.getY() + 0.15 + affected.getRandom().nextDouble() * 1.45;
                         client.world.addParticle(ParticleTypes.FALLING_HONEY, x, y, z,
                             Math.cos(angle) * 0.008, -0.015, Math.sin(angle) * 0.008);
                     }
