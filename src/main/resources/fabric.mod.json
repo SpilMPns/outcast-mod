@@ -21,6 +21,7 @@
     ]
   },
   "mixins": [
+    "outcast.mixins.json",
     "outcast.client.mixins.json"
   ],
   "depends": {
