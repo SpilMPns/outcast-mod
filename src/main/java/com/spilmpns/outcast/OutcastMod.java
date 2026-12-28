@@ -229,7 +229,7 @@ public final class OutcastMod implements ModInitializer {
             UUID playerId = oldPlayer.getUuid();
             Session oldSession = SESSIONS.remove(playerId);
             if (oldSession != null && newPlayer.getServer() != null) {
-                removePhonesFromAllMobs(newPlayer.getServer());
+                removePhonesFromSessionMobs(newPlayer.getServer(), oldSession);
                 restoreMobStates(newPlayer.getServer(), oldSession);
             }
             CURLED_PLAYERS.remove(playerId);
@@ -247,7 +247,7 @@ public final class OutcastMod implements ModInitializer {
             CURL_ORIGINAL_POSES.remove(player.getUuid());
             Session session = SESSIONS.remove(player.getUuid());
             if (session != null && player.getServer() != null) {
-                removePhonesFromAllMobs(player.getServer());
+                removePhonesFromSessionMobs(player.getServer(), session);
                 restoreMobStates(player.getServer(), session);
             }
             VillageOutrageSystem.clear(player.getUuid());
@@ -638,7 +638,7 @@ public final class OutcastMod implements ModInitializer {
 
     private static void finish(ServerPlayerEntity player, Session session, long now, String message) {
         if (player.getServer() != null) {
-            removePhonesFromAllMobs(player.getServer());
+            removePhonesFromSessionMobs(player.getServer(), session);
         }
         SESSIONS.remove(player.getUuid());
         if (!isCurled(player) && !player.isTouchingWater() && !player.isInLava()) player.setPose(session.originalPose);
@@ -683,18 +683,23 @@ public final class OutcastMod implements ModInitializer {
         session.originalMobAiDisabled.clear();
     }
 
-    private static void removePhonesFromAllMobs(MinecraftServer server) {
-        if (server == null) return;
-        for (ServerWorld world : server.getWorlds()) {
-            for (MobEntity mob : world.getEntitiesByClass(
-                    MobEntity.class, new Box(-3.0E7, world.getBottomY(), -3.0E7,
-                        3.0E7, world.getTopY(), 3.0E7), entity -> true)) {
+    private static void removePhonesFromSessionMobs(MinecraftServer server, Session session) {
+        if (server == null || session == null) return;
+        Set<UUID> mobIds = new HashSet<>(session.originalObserverHands.keySet());
+        mobIds.addAll(session.escalationMobIds);
+        mobIds.add(session.bullyId);
+
+        for (UUID mobId : mobIds) {
+            for (ServerWorld world : server.getWorlds()) {
+                Entity entity = world.getEntity(mobId);
+                if (!(entity instanceof MobEntity mob)) continue;
                 if (mob.getMainHandStack().isOf(ModItems.PHONE)) {
                     mob.setStackInHand(Hand.MAIN_HAND, ItemStack.EMPTY);
                 }
                 if (mob.getOffHandStack().isOf(ModItems.PHONE)) {
                     mob.setStackInHand(Hand.OFF_HAND, ItemStack.EMPTY);
                 }
+                break;
             }
         }
     }
