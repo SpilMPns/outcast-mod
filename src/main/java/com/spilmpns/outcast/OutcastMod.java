@@ -271,7 +271,8 @@ public final class OutcastMod implements ModInitializer {
             }
             CURLED_PLAYERS.remove(playerId);
             CURL_ORIGINAL_POSES.remove(playerId);
-            URINE_DEATHS.remove(playerId);
+            boolean diedFromUrine = URINE_DEATHS.remove(playerId);
+            if (diedFromUrine) URINE_STATES.remove(playerId);
             newPlayer.setPose(EntityPose.STANDING);
             newPlayer.setVelocity(Vec3d.ZERO);
             newPlayer.fallDistance = 0.0F;
@@ -281,6 +282,8 @@ public final class OutcastMod implements ModInitializer {
             if (urineState != null && urineState.expiresAt > newPlayer.getServer().getTicks()) {
                 broadcastHumiliationStatus(newPlayer, true, urineState.stage,
                     (int)(urineState.expiresAt - newPlayer.getServer().getTicks()));
+            } else if (diedFromUrine) {
+                broadcastHumiliationStatus(newPlayer, false, 0, 0);
             }
         });
         ServerPlayerEvents.LEAVE.register(player -> {
@@ -692,16 +695,8 @@ public final class OutcastMod implements ModInitializer {
             return;
         }
 
-        while (!state.humiliationTimes.isEmpty() && now - state.humiliationTimes.peekFirst() > 2L * 60L * 20L) {
-            state.humiliationTimes.removeFirst();
-        }
-        int currentStage = Math.min(3, state.humiliationTimes.size());
-        if (currentStage != state.stage) {
-            state.stage = currentStage;
-            if (currentStage < 3) state.suffocationAt = 0L;
-            broadcastHumiliationStatus(player, currentStage > 0, currentStage,
-                currentStage > 0 ? (int)Math.max(0L, state.expiresAt - now) : 0);
-        }
+        // The two-minute window is checked when a new humiliation is added.
+        // Once stage three is reached, it remains dangerous until water or death.
 
         if (now >= state.expiresAt || state.stage == 0) {
             URINE_STATES.remove(player.getUuid());
@@ -813,7 +808,7 @@ public final class OutcastMod implements ModInitializer {
     }
 
     public static Text getOutcastDeathMessage(ServerPlayerEntity player) {
-        if (URINE_DEATHS.remove(player.getUuid())) {
+        if (URINE_DEATHS.contains(player.getUuid())) {
             return Text.literal(player.getName().getString() + " задохнулся в моче")
                 .formatted(Formatting.YELLOW, Formatting.BOLD);
         }
