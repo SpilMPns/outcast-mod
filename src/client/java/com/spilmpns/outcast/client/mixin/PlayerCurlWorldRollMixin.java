@@ -19,7 +19,7 @@ public abstract class PlayerCurlWorldRollMixin {
     private void outcast$lockLeftSideDown(LivingEntity entity, MatrixStack matrices,
                                           float animationProgress, float bodyYaw,
                                           float tickDelta, float scale, CallbackInfo ci) {
-        if (!(entity instanceof PlayerEntity) || !OutcastClient.isCurling()) return;
+        if (!(entity instanceof PlayerEntity player) || !OutcastClient.isCurling(player)) return;
 
         // Move the entire curled pose ten model pixels downward.
         matrices.translate(0.0D, -0.625D, 0.0D);
