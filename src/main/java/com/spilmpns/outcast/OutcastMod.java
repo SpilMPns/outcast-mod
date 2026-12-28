@@ -5,8 +5,11 @@ import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
 import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
+import net.fabricmc.fabric.api.event.player.UseEntityCallback;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.mob.MobEntity;
+import net.minecraft.entity.passive.WanderingTraderEntity;
+import net.minecraft.entity.passive.VillagerEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.Hand;
 import net.minecraft.server.MinecraftServer;
@@ -20,8 +23,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.HashMap;
-import java.util.HashSet;
-import java.util.Set;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -68,6 +69,17 @@ public final class OutcastMod implements ModInitializer {
     public void onInitialize() {
         LOGGER.info("OUTCAST 0.3.0 initializing");
         ModItems.initialize();
+
+        UseEntityCallback.EVENT.register((player, world, hand, entity, hitResult) -> {
+            if (entity instanceof VillagerEntity || entity instanceof WanderingTraderEntity) {
+                if (!world.isClient() && player instanceof ServerPlayerEntity serverPlayer) {
+                    serverPlayer.sendMessage(Text.literal("Тебе здесь ничего не продадут. Уходи.")
+                        .formatted(Formatting.RED, Formatting.ITALIC), true);
+                }
+                return ActionResult.FAIL;
+            }
+            return ActionResult.PASS;
+        });
 
         PlayerBlockBreakEvents.AFTER.register((world, player, pos, state, blockEntity) -> {
             if (!world.isClient() && player instanceof ServerPlayerEntity serverPlayer) {
@@ -168,9 +180,10 @@ public final class OutcastMod implements ModInitializer {
         );
         for (MobEntity observer : observers) {
             observer.lookAtEntity(player, 20.0F, 20.0F);
-            if (observer.getMainHandStack().isEmpty()) {
+            if (!session.originalObserverHands.containsKey(observer.getUuid())
+                    && !observer.getMainHandStack().isOf(ModItems.PHONE)) {
+                session.originalObserverHands.put(observer.getUuid(), observer.getMainHandStack().copy());
                 observer.setStackInHand(Hand.MAIN_HAND, new ItemStack(ModItems.PHONE));
-                session.phoneObservers.add(observer.getUuid());
             }
         }
 
@@ -235,10 +248,10 @@ public final class OutcastMod implements ModInitializer {
     }
 
     private static void finish(ServerPlayerEntity player, Session session, long now, String message) {
-        for (UUID observerId : session.phoneObservers) {
-            Entity observer = player.getServerWorld().getEntity(observerId);
+        for (Map.Entry<UUID, ItemStack> entry : session.originalObserverHands.entrySet()) {
+            Entity observer = player.getServerWorld().getEntity(entry.getKey());
             if (observer instanceof MobEntity mob && mob.getMainHandStack().isOf(ModItems.PHONE)) {
-                mob.setStackInHand(Hand.MAIN_HAND, ItemStack.EMPTY);
+                mob.setStackInHand(Hand.MAIN_HAND, entry.getValue().copy());
             }
         }
         SESSIONS.remove(player.getUuid());
@@ -256,7 +269,7 @@ public final class OutcastMod implements ModInitializer {
         private long lastKick;
         private boolean escalated;
         private long nextEscalation;
-        private final Set<UUID> phoneObservers = new HashSet<>();
+        private final Map<UUID, ItemStack> originalObserverHands = new HashMap<>();
 
         private Session(UUID bullyId, int requiredKicks, long startedAt) {
             this.bullyId = bullyId;
