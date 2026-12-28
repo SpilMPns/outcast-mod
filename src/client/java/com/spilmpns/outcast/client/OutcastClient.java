@@ -139,8 +139,10 @@ public final class OutcastClient implements ClientModInitializer {
             double radians = Math.toRadians(30.0);
             double rotatedWidth = Math.abs(Math.cos(radians)) * panelWidth
                 + Math.abs(Math.sin(radians)) * panelHeight;
-            float centerX = (float) (drawContext.getScaledWindowWidth() - rotatedWidth / 2.0 - 14.0);
-            float centerY = (float) (panelHeight / 2.0 + 19.0);
+            double rotatedHeight = Math.abs(Math.sin(radians)) * panelWidth
+                + Math.abs(Math.cos(radians)) * panelHeight;
+            float centerX = (float) (drawContext.getScaledWindowWidth() - rotatedWidth * 1.075 / 2.0 - 12.0);
+            float centerY = (float) (rotatedHeight * 1.075 / 2.0 + 8.0);
 
             var matrices = drawContext.getMatrices();
             matrices.push();
