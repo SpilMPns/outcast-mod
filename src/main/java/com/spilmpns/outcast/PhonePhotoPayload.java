@@ -11,7 +11,7 @@ public record PhonePhotoPayload(int observerEntityId) implements CustomPayload {
         new Id<>(Identifier.of(OutcastMod.MOD_ID, "phone_photo"));
     public static final PacketCodec<RegistryByteBuf, PhonePhotoPayload> CODEC =
         PacketCodec.ofStatic(
-            (buf, payload) -> buf.writeUuid(payload.observerEntityId()),
+            (buf, payload) -> buf.writeVarInt(payload.observerEntityId()),
             buf -> new PhonePhotoPayload(buf.readVarInt())
         );
 
