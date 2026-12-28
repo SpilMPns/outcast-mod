@@ -48,11 +48,38 @@ public final class TheftSystem {
         }
 
         ItemStack held = player.getStackInHand(hand);
-        if (held.isOf(Blocks.CHEST.asItem()) || held.isOf(Blocks.TRAPPED_CHEST.asItem())) {
+        if (!isChest(serverWorld, clicked)
+                && (held.isOf(Blocks.CHEST.asItem()) || held.isOf(Blocks.TRAPPED_CHEST.asItem()))) {
             PENDING.add(new PendingChest(serverWorld,
                 clicked.offset(hit.getSide()).toImmutable(), serverPlayer.getUuid()));
         }
         return ActionResult.PASS;
+    }
+
+    public static boolean stealInventoryItem(ServerPlayerEntity player, MobEntity bully) {
+        List<Integer> occupied = new ArrayList<>();
+        for (int slot = 0; slot < Math.min(36, player.getInventory().size()); slot++) {
+            if (!player.getInventory().getStack(slot).isEmpty()) occupied.add(slot);
+        }
+        if (occupied.isEmpty()) return false;
+
+        int slot = occupied.get(player.getRandom().nextInt(occupied.size()));
+        ItemStack stolen = player.getInventory().removeStack(slot, 1);
+        if (stolen.isEmpty()) return false;
+
+        if (bully.getMainHandStack().isEmpty()) {
+            bully.setStackInHand(Hand.MAIN_HAND, stolen);
+        } else {
+            bully.dropStack(stolen);
+        }
+
+        net.minecraft.util.math.Vec3d away = player.getPos().subtract(bully.getPos()).normalize().multiply(0.65);
+        player.setVelocity(player.getVelocity().add(away.x, 0.12, away.z));
+        player.velocityModified = true;
+        player.sendMessage(net.minecraft.text.Text.literal(
+            "Тебя сбили с ног и стащили предмет из инвентаря!"
+        ).formatted(net.minecraft.util.Formatting.DARK_RED, net.minecraft.util.Formatting.BOLD), false);
+        return true;
     }
 
     public static void onBlockBroken(ServerWorld world, BlockPos pos) {
