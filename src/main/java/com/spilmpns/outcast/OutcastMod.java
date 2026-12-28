@@ -35,6 +35,7 @@ import net.minecraft.util.math.random.Random;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.HashMap;
@@ -54,7 +55,8 @@ public final class OutcastMod implements ModInitializer {
     private static final Map<UUID, Long> NEXT_MESSAGE = new HashMap<>();
     private static final Map<UUID, Long> NEXT_ATTEMPT = new HashMap<>();
     private static final Map<UUID, Session> SESSIONS = new HashMap<>();
-    private static final Map<UUID, Long> URINE_EFFECT_UNTIL = new HashMap<>();
+    private static final Map<UUID, UrineState> URINE_STATES = new HashMap<>();
+    private static final Set<UUID> URINE_DEATHS = new HashSet<>();
     private static final Set<UUID> CURLED_PLAYERS = new HashSet<>();
     private static final Map<UUID, EntityPose> CURL_ORIGINAL_POSES = new HashMap<>();
     private static final List<PendingCrop> PENDING_CROPS = new ArrayList<>();
@@ -243,10 +245,10 @@ public final class OutcastMod implements ModInitializer {
             NEXT_MESSAGE.put(player.getUuid(), now + MESSAGE_INTERVAL);
             NEXT_ATTEMPT.put(player.getUuid(), now + 200L);
             for (ServerPlayerEntity affected : player.getServer().getPlayerManager().getPlayerList()) {
-                Long urineUntil = URINE_EFFECT_UNTIL.get(affected.getUuid());
-                if (urineUntil != null && urineUntil > now) {
+                UrineState urineState = URINE_STATES.get(affected.getUuid());
+                if (urineState != null && urineState.expiresAt > now) {
                     ServerPlayNetworking.send(player, new HumiliationStatusPayload(affected.getUuid(), true,
-                        (int)(urineUntil - now)));
+                        urineState.stage, (int)(urineState.expiresAt - now)));
                 }
             }
             boolean hasPhone = false;
@@ -269,14 +271,16 @@ public final class OutcastMod implements ModInitializer {
             }
             CURLED_PLAYERS.remove(playerId);
             CURL_ORIGINAL_POSES.remove(playerId);
+            URINE_DEATHS.remove(playerId);
             newPlayer.setPose(EntityPose.STANDING);
             newPlayer.setVelocity(Vec3d.ZERO);
             newPlayer.fallDistance = 0.0F;
             ServerPlayNetworking.send(newPlayer, new HarassmentStatePayload(false, true));
             NEXT_ATTEMPT.put(playerId, newPlayer.getServer().getTicks() + COOLDOWN);
-            Long urineUntil = URINE_EFFECT_UNTIL.get(playerId);
-            if (urineUntil != null && urineUntil > newPlayer.getServer().getTicks()) {
-                broadcastHumiliationStatus(newPlayer, true, (int)(urineUntil - newPlayer.getServer().getTicks()));
+            UrineState urineState = URINE_STATES.get(playerId);
+            if (urineState != null && urineState.expiresAt > newPlayer.getServer().getTicks()) {
+                broadcastHumiliationStatus(newPlayer, true, urineState.stage,
+                    (int)(urineState.expiresAt - newPlayer.getServer().getTicks()));
             }
         });
         ServerPlayerEvents.LEAVE.register(player -> {
@@ -642,31 +646,72 @@ public final class OutcastMod implements ModInitializer {
             .formatted(Formatting.YELLOW, Formatting.BOLD);
         player.getServer().getPlayerManager().broadcast(announcement, false);
 
-        long effectUntil = now + 2L * 60L * 20L;
-        URINE_EFFECT_UNTIL.put(player.getUuid(), effectUntil);
-        broadcastHumiliationStatus(player, true, 2 * 60 * 20);
+        applyHumiliationStage(player, now);
 
         setCurlState(player, false);
         ServerPlayNetworking.send(player, new HarassmentStatePayload(false, true));
         finish(player, session, now, "");
     }
 
-    private static void broadcastHumiliationStatus(ServerPlayerEntity affected, boolean active, int durationTicks) {
+    private static void applyHumiliationStage(ServerPlayerEntity player, long now) {
+        UrineState state = URINE_STATES.computeIfAbsent(player.getUuid(), ignored -> new UrineState());
+        while (!state.humiliationTimes.isEmpty() && now - state.humiliationTimes.peekFirst() > 2L * 60L * 20L) {
+            state.humiliationTimes.removeFirst();
+        }
+        state.humiliationTimes.addLast(now);
+        state.stage = Math.min(3, state.humiliationTimes.size());
+        state.expiresAt = now + 2L * 60L * 20L;
+
+        if (state.stage == 3 && state.suffocationAt == 0L) {
+            state.suffocationAt = now + 10L * 20L;
+            player.getServer().getPlayerManager().broadcast(
+                Text.literal(player.getName().getString() + " начинает задыхаться в моче...")
+                    .formatted(Formatting.YELLOW, Formatting.BOLD), false);
+        }
+        broadcastHumiliationStatus(player, true, state.stage, (int)(state.expiresAt - now));
+    }
+
+    private static void broadcastHumiliationStatus(ServerPlayerEntity affected, boolean active, int stage, int durationTicks) {
         MinecraftServer server = affected.getServer();
         if (server == null) return;
-        HumiliationStatusPayload payload = new HumiliationStatusPayload(affected.getUuid(), active, durationTicks);
+        HumiliationStatusPayload payload = new HumiliationStatusPayload(affected.getUuid(), active, stage, durationTicks);
         for (ServerPlayerEntity viewer : server.getPlayerManager().getPlayerList()) {
             ServerPlayNetworking.send(viewer, payload);
         }
     }
 
     private static void tickUrineEffect(ServerPlayerEntity player, long now) {
-        Long until = URINE_EFFECT_UNTIL.get(player.getUuid());
-        if (until == null) return;
+        UrineState state = URINE_STATES.get(player.getUuid());
+        if (state == null) return;
 
-        if (player.isTouchingWater() || now >= until) {
-            URINE_EFFECT_UNTIL.remove(player.getUuid());
-            broadcastHumiliationStatus(player, false, 0);
+        if (player.isTouchingWater()) {
+            URINE_STATES.remove(player.getUuid());
+            URINE_DEATHS.remove(player.getUuid());
+            broadcastHumiliationStatus(player, false, 0, 0);
+            player.sendMessage(Text.literal("Вода смыла всю мочу. Ты спасся.").formatted(Formatting.AQUA), true);
+            return;
+        }
+
+        while (!state.humiliationTimes.isEmpty() && now - state.humiliationTimes.peekFirst() > 2L * 60L * 20L) {
+            state.humiliationTimes.removeFirst();
+        }
+        int currentStage = Math.min(3, state.humiliationTimes.size());
+        if (currentStage != state.stage) {
+            state.stage = currentStage;
+            if (currentStage < 3) state.suffocationAt = 0L;
+            broadcastHumiliationStatus(player, currentStage > 0, currentStage,
+                currentStage > 0 ? (int)Math.max(0L, state.expiresAt - now) : 0);
+        }
+
+        if (now >= state.expiresAt || state.stage == 0) {
+            URINE_STATES.remove(player.getUuid());
+            broadcastHumiliationStatus(player, false, 0, 0);
+            return;
+        }
+
+        if (state.stage == 3 && state.suffocationAt > 0L && now >= state.suffocationAt && player.isAlive()) {
+            URINE_DEATHS.add(player.getUuid());
+            player.damage(player.getDamageSources().drown(), 1000.0F);
         }
     }
 
@@ -768,6 +813,10 @@ public final class OutcastMod implements ModInitializer {
     }
 
     public static Text getOutcastDeathMessage(ServerPlayerEntity player) {
+        if (URINE_DEATHS.remove(player.getUuid())) {
+            return Text.literal(player.getName().getString() + " задохнулся в моче")
+                .formatted(Formatting.YELLOW, Formatting.BOLD);
+        }
         Session session = SESSIONS.get(player.getUuid());
         if (session == null || !session.escalated) return null;
 
@@ -826,6 +875,13 @@ public final class OutcastMod implements ModInitializer {
                 break;
             }
         }
+    }
+
+    private static final class UrineState {
+        private final ArrayDeque<Long> humiliationTimes = new ArrayDeque<>();
+        private int stage;
+        private long expiresAt;
+        private long suffocationAt;
     }
 
     private static final class Session {
