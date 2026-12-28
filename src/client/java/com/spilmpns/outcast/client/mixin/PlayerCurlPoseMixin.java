@@ -53,25 +53,25 @@ public abstract class PlayerCurlPoseMixin {
 
         // Move the joints toward the center as the player curls up. Pivots are
         // assigned from fixed vanilla values every frame, so they cannot drift.
-        model.body.setPivot(0.0F, outcast$lerp(0.0F, 1.0F, curl) + 4.0F * curl, 0.0F);
-        model.head.setPivot(0.0F, outcast$lerp(0.0F, 2.2F, curl) + 4.0F * curl, outcast$lerp(0.0F, -1.7F, curl));
-        model.rightArm.setPivot(-5.0F, outcast$lerp(2.0F, 3.2F, curl) + 4.0F * curl, outcast$lerp(0.0F, -1.1F, curl));
+        model.body.setPivot(0.0F, outcast$lerp(0.0F, 3.0F, curl), 0.0F);
+        model.head.setPivot(0.0F, 0.0F, 0.0F);
+        model.rightArm.setPivot(-5.0F, outcast$lerp(2.0F, 2.0F, curl), outcast$lerp(0.0F, -1.1F, curl));
         model.leftArm.setPivot(5.0F, outcast$lerp(2.0F, 3.2F, curl) + 4.0F * curl, outcast$lerp(0.0F, -1.1F, curl));
         // Seated lower-body placement: both thighs stay close together and
         // the knees bend forward like the vanilla riding/sitting pose.
         model.rightLeg.setPivot(outcast$lerp(-1.9F, -0.95F, curl),
-            outcast$lerp(12.0F, 11.5F, curl) + 4.0F * curl,
-            outcast$lerp(0.0F, -0.15F, curl));
+            outcast$lerp(12.0F, 12.0F, curl),
+            0.0F);
         model.leftLeg.setPivot(outcast$lerp(1.9F, 0.95F, curl),
             outcast$lerp(12.0F, 11.5F, curl) + 4.0F * curl,
             outcast$lerp(0.0F, -0.15F, curl));
 
         // A compact defensive ball rather than the horizontal swimming/fall pose.
-        model.body.pitch = outcast$lerp(model.body.pitch, -0.58F + breathe, curl);
+        model.body.pitch = outcast$lerp(model.body.pitch, 0.18F + breathe, curl);
         model.body.yaw = outcast$lerp(model.body.yaw, 0.0F, curl);
         model.body.roll = outcast$lerp(model.body.roll, 0.0F, curl);
 
-        model.head.pitch = outcast$lerp(model.head.pitch, 0.88F, curl);
+        model.head.pitch = outcast$lerp(model.head.pitch, 0.28F, curl);
         model.head.yaw = outcast$lerp(model.head.yaw, 0.0F, curl);
         model.head.roll = outcast$lerp(model.head.roll, 0.0F, curl);
 
@@ -82,7 +82,7 @@ public abstract class PlayerCurlPoseMixin {
         model.rightArm.roll = outcast$lerp(model.rightArm.roll, 0.55F, curl);
         model.leftArm.roll = outcast$lerp(model.leftArm.roll, -0.55F, curl);
 
-        // Match the vanilla seated leg bend, but reduce the outward spread
+        // Match the vanilla seated leg bend, with both knees held close together
         // so the knees and lower legs remain pressed close together.
         model.rightLeg.pitch = outcast$lerp(model.rightLeg.pitch, -1.4137167F, curl);
         model.leftLeg.pitch = outcast$lerp(model.leftLeg.pitch, -1.4137167F, curl);
