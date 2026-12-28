@@ -12,10 +12,9 @@ required_entries=(
   "fabric.mod.json"
   "outcast.mixins.json"
   "outcast.client.mixins.json"
-  "outcast-refmap.json"
-  "outcast-client-refmap.json"
   "com/spilmpns/outcast/OutcastMod.class"
   "com/spilmpns/outcast/MobBehaviorSystem.class"
+  "com/spilmpns/outcast/mixin/LlamaSpitInvoker.class"
   "com/spilmpns/outcast/client/mixin/BipedCurlPoseMixin.class"
   "com/spilmpns/outcast/client/mixin/PlayerCurlPoseMixin.class"
 )
@@ -33,6 +32,8 @@ import zipfile
 
 jar_path, version = sys.argv[1], sys.argv[2]
 with zipfile.ZipFile(jar_path) as jar:
+    names = set(jar.namelist())
+
     def read_json(name):
         try:
             return json.loads(jar.read(name))
@@ -42,32 +43,33 @@ with zipfile.ZipFile(jar_path) as jar:
     metadata = read_json("fabric.mod.json")
     common = read_json("outcast.mixins.json")
     client = read_json("outcast.client.mixins.json")
-    common_refmap = read_json("outcast-refmap.json")
-    client_refmap = read_json("outcast-client-refmap.json")
 
     if metadata.get("id") != "outcast" or metadata.get("version") != version:
         raise SystemExit("fabric.mod.json id/version mismatch")
-    if common.get("refmap") != "outcast-refmap.json":
-        raise SystemExit("Common mixin config does not point to outcast-refmap.json")
-    if client.get("refmap") != "outcast-client-refmap.json":
-        raise SystemExit("Client mixin config does not point to outcast-client-refmap.json")
     if "LlamaSpitInvoker" not in common.get("mixins", []):
         raise SystemExit("LlamaSpitInvoker missing from common mixin config")
-    client_mixins = client.get("client", [])
     for name in ("BipedCurlPoseMixin", "PlayerCurlPoseMixin"):
-        if name not in client_mixins:
+        if name not in client.get("client", []):
             raise SystemExit(f"{name} missing from client mixin config")
 
-    if "method_6792" not in json.dumps(common_refmap):
-        raise SystemExit("Common refmap lacks the LlamaEntity.spitAt intermediary mapping")
-    if not isinstance(client_refmap, dict):
-        raise SystemExit("Client refmap is not a JSON object")
+    # A config may use a refmap, but if it does the referenced file must be
+    # present in this exact distributable. These mixins use intermediary
+    # method selectors and direct remapped field references.
+    for config_name, config in (
+        ("outcast.mixins.json", common),
+        ("outcast.client.mixins.json", client),
+    ):
+        refmap = config.get("refmap")
+        if refmap and refmap not in names:
+            raise SystemExit(f"{config_name} references missing refmap {refmap}")
 
-print("Mixin configs and refmaps: valid")
+print("Mod metadata and mixin configs: valid")
 PY
 
+javap -v -classpath "$JAR" com.spilmpns.outcast.mixin.LlamaSpitInvoker > /tmp/outcast-llama-invoker.txt
 javap -v -classpath "$JAR" com.spilmpns.outcast.client.mixin.PlayerCurlPoseMixin > /tmp/outcast-player-mixin.txt
 javap -v -classpath "$JAR" com.spilmpns.outcast.client.mixin.BipedCurlPoseMixin > /tmp/outcast-biped-mixin.txt
+grep -Fq 'method_6792' /tmp/outcast-llama-invoker.txt
 grep -Fq 'method_17087' /tmp/outcast-player-mixin.txt
 grep -Fq 'method_17087' /tmp/outcast-biped-mixin.txt
 unzip -t "$JAR" >/dev/null

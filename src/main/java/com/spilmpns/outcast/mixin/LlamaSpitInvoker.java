@@ -5,9 +5,9 @@ import net.minecraft.entity.passive.LlamaEntity;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.gen.Invoker;
 
-/** Exposes the vanilla llama spit routine so it keeps its projectile and animation. */
+/** Exposes the vanilla llama spit routine while targeting its stable intermediary name. */
 @Mixin(LlamaEntity.class)
 public interface LlamaSpitInvoker {
-    @Invoker("spitAt")
+    @Invoker(value = "method_6792", remap = false)
     void outcast$spitAt(LivingEntity target);
 }

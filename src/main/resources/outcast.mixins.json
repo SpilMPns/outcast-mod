@@ -1,7 +1,6 @@
 {
   "required": true,
   "package": "com.spilmpns.outcast.mixin",
-  "refmap": "outcast-refmap.json",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
     "LlamaSpitInvoker"

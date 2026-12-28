@@ -42,15 +42,6 @@ java {
 loom {
     splitEnvironmentSourceSets()
 
-    mixin {
-        // Keep the legacy annotation processor enabled for Yarn 1.21.1.
-        // Common and client mixins use separate refmaps because the project
-        // uses splitEnvironmentSourceSets().
-        useLegacyMixinAp = true
-        defaultRefmapName = "outcast-refmap.json"
-        add(sourceSets.client, "outcast-client-refmap.json")
-    }
-
     mods {
         "outcast" {
             sourceSet sourceSets.main
