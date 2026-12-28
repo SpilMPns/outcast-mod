@@ -237,7 +237,7 @@ public final class OutcastMod implements ModInitializer {
             newPlayer.setPose(EntityPose.STANDING);
             newPlayer.setVelocity(Vec3d.ZERO);
             newPlayer.fallDistance = 0.0F;
-            ServerPlayNetworking.send(newPlayer, new HarassmentStatePayload(false));
+            ServerPlayNetworking.send(newPlayer, new HarassmentStatePayload(false, true));
             NEXT_ATTEMPT.put(playerId, newPlayer.getServer().getTicks() + COOLDOWN);
         });
         ServerPlayerEvents.LEAVE.register(player -> {
