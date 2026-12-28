@@ -13,6 +13,7 @@ import net.minecraft.util.ActionResult;
 import net.minecraft.util.Hand;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
+import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.random.Random;
 import net.minecraft.world.World;
 
@@ -57,7 +58,7 @@ public final class TheftSystem {
 
         ItemStack held = player.getStackInHand(hand);
         BlockPos placementPos = clicked.offset(hit.getSide()).toImmutable();
-        if (!isChest(serverWorld, clicked) && !isChest(serverWorld, placementPos)
+        if (!isChest(serverWorld, placementPos)
                 && (held.isOf(Blocks.CHEST.asItem()) || held.isOf(Blocks.TRAPPED_CHEST.asItem()))) {
             PENDING.add(new PendingChest(serverWorld, placementPos, serverPlayer.getUuid()));
         }
@@ -104,7 +105,7 @@ public final class TheftSystem {
             PendingChest chest = pending.next();
             if (chest.world != world) continue;
             if (isChest(world, chest.pos)) {
-                ChestOwnershipState.get(world).claim(chest.pos, chest.owner);
+                claimChestAndNeighbors(world, chest.pos, chest.owner);
             }
             pending.remove();
         }
@@ -176,6 +177,22 @@ public final class TheftSystem {
 
         mob.setStackInHand(Hand.MAIN_HAND, stolen);
         mob.getNavigation().stop();
+    }
+
+    private static void claimChestAndNeighbors(ServerWorld world, BlockPos pos, UUID owner) {
+        Block chestBlock = world.getBlockState(pos).getBlock();
+        ChestOwnershipState ownership = ChestOwnershipState.get(world);
+        ownership.claim(pos, owner);
+
+        // A double chest is two block positions but one inventory. Claim both
+        // halves so opening either side never misclassifies player property.
+        for (Direction direction : new Direction[] {
+                Direction.NORTH, Direction.SOUTH, Direction.EAST, Direction.WEST }) {
+            BlockPos neighbor = pos.offset(direction);
+            if (world.getBlockState(neighbor).getBlock() == chestBlock) {
+                ownership.claim(neighbor, owner);
+            }
+        }
     }
 
     private static boolean isChest(ServerWorld world, BlockPos pos) {
