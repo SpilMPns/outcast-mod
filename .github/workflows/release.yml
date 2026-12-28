@@ -1,0 +1,47 @@
+name: Publish OUTCAST release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.10.2'
+      - name: Build and verify
+        shell: bash
+        run: |
+          set -euo pipefail
+          gradle build
+          JAR="$(find build/libs -maxdepth 1 -type f -name '*.jar' ! -name '*-sources.jar' ! -name '*-javadoc.jar' | head -n 1)"
+          test -n "$JAR"
+          jar tf "$JAR" | grep -Fxq 'fabric.mod.json'
+          jar tf "$JAR" | grep -Fxq 'com/spilmpns/outcast/OutcastMod.class'
+          unzip -p "$JAR" fabric.mod.json | grep -Fq '"id": "outcast"'
+          sha256sum "$JAR" > "$JAR.sha256"
+          echo "OUTCAST release $GITHUB_REF_NAME" > release-notes.txt
+          echo "Minecraft 1.21.1 · Fabric · Java 21" >> release-notes.txt
+          echo "The JAR is built from this tag's source and checked before publishing." >> release-notes.txt
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          JAR="$(find build/libs -maxdepth 1 -type f -name '*.jar' ! -name '*-sources.jar' ! -name '*-javadoc.jar' | head -n 1)"
+          gh release create "$GITHUB_REF_NAME" "$JAR" "$JAR.sha256" \
+            --title "OUTCAST $GITHUB_REF_NAME" \
+            --notes-file release-notes.txt
