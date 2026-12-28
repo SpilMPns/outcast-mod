@@ -27,12 +27,12 @@ public abstract class PlayerCurlPoseMixin {
                                            CallbackInfo ci) {
         if (!(entity instanceof PlayerEntity)) return;
         BipedEntityModel<?> model = (BipedEntityModel<?>)(Object)this;
-        model.body.setPivot(0.0F, 8.0F, 0.0F);
-        model.head.setPivot(0.0F, 8.0F, 0.0F);
-        model.rightArm.setPivot(-5.0F, 10.0F, 0.0F);
-        model.leftArm.setPivot(5.0F, 10.0F, 0.0F);
-        model.rightLeg.setPivot(-1.9F, 20.0F, 0.0F);
-        model.leftLeg.setPivot(1.9F, 20.0F, 0.0F);
+        model.body.setPivot(0.0F, 0.0F, 0.0F);
+        model.head.setPivot(0.0F, 0.0F, 0.0F);
+        model.rightArm.setPivot(-5.0F, 2.0F, 0.0F);
+        model.leftArm.setPivot(5.0F, 2.0F, 0.0F);
+        model.rightLeg.setPivot(-1.9F, 12.0F, 0.0F);
+        model.leftLeg.setPivot(1.9F, 12.0F, 0.0F);
     }
 
     @Inject(method = "method_17087", at = @At("TAIL"), remap = false)
@@ -43,6 +43,14 @@ public abstract class PlayerCurlPoseMixin {
         if (!OutcastClient.isCurling()) return;
 
         PlayerEntityModel model = (PlayerEntityModel)(Object)this;
+
+        // Move every body part down by exactly 8 model pixels while seated.
+        model.body.setPivot(0.0F, 8.0F, 0.0F);
+        model.head.setPivot(0.0F, 8.0F, 0.0F);
+        model.rightArm.setPivot(-5.0F, 10.0F, 0.0F);
+        model.leftArm.setPivot(5.0F, 10.0F, 0.0F);
+        model.rightLeg.setPivot(-1.9F, 20.0F, 0.0F);
+        model.leftLeg.setPivot(1.9F, 20.0F, 0.0F);
 
         // Match vanilla BipedEntityModel riding pose (used by players in boats).
         // Keep the model's normal pivots; vanilla riding changes limb rotations,
