@@ -8,7 +8,8 @@
     "PlayerCurlCameraMixin",
     "PlayerCurlSidewaysMixin",
     "PlayerCurlWorldRollMixin",
-    "KeyboardInputLockMixin"
+    "KeyboardInputLockMixin",
+    "HumiliationAuraLayerMixin"
   ],
   "injectors": {
     "defaultRequire": 1
