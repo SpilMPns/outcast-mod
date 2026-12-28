@@ -101,6 +101,14 @@ public final class OutcastMod implements ModInitializer {
             return ActionResult.PASS;
         });
 
+        PlayerBlockBreakEvents.BEFORE.register((world, player, pos, state, blockEntity) -> {
+            if (!world.isClient() && world instanceof ServerWorld serverWorld
+                    && player instanceof ServerPlayerEntity serverPlayer) {
+                return VillageOutrageSystem.allowBlockBreak(serverWorld, serverPlayer, pos, state);
+            }
+            return true;
+        });
+
         PlayerBlockBreakEvents.AFTER.register((world, player, pos, state, blockEntity) -> {
             if (!world.isClient() && player instanceof ServerPlayerEntity serverPlayer) {
                 String line = MINING_INSULTS[world.getRandom().nextInt(MINING_INSULTS.length)];
@@ -142,6 +150,7 @@ public final class OutcastMod implements ModInitializer {
             NEXT_MESSAGE.remove(player.getUuid());
             NEXT_ATTEMPT.remove(player.getUuid());
             SESSIONS.remove(player.getUuid());
+            VillageOutrageSystem.clear(player.getUuid());
         });
     }
 
@@ -205,6 +214,7 @@ public final class OutcastMod implements ModInitializer {
 
     private static void tick(MinecraftServer server) {
         long now = server.getTicks();
+        VillageOutrageSystem.tick(server);
         for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList()) {
             long messageAt = NEXT_MESSAGE.getOrDefault(player.getUuid(), now + MESSAGE_INTERVAL);
             if (now >= messageAt) {
@@ -242,14 +252,16 @@ public final class OutcastMod implements ModInitializer {
     }
 
     private static void tickSession(ServerPlayerEntity player, Session session, long now) {
-        Entity entity = player.getServerWorld().getEntity(session.bullyId);
-        if (!(entity instanceof MobEntity bully) || !bully.isAlive() || now - session.startedAt > 600L) {
-            finish(player, session, now, "На этот раз от тебя отстали.");
+        if (session.escalated) {
+            // Retaliation is independent of the original bully's survival and has no
+            // ordinary-session timeout: it ends only when the player is defeated.
+            tickEscalation(player, session, now);
             return;
         }
 
-        if (session.escalated) {
-            tickEscalation(player, session, now);
+        Entity entity = player.getServerWorld().getEntity(session.bullyId);
+        if (!(entity instanceof MobEntity bully) || !bully.isAlive() || now - session.startedAt > 600L) {
+            finish(player, session, now, "На этот раз от тебя отстали.");
             return;
         }
 
