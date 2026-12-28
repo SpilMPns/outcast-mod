@@ -15,6 +15,13 @@ import java.util.UUID;
 import com.spilmpns.outcast.CurlPayload;
 import com.spilmpns.outcast.HarassmentStatePayload;
 import com.spilmpns.outcast.HumiliationStatusPayload;
+import com.spilmpns.outcast.RecordingStatePayload;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.sound.AbstractSoundInstance;
+import net.minecraft.client.sound.SoundInstance;
+import net.minecraft.sound.SoundCategory;
+import net.minecraft.util.Identifier;
+import net.minecraft.util.math.random.Random;
 import org.lwjgl.glfw.GLFW;
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import net.fabricmc.fabric.api.event.player.UseItemCallback;
@@ -28,6 +35,31 @@ public final class OutcastClient implements ClientModInitializer {
     private static boolean forcedCurl;
     private static boolean harassmentActive;
     private static final Map<UUID, UrineEffect> urineEffects = new HashMap<>();
+    private static RecordingLoopSound recordingLoopSound;
+
+    private static void setRecordingLoop(boolean active) {
+        MinecraftClient client = MinecraftClient.getInstance();
+        if (active) {
+            if (recordingLoopSound == null || !client.getSoundManager().isPlaying(recordingLoopSound)) {
+                recordingLoopSound = new RecordingLoopSound();
+                client.getSoundManager().play(recordingLoopSound);
+            }
+        } else if (recordingLoopSound != null) {
+            client.getSoundManager().stop(recordingLoopSound);
+            recordingLoopSound = null;
+        }
+    }
+
+    private static final class RecordingLoopSound extends AbstractSoundInstance {
+        private RecordingLoopSound() {
+            super(Identifier.of("outcast", "recording_loop"), SoundCategory.AMBIENT, Random.create());
+            this.repeat = true;
+            this.repeatDelay = 0;
+            this.volume = 0.65F;
+            this.pitch = 1.0F;
+            this.relative = true;
+        }
+    }
 
     public static boolean isCurling() { return curling; }
     public static boolean isCurling(PlayerEntity entity) {
@@ -55,6 +87,9 @@ public final class OutcastClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         PhoneHistory.load();
+        ClientPlayNetworking.registerGlobalReceiver(RecordingStatePayload.ID, (payload, context) ->
+            context.client().execute(() -> setRecordingLoop(payload.active()))
+        );
         ClientPlayNetworking.registerGlobalReceiver(HumiliationStatusPayload.ID, (payload, context) ->
             context.client().execute(() -> {
                 if (payload.active()) urineEffects.put(payload.playerId(), new UrineEffect(payload.durationTicks(), payload.stage()));
@@ -83,6 +118,7 @@ public final class OutcastClient implements ClientModInitializer {
         ));
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             if (client.player == null) {
+                setRecordingLoop(false);
                 previousCurlKey = false;
                 curling = false;
                 forcedCurl = false;
@@ -90,6 +126,7 @@ public final class OutcastClient implements ClientModInitializer {
                 return;
             }
             if (client.player.isDead()) {
+                setRecordingLoop(false);
                 if (curling && ClientPlayNetworking.canSend(CurlPayload.ID)) {
                     ClientPlayNetworking.send(new CurlPayload(false));
                 }
