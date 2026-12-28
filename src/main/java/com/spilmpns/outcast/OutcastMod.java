@@ -635,6 +635,7 @@ public final class OutcastMod implements ModInitializer {
         ServerPlayNetworking.send(player, new HumiliationStatusPayload(true, 2 * 60 * 20));
 
         setCurlState(player, false);
+        ServerPlayNetworking.send(player, new HarassmentStatePayload(false, true));
         finish(player, session, now, "");
     }
 
