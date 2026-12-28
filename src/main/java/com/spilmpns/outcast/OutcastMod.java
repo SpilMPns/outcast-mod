@@ -424,10 +424,24 @@ public final class OutcastMod implements ModInitializer {
         }
     }
 
+    /**
+     * Mobs can notice the player across the normal harassment radius when they have
+     * a clear line of sight. If sight is blocked, they can still pick up the player's
+     * "scent" nearby and try to navigate around the obstruction.
+     */
+    private static boolean canDetectPlayer(MobEntity mob, ServerPlayerEntity player) {
+        if (mob.canSee(player)) return true;
+
+        // Short-range scent detection works through walls, but not across the whole search radius.
+        double scentRange = 5.0;
+        return mob.squaredDistanceTo(player) <= scentRange * scentRange;
+    }
+
     private static void startSession(ServerPlayerEntity player, long now) {
         List<MobEntity> mobs = player.getWorld().getEntitiesByClass(
             MobEntity.class, player.getBoundingBox().expand(10.0),
             mob -> mob.isAlive() && !mob.isAiDisabled() && !mob.isTeammate(player)
+                && canDetectPlayer(mob, player)
         );
         if (mobs.isEmpty()) {
             NEXT_ATTEMPT.put(player.getUuid(), now + 100L);
@@ -606,6 +620,7 @@ public final class OutcastMod implements ModInitializer {
         List<MobEntity> newcomers = world.getEntitiesByClass(
             MobEntity.class, player.getBoundingBox().expand(16.0),
             mob -> mob.isAlive() && !mob.isTeammate(player)
+                && canDetectPlayer(mob, player)
         );
         for (MobEntity mob : newcomers) {
             session.escalationMobIds.add(mob.getUuid());
