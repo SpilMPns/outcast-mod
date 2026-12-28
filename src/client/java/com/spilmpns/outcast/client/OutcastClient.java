@@ -4,6 +4,7 @@ import com.spilmpns.outcast.ModItems;
 import com.spilmpns.outcast.client.gui.PhoneScreen;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.option.KeyBinding;
@@ -116,6 +117,29 @@ public final class OutcastClient implements ClientModInitializer {
         curlKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
             "key.outcast.curl", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_Z, "category.outcast.controls"
         ));
+
+        HudRenderCallback.EVENT.register((drawContext, tickCounter) -> {
+            MinecraftClient client = MinecraftClient.getInstance();
+            if (!harassmentActive || client.player == null || client.world == null) return;
+
+            // Blink twice per second while the one-sided harassment session is active.
+            if ((client.world.getTime() / 10L) % 2L != 0L) return;
+
+            String hint = "Не бейте, лучше обоссыте! Z";
+            int textWidth = client.textRenderer.getWidth(hint);
+            int x = drawContext.getScaledWindowWidth() - textWidth - 18;
+            int y = 12;
+            int paddingX = 7;
+            int paddingY = 5;
+
+            drawContext.fill(x - paddingX, y - paddingY,
+                x + textWidth + paddingX, y + client.textRenderer.fontHeight + paddingY,
+                0xB9000000);
+            drawContext.fill(x - paddingX, y - paddingY,
+                x + textWidth + paddingX, y - paddingY + 2,
+                0xFFFFC928);
+            drawContext.drawTextWithShadow(client.textRenderer, hint, x, y, 0xFFFFE36E);
+        });
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             if (client.player == null) {
                 setRecordingLoop(false);
