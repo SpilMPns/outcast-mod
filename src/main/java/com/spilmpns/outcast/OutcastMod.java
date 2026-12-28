@@ -16,6 +16,8 @@ import net.minecraft.block.Blocks;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityPose;
 import net.minecraft.entity.mob.MobEntity;
+import net.minecraft.entity.EntityType;
+import net.minecraft.entity.projectile.LlamaSpitEntity;
 import net.minecraft.entity.passive.WanderingTraderEntity;
 import net.minecraft.entity.passive.VillagerEntity;
 import net.minecraft.item.ItemStack;
@@ -527,6 +529,13 @@ public final class OutcastMod implements ModInitializer {
 
         if (now - session.lastKick > 6L) bully.setAttacking(false);
 
+        // The bully periodically spits at the player throughout one-sided harassment.
+        if (!isCurled(player) && !session.playerCurled && now >= session.nextSpitAt
+                && bully.squaredDistanceTo(player) <= 144.0) {
+            spitAtPlayer(bully, player);
+            session.nextSpitAt = now + 60L + player.getRandom().nextInt(41);
+        }
+
         List<MobEntity> nearbyMobs = player.getWorld().getEntitiesByClass(
             MobEntity.class, player.getBoundingBox().expand(10.0),
             mob -> mob.isAlive() && !mob.getUuid().equals(bully.getUuid())
@@ -629,6 +638,22 @@ public final class OutcastMod implements ModInitializer {
                 : "Им наскучило. Следующий раз будет не скоро.";
             finish(player, session, now, endMessage);
         }
+    }
+
+    private static void spitAtPlayer(MobEntity bully, ServerPlayerEntity player) {
+        ServerWorld world = player.getServerWorld();
+        Vec3d direction = player.getEyePos().subtract(bully.getEyePos()).normalize();
+        Vec3d origin = bully.getEyePos().add(direction.multiply(0.45));
+
+        LlamaSpitEntity spit = new LlamaSpitEntity(EntityType.LLAMA_SPIT, world);
+        spit.setOwner(bully);
+        spit.setPosition(origin.x, origin.y, origin.z);
+        spit.setVelocity(direction.x * 1.35, direction.y * 1.35 + 0.08, direction.z * 1.35);
+        world.spawnEntity(spit);
+
+        bully.lookAtEntity(player, 360.0F, 360.0F);
+        world.playSound(null, bully.getBlockPos(), SoundEvents.ENTITY_LLAMA_SPIT,
+            bully.getSoundCategory(), 0.8F, 0.85F + world.getRandom().nextFloat() * 0.25F);
     }
 
     private static void tickHumiliation(ServerPlayerEntity player, Session session, long now) {
@@ -895,6 +920,7 @@ public final class OutcastMod implements ModInitializer {
         private boolean calloutSent;
         private boolean humiliationTriggered;
         private long humiliationEndsAt;
+        private long nextSpitAt;
         private boolean airborneAtStart;
         private float fallDistanceAtStart;
         private double lastBullyDistance = Double.MAX_VALUE;
@@ -911,6 +937,7 @@ public final class OutcastMod implements ModInitializer {
             this.startedAt = startedAt;
             this.originalPose = originalPose;
             this.nextCrowdComment = startedAt + 40L;
+            this.nextSpitAt = startedAt + 20L;
             this.lastKick = startedAt - 10L;
         }
     }
