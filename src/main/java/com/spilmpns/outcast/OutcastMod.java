@@ -239,6 +239,13 @@ public final class OutcastMod implements ModInitializer {
             long now = player.getServer().getTicks();
             NEXT_MESSAGE.put(player.getUuid(), now + MESSAGE_INTERVAL);
             NEXT_ATTEMPT.put(player.getUuid(), now + 200L);
+            for (ServerPlayerEntity affected : player.getServer().getPlayerManager().getPlayerList()) {
+                Long urineUntil = URINE_EFFECT_UNTIL.get(affected.getUuid());
+                if (urineUntil != null && urineUntil > now) {
+                    ServerPlayNetworking.send(player, new HumiliationStatusPayload(affected.getUuid(), true,
+                        (int)(urineUntil - now)));
+                }
+            }
             boolean hasPhone = false;
             for (int slot = 0; slot < player.getInventory().size(); slot++) {
                 if (player.getInventory().getStack(slot).isOf(ModItems.PHONE)) {
@@ -266,8 +273,7 @@ public final class OutcastMod implements ModInitializer {
             NEXT_ATTEMPT.put(playerId, newPlayer.getServer().getTicks() + COOLDOWN);
             Long urineUntil = URINE_EFFECT_UNTIL.get(playerId);
             if (urineUntil != null && urineUntil > newPlayer.getServer().getTicks()) {
-                ServerPlayNetworking.send(newPlayer, new HumiliationStatusPayload(true,
-                    (int)(urineUntil - newPlayer.getServer().getTicks())));
+                broadcastHumiliationStatus(newPlayer, true, (int)(urineUntil - newPlayer.getServer().getTicks()));
             }
         });
         ServerPlayerEvents.LEAVE.register(player -> {
@@ -635,11 +641,20 @@ public final class OutcastMod implements ModInitializer {
 
         long effectUntil = now + 2L * 60L * 20L;
         URINE_EFFECT_UNTIL.put(player.getUuid(), effectUntil);
-        ServerPlayNetworking.send(player, new HumiliationStatusPayload(true, 2 * 60 * 20));
+        broadcastHumiliationStatus(player, true, 2 * 60 * 20);
 
         setCurlState(player, false);
         ServerPlayNetworking.send(player, new HarassmentStatePayload(false, true));
         finish(player, session, now, "");
+    }
+
+    private static void broadcastHumiliationStatus(ServerPlayerEntity affected, boolean active, int durationTicks) {
+        MinecraftServer server = affected.getServer();
+        if (server == null) return;
+        HumiliationStatusPayload payload = new HumiliationStatusPayload(affected.getUuid(), active, durationTicks);
+        for (ServerPlayerEntity viewer : server.getPlayerManager().getPlayerList()) {
+            ServerPlayNetworking.send(viewer, payload);
+        }
     }
 
     private static void tickUrineEffect(ServerPlayerEntity player, long now) {
@@ -648,7 +663,7 @@ public final class OutcastMod implements ModInitializer {
 
         if (player.isTouchingWater() || now >= until) {
             URINE_EFFECT_UNTIL.remove(player.getUuid());
-            ServerPlayNetworking.send(player, new HumiliationStatusPayload(false, 0));
+            broadcastHumiliationStatus(player, false, 0);
         }
     }
 
