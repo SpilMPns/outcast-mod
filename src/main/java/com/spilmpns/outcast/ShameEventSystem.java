@@ -183,7 +183,7 @@ public final class ShameEventSystem {
                     if (!world.getBlockState(floor).isSolidBlock(world, floor)
                             || !world.getFluidState(floor).isEmpty()) continue;
                     boolean safe = true;
-                    for (int x = -12; x <= 12 && safe; x++) for (int z = -12; z <= 12; z++) {
+                    for (int x = -9; x <= 9 && safe; x++) for (int z = -9; z <= 9; z++) {
                         BlockPos p = floor.add(x, 0, z);
                         BlockState state = world.getBlockState(p);
                         if (!state.isSolidBlock(world, p) || !world.getFluidState(p).isEmpty()
@@ -199,10 +199,10 @@ public final class ShameEventSystem {
 
     private static void buildArena(ServerWorld world, BlockPos c) {
         // 25x25 plaza, raised stone-brick dais, podium and four stepped land-mob stands.
-        for (int x = -12; x <= 12; x++) for (int z = -12; z <= 12; z++) {
+        for (int x = -9; x <= 9; x++) for (int z = -9; z <= 9; z++) {
             BlockPos p = c.add(x, 0, z);
             world.setBlockState(p, Blocks.STONE_BRICKS.getDefaultState(), 3);
-            if (Math.abs(x) == 12 || Math.abs(z) == 12) world.setBlockState(p.up(), Blocks.POLISHED_ANDESITE.getDefaultState(), 3);
+            if (Math.abs(x) == 9 || Math.abs(z) == 9) world.setBlockState(p.up(), Blocks.POLISHED_ANDESITE.getDefaultState(), 3);
         }
         for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) {
             world.setBlockState(c.add(x, 1, z), Blocks.POLISHED_DIORITE.getDefaultState(), 3);
@@ -214,8 +214,8 @@ public final class ShameEventSystem {
         // Tribunes on four sides; stair rows form seats and keep the plaza readable.
         for (int side = 0; side < 4; side++) {
             for (int row = 0; row < 4; row++) for (int i = -4; i <= 4; i++) {
-                int x = side == 0 ? i : side == 1 ? 8 + row : side == 2 ? i : -8 - row;
-                int z = side == 0 ? -8 - row : side == 1 ? i : side == 2 ? 8 + row : i;
+                int x = side == 0 || side == 2 ? i : side == 1 ? 6 + row : -6 - row;
+                int z = side == 0 ? -6 - row : side == 1 || side == 3 ? i : 6 + row;
                 world.setBlockState(c.add(x, row, z), Blocks.STONE_BRICK_STAIRS.getDefaultState(), 3);
             }
         }
@@ -271,8 +271,8 @@ public final class ShameEventSystem {
             ServerPlayNetworking.send(player, new MobAnimationPayload(mob.getId(), 1));
             int side = slot % 4;
             int row = slot / 4;
-            double x = arenaCenter.getX() + (side == 0 || side == 2 ? 0 : side == 1 ? 8 + row : -8 - row);
-            double z = arenaCenter.getZ() + (side == 0 ? -8 - row : side == 2 ? 8 + row : 0);
+            double x = arenaCenter.getX() + (side == 0 || side == 2 ? 0 : side == 1 ? 6 + row : -6 - row);
+            double z = arenaCenter.getZ() + (side == 0 ? -6 - row : side == 2 ? 6 + row : 0);
             mob.teleport(arenaWorld, x + 0.5, arenaCenter.getY() + 1.0 + row, z + 0.5,
                 java.util.Set.of(), mob.getYaw(), mob.getPitch());
             if ((slot & 1) == 0) {
