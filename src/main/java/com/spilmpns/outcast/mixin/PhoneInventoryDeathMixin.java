@@ -17,51 +17,43 @@ public abstract class PhoneInventoryDeathMixin {
     @Shadow @Final public DefaultedList<ItemStack> main;
     @Shadow @Final public DefaultedList<ItemStack> armor;
     @Shadow @Final public DefaultedList<ItemStack> offHand;
+    @Shadow public int selectedSlot;
 
     @Unique private ItemStack outcast$savedPhone = ItemStack.EMPTY;
-    @Unique private int outcast$savedPhoneList = -1;
-    @Unique private int outcast$savedPhoneSlot = -1;
 
     @Inject(method = "dropAll", at = @At("HEAD"))
     private void outcast$removePhoneBeforeDeathDrops(CallbackInfo ci) {
         outcast$savedPhone = ItemStack.EMPTY;
-        outcast$savedPhoneList = -1;
-        outcast$savedPhoneSlot = -1;
-
-        outcast$saveAndClearPhone(main, 0);
-        outcast$saveAndClearPhone(armor, 1);
-        outcast$saveAndClearPhone(offHand, 2);
+        outcast$saveAndClearPhone(main);
+        outcast$saveAndClearPhone(armor);
+        outcast$saveAndClearPhone(offHand);
     }
 
     @Inject(method = "dropAll", at = @At("TAIL"))
-    private void outcast$restorePhoneAfterDeathDrops(CallbackInfo ci) {
+    private void outcast$restorePhoneToHandAfterDeathDrops(CallbackInfo ci) {
         if (outcast$savedPhone.isEmpty()) return;
 
-        DefaultedList<ItemStack> destination = switch (outcast$savedPhoneList) {
-            case 1 -> armor;
-            case 2 -> offHand;
-            default -> main;
-        };
-        int slot = outcast$savedPhoneSlot;
-        if (slot < 0 || slot >= destination.size() || !destination.get(slot).isEmpty()) {
-            slot = destination.indexOf(ItemStack.EMPTY);
+        int handSlot = Math.max(0, Math.min(8, selectedSlot));
+        if (!main.get(handSlot).isEmpty()) {
+            int emptySlot = main.indexOf(ItemStack.EMPTY);
+            if (emptySlot >= 0) handSlot = emptySlot;
         }
-        if (slot < 0) slot = 0;
-        destination.set(slot, outcast$savedPhone);
+
+        // Death drops the remaining inventory before this TAIL injection.
+        // Put the protected phone directly into the selected hotbar slot so it
+        // is immediately visible in the player's main hand after respawning.
+        main.set(handSlot, outcast$savedPhone);
+        selectedSlot = handSlot;
         outcast$savedPhone = ItemStack.EMPTY;
-        outcast$savedPhoneList = -1;
-        outcast$savedPhoneSlot = -1;
     }
 
     @Unique
-    private void outcast$saveAndClearPhone(DefaultedList<ItemStack> inventory, int listId) {
+    private void outcast$saveAndClearPhone(DefaultedList<ItemStack> inventory) {
         for (int slot = 0; slot < inventory.size(); slot++) {
             ItemStack stack = inventory.get(slot);
             if (!stack.isOf(ModItems.PHONE)) continue;
             if (outcast$savedPhone.isEmpty()) {
                 outcast$savedPhone = stack.copy();
-                outcast$savedPhoneList = listId;
-                outcast$savedPhoneSlot = slot;
             }
             inventory.set(slot, ItemStack.EMPTY);
         }
