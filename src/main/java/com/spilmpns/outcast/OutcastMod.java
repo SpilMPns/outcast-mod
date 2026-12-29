@@ -116,7 +116,7 @@ public final class OutcastMod implements ModInitializer {
 
         UseItemCallback.EVENT.register((player, world, hand) -> {
             if (player.isCreative() || player.isSpectator()) return TypedActionResult.pass(player.getStackInHand(hand));
-            if (!world.isClient() && player instanceof ServerPlayerEntity serverPlayer && isCurled(serverPlayer)) {
+            if (!world.isClient() && player instanceof ServerPlayerEntity serverPlayer && (isCurled(serverPlayer) || ShameEventSystem.isActiveFor(serverPlayer))) {
                 return TypedActionResult.fail(player.getStackInHand(hand));
             }
             return TypedActionResult.pass(player.getStackInHand(hand));
