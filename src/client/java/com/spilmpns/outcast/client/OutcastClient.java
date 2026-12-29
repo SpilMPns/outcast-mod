@@ -75,6 +75,7 @@ public final class OutcastClient implements ClientModInitializer {
         return curling && client.player != null && client.player.getUuid().equals(entity.getUuid());
     }
     public static boolean isHarassmentActive() { return harassmentActive; }
+    public static boolean isNpcBullyingActive() { return harassmentActive || forcedCurl; }
     public static int getMobAnimationPose(MobEntity mob) {
         return mobAnimationPoses.getOrDefault(mob.getId(), 0);
     }
