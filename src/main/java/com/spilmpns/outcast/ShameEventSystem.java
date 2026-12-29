@@ -48,6 +48,7 @@ public final class ShameEventSystem {
     private static long activeUntil;
     private static long nextTomatoAt;
     private static long nextInsultAt;
+    private static long nextPhotoAt;
     private static int queueIndex;
     private static boolean queuePrepared;
 
@@ -214,6 +215,7 @@ public final class ShameEventSystem {
         activeUntil = now + DURATION;
         nextTomatoAt = now;
         nextInsultAt = now;
+        nextPhotoAt = now + 40L;
         ServerPlayNetworking.send(player, new ShameEventPayload(true,
             "МИРУ ОТВРАТИТЕЛЬНО ВАШЕ ПРИСУТСТВИЕ В НЁМ", (int) DURATION));
         player.teleport(arenaWorld, arenaCenter.getX() + 0.5, arenaCenter.getY() + 5.0,
@@ -275,6 +277,14 @@ public final class ShameEventSystem {
                 player.sendMessage(Text.literal(prefix + line).formatted(Formatting.RED, Formatting.BOLD), false);
             }
             nextInsultAt = now + 40L;
+        }
+        if (now >= nextPhotoAt && !FILMERS.isEmpty()) {
+            UUID cameraId = FILMERS.stream().skip(player.getRandom().nextInt(FILMERS.size())).findFirst().orElse(null);
+            Entity camera = cameraId == null ? null : arenaWorld.getEntity(cameraId);
+            if (camera instanceof MobEntity mob) {
+                ServerPlayNetworking.send(player, new PhonePhotoPayload(player.getUuid(), mob.getId()));
+            }
+            nextPhotoAt = now + 100L;
         }
         if (now >= nextTomatoAt) {
             for (UUID id : BULLIES) {
