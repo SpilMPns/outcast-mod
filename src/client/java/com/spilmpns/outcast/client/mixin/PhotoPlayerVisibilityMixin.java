@@ -4,8 +4,9 @@ import com.spilmpns.outcast.client.PhonePhotoCapture;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.option.Perspective;
 import net.minecraft.client.render.VertexConsumerProvider;
+import net.minecraft.client.render.entity.EntityRenderDispatcher;
 import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.entity.LivingEntity;
+import net.minecraft.entity.Entity;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -13,17 +14,19 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * During a mob POV capture, keep the camera at the observer while temporarily
- * allowing the local player's model to render despite the first-person camera.
+ * The dispatcher can skip rendering the local player before the player renderer
+ * is entered. Temporarily switch perspective at the dispatcher boundary so the
+ * complete player model is included in observer POV screenshots.
  */
-@Mixin(targets = "net.minecraft.class_922")
+@Mixin(EntityRenderDispatcher.class)
 public abstract class PhotoPlayerVisibilityMixin {
     @Unique
     private Perspective outcast$previousPerspective;
 
-    @Inject(method = "method_4054", at = @At("HEAD"), remap = false)
-    private void outcast$showLocalPlayerDuringPhoto(LivingEntity entity, float yaw, float tickDelta,
-            MatrixStack matrices, VertexConsumerProvider vertexConsumers, int light, CallbackInfo ci) {
+    @Inject(method = "method_3954", at = @At("HEAD"), remap = false)
+    private void outcast$allowLocalPlayerRender(Entity entity, double x, double y, double z,
+            float yaw, float tickDelta, MatrixStack matrices,
+            VertexConsumerProvider vertexConsumers, int light, CallbackInfo ci) {
         MinecraftClient client = MinecraftClient.getInstance();
         if (PhonePhotoCapture.isCaptureInProgress() && client.player != null && entity == client.player) {
             outcast$previousPerspective = client.options.getPerspective();
@@ -31,9 +34,10 @@ public abstract class PhotoPlayerVisibilityMixin {
         }
     }
 
-    @Inject(method = "method_4054", at = @At("RETURN"), remap = false)
-    private void outcast$restorePerspectiveAfterPlayerRender(LivingEntity entity, float yaw, float tickDelta,
-            MatrixStack matrices, VertexConsumerProvider vertexConsumers, int light, CallbackInfo ci) {
+    @Inject(method = "method_3954", at = @At("RETURN"), remap = false)
+    private void outcast$restorePerspectiveAfterPlayerRender(Entity entity, double x, double y, double z,
+            float yaw, float tickDelta, MatrixStack matrices,
+            VertexConsumerProvider vertexConsumers, int light, CallbackInfo ci) {
         if (outcast$previousPerspective == null) return;
         MinecraftClient.getInstance().options.setPerspective(outcast$previousPerspective);
         outcast$previousPerspective = null;
