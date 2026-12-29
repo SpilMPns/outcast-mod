@@ -65,10 +65,9 @@ public final class RoofEventSystem {
             }
         }
 
-        if (!inviteSent || performanceActive || choicePhase) {
-            if (performanceActive) tickPerformance(server);
-            return;
-        }
+        if (!inviteSent) return;
+        if (performanceActive) { tickPerformance(server); return; }
+        if (choicePhase) { tickChoicePhase(server); return; }
 
         BlockPos roof = SchoolEventSystem.getRoofCenter();
         ServerWorld schoolWorld = SchoolEventSystem.getSchoolWorld();
@@ -84,7 +83,7 @@ public final class RoofEventSystem {
 
     public static void onJoin(ServerPlayerEntity player) {
         if (inviteSent && !player.getCommandTags().contains(INVITE_TAG)) invite(player);
-        if (performanceActive && PARTICIPANTS.contains(player.getUuid())) holdPlayer(player);
+        if ((performanceActive || choicePhase) && PARTICIPANTS.contains(player.getUuid())) holdPlayer(player);
     }
 
     private static void invite(ServerPlayerEntity player) {
@@ -170,6 +169,13 @@ public final class RoofEventSystem {
         }
     }
 
+    private static void tickChoicePhase(MinecraftServer server) {
+        for (UUID id : PARTICIPANTS) {
+            ServerPlayerEntity player = server.getPlayerManager().getPlayer(id);
+            if (player != null && !CHOICES.containsKey(id)) holdPlayer(player);
+        }
+    }
+
     private static void holdPlayer(ServerPlayerEntity player) {
         BlockPos roof = SchoolEventSystem.getRoofCenter();
         ServerWorld schoolWorld = SchoolEventSystem.getSchoolWorld();
@@ -210,7 +216,9 @@ public final class RoofEventSystem {
                     .formatted(Formatting.GRAY), false);
             }
         }
-        reset();
+        PARTICIPANTS.clear();
+        CHOICES.clear();
+        RETURNS.clear();
     }
 
     private static void reset() {
