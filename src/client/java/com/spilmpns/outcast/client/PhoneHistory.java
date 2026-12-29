@@ -28,8 +28,6 @@ public final class PhoneHistory {
                 if (parts.length == 1) {
                     addLoaded("Житель", line, System.currentTimeMillis(), "");
                 } else if (parts.length == 4) {
-                    addLoaded("Житель", parts[1], System.currentTimeMillis(), "");
-                } else if (parts.length == 4) {
                     String author = decode(parts[0]);
                     String message = decode(parts[1]);
                     long time = Long.parseLong(parts[2]);
