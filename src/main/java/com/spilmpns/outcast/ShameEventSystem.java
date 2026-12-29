@@ -45,6 +45,8 @@ public final class ShameEventSystem {
     private static final Set<UUID> QUEUED_OR_DONE = new HashSet<>();
     private static final List<UUID> QUEUE = new ArrayList<>();
     private static final Map<UUID, ReturnPoint> RETURN_POINTS = new HashMap<>();
+    private static final Map<UUID, Long> NEXT_REPEAT_AT = new HashMap<>();
+    private static final long SAMSUNG_REPEAT_DELAY = 12_000L;
     private static final Map<UUID, MobSnapshot> MOB_SNAPSHOTS = new HashMap<>();
     private static final Set<UUID> FILMERS = new HashSet<>();
     private static final Set<UUID> BULLIES = new HashSet<>();
@@ -102,8 +104,14 @@ public final class ShameEventSystem {
             RETURN_POINTS.remove(player.getUuid());
             activePlayer = null;
             // A started event is one-time even if its player disconnects mid-scene.
-            player.addCommandTag(DONE_TAG);
-            QUEUED_OR_DONE.add(player.getUuid());
+            if (RoofEventSystem.isSamsungPlayer(player)) {
+                player.removeCommandTag(DONE_TAG);
+                QUEUED_OR_DONE.remove(player.getUuid());
+                NEXT_REPEAT_AT.put(player.getUuid(), player.getServer().getTicks() + SAMSUNG_REPEAT_DELAY);
+            } else {
+                player.addCommandTag(DONE_TAG);
+                QUEUED_OR_DONE.add(player.getUuid());
+            }
         } else if (!player.getCommandTags().contains(DONE_TAG)) {
             QUEUED_OR_DONE.remove(player.getUuid());
         }
@@ -130,6 +138,7 @@ public final class ShameEventSystem {
             List<ServerPlayerEntity> eligible = new ArrayList<>();
             for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList()) {
                 if (player.getCommandTags().contains(DONE_TAG) || QUEUED_OR_DONE.contains(player.getUuid())
+                        || now < NEXT_REPEAT_AT.getOrDefault(player.getUuid(), 0L)
                         || RoofEventSystem.isVanillaPlayer(player) || OutcastMod.hasActiveSession(player)) continue;
                 eligible.add(player);
             }
@@ -402,6 +411,12 @@ public final class ShameEventSystem {
         }
         player.sendMessage(Text.literal("Позор окончен. Площадь останется здесь навсегда.")
             .formatted(Formatting.GRAY), false);
+        if (RoofEventSystem.isSamsungPlayer(player)) {
+            // Samsung choice ends major story events, but leaves periodic shame-square events.
+            player.removeCommandTag(DONE_TAG);
+            QUEUED_OR_DONE.remove(player.getUuid());
+            NEXT_REPEAT_AT.put(player.getUuid(), now + SAMSUNG_REPEAT_DELAY);
+        }
         activePlayer = null;
     }
 
