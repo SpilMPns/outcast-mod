@@ -33,7 +33,7 @@ public final class ShameEventSystem {
     private static final long DELAY = 12_000L;
     private static final long DURATION = 1_200L;
     private static final String DONE_TAG = "outcast_shame_done";
-    private static final Map<UUID, Long> JOIN_TICKS = new HashMap<>();
+    private static Long WORLD_START_TICK;
     private static final Set<UUID> QUEUED_OR_DONE = new HashSet<>();
     private static final List<UUID> QUEUE = new ArrayList<>();
     private static final Map<UUID, ReturnPoint> RETURN_POINTS = new HashMap<>();
@@ -56,12 +56,11 @@ public final class ShameEventSystem {
     }
 
     public static void onJoin(ServerPlayerEntity player) {
-        JOIN_TICKS.putIfAbsent(player.getUuid(), (long) player.getServer().getTicks());
+        if (WORLD_START_TICK == null) WORLD_START_TICK = (long) player.getServer().getTicks();
         if (player.getCommandTags().contains(DONE_TAG)) QUEUED_OR_DONE.add(player.getUuid());
     }
 
     public static void onLeave(ServerPlayerEntity player) {
-        JOIN_TICKS.remove(player.getUuid());
         if (activePlayer != null && activePlayer.equals(player.getUuid())) {
             restoreMobs(player.getServer());
             activePlayer = null;
@@ -84,12 +83,12 @@ public final class ShameEventSystem {
             return;
         }
 
-        if (!queuePrepared) {
+        if (WORLD_START_TICK == null) WORLD_START_TICK = (long) now;
+        if (!queuePrepared && now - WORLD_START_TICK >= DELAY) {
             List<ServerPlayerEntity> eligible = new ArrayList<>();
             for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList()) {
                 if (player.getCommandTags().contains(DONE_TAG) || QUEUED_OR_DONE.contains(player.getUuid())) continue;
-                long joined = JOIN_TICKS.computeIfAbsent(player.getUuid(), ignored -> now);
-                if (now - joined >= DELAY) eligible.add(player);
+                eligible.add(player);
             }
             if (!eligible.isEmpty()) {
                 // Pick the first player randomly; the rest of the same queue are randomized too.
@@ -192,8 +191,7 @@ public final class ShameEventSystem {
     }
 
     private static void startFor(ServerPlayerEntity player, long now) {
-        if (arenaWorld == null || arenaCenter == null || player.getServerWorld() != arenaWorld) {
-            // Cross-dimension players are not silently teleported into an unrelated dimension.
+        if (arenaWorld == null || arenaCenter == null) {
             player.addCommandTag(DONE_TAG);
             return;
         }
@@ -206,7 +204,7 @@ public final class ShameEventSystem {
         nextInsultAt = now;
         ServerPlayNetworking.send(player, new ShameEventPayload(true,
             "МИРУ ОТВРАТИТЕЛЬНО ВАШЕ ПРИСУТСТВИЕ В НЁМ", (int) DURATION));
-        player.teleport(arenaWorld, arenaCenter.getX() + 0.5, arenaCenter.getY() + 1.0,
+        player.teleport(arenaWorld, arenaCenter.getX() + 0.5, arenaCenter.getY() + 5.0,
             arenaCenter.getZ() + 0.5, player.getYaw(), player.getPitch());
         player.setVelocity(Vec3d.ZERO);
         player.velocityModified = true;
@@ -232,8 +230,8 @@ public final class ShameEventSystem {
             mob.setAiDisabled(true);
             int side = slot % 4;
             int row = slot / 4;
-            double x = arenaCenter.getX() + (side == 0 ? -8 : side == 1 ? 8 : side == 2 ? -5 : 5);
-            double z = arenaCenter.getZ() + (side == 0 ? -5 + row : side == 1 ? -5 + row : side == 2 ? 8 : -8);
+            double x = arenaCenter.getX() + (side == 0 || side == 2 ? -5 + row : side == 1 ? 8 : -8);
+            double z = arenaCenter.getZ() + (side == 0 ? -8 : side == 1 || side == 3 ? -5 + row : 8);
             mob.teleport(arenaWorld, x + 0.5, arenaCenter.getY() + 1.0 + (row % 3), z + 0.5,
                 java.util.Set.of(), mob.getYaw(), mob.getPitch());
             if ((slot & 1) == 0) {
