@@ -3,6 +3,7 @@ package com.spilmpns.outcast;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.minecraft.block.Blocks;
+import net.minecraft.block.BlockState;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.ItemEntity;
 import net.minecraft.entity.mob.MobEntity;
@@ -76,10 +77,13 @@ public final class ShameEventSystem {
         if (activePlayer != null && activePlayer.equals(player.getUuid())) {
             restoreMobs(player.getServer());
             EVENT_MOB_ENTITY_IDS.clear();
+            RETURN_POINTS.remove(player.getUuid());
             activePlayer = null;
             // A started event is one-time even if its player disconnects mid-scene.
             player.addCommandTag(DONE_TAG);
             QUEUED_OR_DONE.add(player.getUuid());
+        } else if (!player.getCommandTags().contains(DONE_TAG)) {
+            QUEUED_OR_DONE.remove(player.getUuid());
         }
     }
 
@@ -126,8 +130,11 @@ public final class ShameEventSystem {
         while (queuePrepared && queueIndex < QUEUE.size()) {
             UUID id = QUEUE.get(queueIndex++);
             ServerPlayerEntity player = server.getPlayerManager().getPlayer(id);
-            if (player == null || !player.isAlive() || player.isCreative() || player.isSpectator()
-                    || player.getCommandTags().contains(DONE_TAG)) continue;
+            if (player == null || !player.isAlive() || player.isCreative() || player.isSpectator()) {
+                QUEUED_OR_DONE.remove(id);
+                continue;
+            }
+            if (player.getCommandTags().contains(DONE_TAG)) continue;
             startFor(player, now);
             return;
         }
@@ -193,7 +200,7 @@ public final class ShameEventSystem {
         world.setBlockState(c.add(0, 4, 0), Blocks.POLISHED_BLACKSTONE.getDefaultState(), 3);
         // Tribunes on four sides; stair rows form seats and keep the plaza readable.
         for (int side = 0; side < 4; side++) {
-            for (int row = 0; row < 3; row++) for (int i = -4; i <= 4; i++) {
+            for (int row = 0; row < 4; row++) for (int i = -4; i <= 4; i++) {
                 int x = side == 0 ? i : side == 1 ? 8 + row : side == 2 ? i : -8 - row;
                 int z = side == 0 ? -8 - row : side == 1 ? i : side == 2 ? 8 + row : i;
                 world.setBlockState(c.add(x, row, z), Blocks.STONE_BRICK_STAIRS.getDefaultState(), 3);
@@ -248,7 +255,7 @@ public final class ShameEventSystem {
             int row = slot / 4;
             double x = arenaCenter.getX() + (side == 0 || side == 2 ? -5 + row : side == 1 ? 8 : -8);
             double z = arenaCenter.getZ() + (side == 0 ? -8 : side == 1 || side == 3 ? -5 + row : 8);
-            mob.teleport(arenaWorld, x + 0.5, arenaCenter.getY() + 1.0 + (row % 3), z + 0.5,
+            mob.teleport(arenaWorld, x + 0.5, arenaCenter.getY() + 1.0 + row, z + 0.5,
                 java.util.Set.of(), mob.getYaw(), mob.getPitch());
             if ((slot & 1) == 0) {
                 BULLIES.add(mob.getUuid());
