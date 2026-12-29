@@ -20,6 +20,9 @@ public final class NpcHumanoidAvatars {
     private NpcHumanoidAvatars() {}
 
     public static Kind kindForTranslationKey(String key) {
+        // Horse variants have dedicated quadruped textures, not humanoid mob skins.
+        // Keep them on the neutral fallback rather than assigning zombie/skeleton art.
+        if (key.contains("horse")) return Kind.FALLBACK;
         if (key.contains("enderman")) return Kind.ENDERMAN;
         if (key.contains("skeleton") || key.contains("stray") || key.contains("bogged")) return Kind.SKELETON;
         // Test piglins before zombies: "zombified_piglin" contains both words.
