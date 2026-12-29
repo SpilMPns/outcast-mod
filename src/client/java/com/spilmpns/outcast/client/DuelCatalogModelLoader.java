@@ -122,15 +122,10 @@ public final class DuelCatalogModelLoader {
             if (bone == null) continue;
             float[] box = vector6(cube.get(1));
             float[] uv = vector2(cube.get(2));
-            float[] sourcePivot = optionalVector(cube.get(3), new float[] {0, 0, 0});
-            float[] joint = joints.get(cube.get(0).getAsString());
-            // Catalog pivots are expressed in model space, while a ModelPart child
-            // pivot is relative to its parent bone. Convert between those spaces.
-            float[] pivot = new float[] {
-                sourcePivot[0] - joint[0],
-                sourcePivot[1] - joint[1],
-                sourcePivot[2] - joint[2]
-            };
+            // The source renderer stores each cube pivot relative to its bone.
+            // The bone itself is positioned at the catalog joint above, so do not
+            // subtract the joint here; doing so moves every limb away from its rig.
+            float[] pivot = optionalVector(cube.get(3), new float[] {0, 0, 0});
             float[] rotation = optionalVector(cube.get(4), new float[] {0, 0, 0});
             float[] scale = optionalVector(cube.get(5), new float[] {1, 1, 1});
             float[] grow = optionalVector(cube.get(7), new float[] {0, 0, 0});
@@ -141,7 +136,7 @@ public final class DuelCatalogModelLoader {
             builder.uv((int) uv[0], (int) uv[1]).cuboid(
                 box[0] * scale[0], box[1] * scale[1], box[2] * scale[2],
                 box[3] * scale[0], box[4] * scale[1], box[5] * scale[2],
-                new Dilation(grow[0] * scale[0], grow[1] * scale[1], grow[2] * scale[2]));
+                new Dilation(grow[0], grow[1], grow[2]));
             bone.addChild("catalog_cube_" + index++, builder,
                 ModelTransform.of(pivot[0], pivot[1], pivot[2],
                     rotation[0], rotation[1], rotation[2]));
