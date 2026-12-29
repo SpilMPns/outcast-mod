@@ -123,6 +123,7 @@ public final class OutcastMod implements ModInitializer {
 
         UseItemCallback.EVENT.register((player, world, hand) -> {
             if (player.isCreative() || player.isSpectator()) return TypedActionResult.pass(player.getStackInHand(hand));
+            if (player instanceof ServerPlayerEntity chosen && RoofEventSystem.isVanillaPlayer(chosen)) return TypedActionResult.pass(player.getStackInHand(hand));
             if (!world.isClient() && player instanceof ServerPlayerEntity serverPlayer && (isCurled(serverPlayer) || ShameEventSystem.isActiveFor(serverPlayer) || SchoolEventSystem.isLocked(serverPlayer))) {
                 return TypedActionResult.fail(player.getStackInHand(hand));
             }
@@ -134,6 +135,7 @@ public final class OutcastMod implements ModInitializer {
                     && SchoolEventSystem.isProtected(schoolWorld, hitResult.getBlockPos())
                     && !(world.getBlockState(hitResult.getBlockPos()).getBlock() instanceof net.minecraft.block.DoorBlock)) return ActionResult.FAIL;
             if (player.isCreative() || player.isSpectator()) return ActionResult.PASS;
+            if (player instanceof ServerPlayerEntity chosen && RoofEventSystem.isVanillaPlayer(chosen)) return ActionResult.PASS;
             if (!world.isClient() && player instanceof ServerPlayerEntity serverPlayer
                     && (isCurled(serverPlayer) || isSessionLocked(serverPlayer) || ShameEventSystem.isActiveFor(serverPlayer) || SchoolEventSystem.isLocked(serverPlayer))) return ActionResult.FAIL;
             ActionResult theftResult = TheftSystem.onUseBlock(player, world, hand, hitResult);
@@ -152,6 +154,7 @@ public final class OutcastMod implements ModInitializer {
             if (player.isCreative() || player.isSpectator()) return ActionResult.PASS;
             if (entity instanceof VillagerEntity named && named.hasCustomName()
                     && named.getCustomName().getString().equals("Дядька")) return ActionResult.FAIL;
+            if (player instanceof ServerPlayerEntity chosen && RoofEventSystem.isVanillaPlayer(chosen)) return ActionResult.PASS;
             if (!world.isClient() && player instanceof ServerPlayerEntity serverPlayer && (isSessionLocked(serverPlayer) || ShameEventSystem.isActiveFor(serverPlayer) || SchoolEventSystem.isLocked(serverPlayer))) return ActionResult.FAIL;
             if (entity instanceof MobEntity mob && isTamingAttempt(player, mob, hand)
                     && !isMobAlreadyTamed(mob)) {
@@ -174,6 +177,7 @@ public final class OutcastMod implements ModInitializer {
         PlayerBlockBreakEvents.BEFORE.register((world, player, pos, state, blockEntity) -> {
             if (!world.isClient() && world instanceof ServerWorld schoolWorld
                     && SchoolEventSystem.isProtected(schoolWorld, pos)) return false;
+            if (player instanceof ServerPlayerEntity chosen && RoofEventSystem.isVanillaPlayer(chosen)) return true;
             if (player.isCreative() || player.isSpectator()) return true;
             if (!world.isClient() && world instanceof ServerWorld serverWorld
                     && player instanceof ServerPlayerEntity serverPlayer) {
@@ -185,6 +189,7 @@ public final class OutcastMod implements ModInitializer {
 
         PlayerBlockBreakEvents.AFTER.register((world, player, pos, state, blockEntity) -> {
             if (player.isCreative() || player.isSpectator()) return;
+            if (player instanceof ServerPlayerEntity chosen && RoofEventSystem.isVanillaPlayer(chosen)) return;
             if (!world.isClient() && world instanceof ServerWorld serverWorld) {
                 TheftSystem.onBlockBroken(serverWorld, pos);
                 if (player instanceof ServerPlayerEntity serverPlayer) {
@@ -196,6 +201,7 @@ public final class OutcastMod implements ModInitializer {
 
         AttackEntityCallback.EVENT.register((player, world, hand, target, hit) -> {
             if (player.isCreative() || player.isSpectator()) return ActionResult.PASS;
+            if (player instanceof ServerPlayerEntity chosen && RoofEventSystem.isVanillaPlayer(chosen)) return ActionResult.PASS;
             if (!world.isClient() && world instanceof ServerWorld serverWorld
                     && player instanceof ServerPlayerEntity serverPlayer) {
                 if (isCurled(serverPlayer) || ShameEventSystem.isActiveFor(serverPlayer) || SchoolEventSystem.isLocked(serverPlayer)) return ActionResult.FAIL;
@@ -273,6 +279,7 @@ public final class OutcastMod implements ModInitializer {
 
         ServerTickEvents.START_WORLD_TICK.register(world -> {
             for (ServerPlayerEntity player : world.getPlayers()) {
+                if (RoofEventSystem.isVanillaPlayer(player)) continue;
                 if (SchoolEventSystem.isLocked(player)) {
                     Vec3d velocity = player.getVelocity();
                     player.setVelocity(0.0, velocity.y, 0.0);
