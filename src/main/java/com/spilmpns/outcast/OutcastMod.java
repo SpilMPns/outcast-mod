@@ -372,6 +372,7 @@ public final class OutcastMod implements ModInitializer {
             }
         });
         ServerPlayerEvents.LEAVE.register(player -> {
+            RoofEventSystem.onLeave(player);
             ShameEventSystem.onLeave(player);
             NEXT_MESSAGE.remove(player.getUuid());
             NEXT_ATTEMPT.remove(player.getUuid());
