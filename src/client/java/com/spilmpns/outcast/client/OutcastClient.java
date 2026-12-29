@@ -18,6 +18,8 @@ import com.spilmpns.outcast.HarassmentStatePayload;
 import com.spilmpns.outcast.HumiliationStatusPayload;
 import com.spilmpns.outcast.RecordingStatePayload;
 import com.spilmpns.outcast.PhonePhotoPayload;
+import com.spilmpns.outcast.MobAnimationPayload;
+import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.sound.AbstractSoundInstance;
 import net.minecraft.client.sound.SoundInstance;
@@ -38,6 +40,7 @@ public final class OutcastClient implements ClientModInitializer {
     private static boolean forcedCurl;
     private static boolean harassmentActive;
     private static final Map<UUID, UrineEffect> urineEffects = new HashMap<>();
+    private static final Map<Integer, Integer> mobAnimationPoses = new HashMap<>();
     private static RecordingLoopSound recordingLoopSound;
 
     private static void setRecordingLoop(boolean active) {
@@ -70,6 +73,9 @@ public final class OutcastClient implements ClientModInitializer {
         return curling && client.player != null && client.player.getUuid().equals(entity.getUuid());
     }
     public static boolean isHarassmentActive() { return harassmentActive; }
+    public static int getMobAnimationPose(MobEntity mob) {
+        return mobAnimationPoses.getOrDefault(mob.getId(), 0);
+    }
     public static boolean isMovementLocked() { return harassmentActive || curling; }
     public static boolean hasUrineEffect(UUID playerId) { return urineEffects.containsKey(playerId); }
     public static int getUrineStage(UUID playerId) {
@@ -99,6 +105,12 @@ public final class OutcastClient implements ClientModInitializer {
         );
         ClientPlayNetworking.registerGlobalReceiver(PhonePhotoPayload.ID, (payload, context) ->
             context.client().execute(() -> PhonePhotoCapture.request(payload.observerEntityId()))
+        );
+        ClientPlayNetworking.registerGlobalReceiver(MobAnimationPayload.ID, (payload, context) ->
+            context.client().execute(() -> {
+                if (payload.pose() <= 0) mobAnimationPoses.remove(payload.entityId());
+                else mobAnimationPoses.put(payload.entityId(), payload.pose());
+            })
         );
         ClientPlayNetworking.registerGlobalReceiver(HumiliationStatusPayload.ID, (payload, context) ->
             context.client().execute(() -> {
@@ -170,6 +182,7 @@ public final class OutcastClient implements ClientModInitializer {
         });
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             if (client.player == null) {
+                mobAnimationPoses.clear();
                 setRecordingLoop(false);
                 previousCurlKey = false;
                 curling = false;
