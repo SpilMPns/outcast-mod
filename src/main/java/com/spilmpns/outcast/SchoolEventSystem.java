@@ -51,11 +51,18 @@ public final class SchoolEventSystem {
     public static void register() {
         ServerLifecycleEvents.SERVER_STARTED.register(server -> {
             worldStartTick = server.getTicks();
-            ServerWorld world = server.getOverworld();
-            if (!loadSchool(server) && buildSchool(world)) saveSchoolTag(server);
         });
         ServerTickEvents.END_SERVER_TICK.register(SchoolEventSystem::tick);
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> restoreParticipants(server));
+    }
+
+    public static void onJoin(ServerPlayerEntity player) {
+        MinecraftServer server = player.getServer();
+        if (!schoolBuilt && !loadSchool(server)) {
+            if (buildSchool(server.getOverworld())) saveSchoolTag(server);
+        } else if (schoolBuilt) {
+            saveSchoolTag(server);
+        }
     }
 
     public static boolean isLocked(ServerPlayerEntity player) {
@@ -70,14 +77,11 @@ public final class SchoolEventSystem {
     }
 
     public static boolean shouldHoldShame(long now) {
-        return lessonActive || now < shameHoldUntil;
+        return !lessonStarted || lessonActive || now < shameHoldUntil;
     }
 
     private static void tick(MinecraftServer server) {
         long now = server.getTicks();
-        if (!schoolBuilt && !loadSchool(server)) {
-            if (buildSchool(server.getOverworld())) saveSchoolTag(server);
-        }
         if (!lessonStarted && (now - worldStartTick >= AUTO_START || playerFoundHiddenClass(server))) {
             startLesson(server, now);
         }
