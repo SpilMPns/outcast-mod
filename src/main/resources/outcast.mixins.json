@@ -10,7 +10,8 @@
     "PhoneRespawnMixin",
     "PhoneSlotProtectionMixin",
     "PlayerMobDamageImmunityMixin",
-    "PlayerComfortRestrictionMixin"
+    "PlayerComfortRestrictionMixin",
+    "PlayerSleepRestrictionMixin"
   ],
   "injectors": {
     "defaultRequire": 1
