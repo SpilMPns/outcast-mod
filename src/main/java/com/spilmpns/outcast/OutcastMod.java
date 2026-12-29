@@ -402,6 +402,14 @@ public final class OutcastMod implements ModInitializer {
         return CURLED_PLAYERS.contains(player.getUuid());
     }
 
+    public static boolean hasActiveSession(ServerPlayerEntity player) {
+        return SESSIONS.containsKey(player.getUuid());
+    }
+
+    public static boolean isMobReservedForSession(UUID mobId) {
+        return MOB_SESSION_OWNERS.containsKey(mobId);
+    }
+
     private static void pacifyNearbyForCurl(ServerPlayerEntity player) {
         Session session = SESSIONS.get(player.getUuid());
         // Group escalation is meant to attack, even if the player is curled.
@@ -545,6 +553,7 @@ public final class OutcastMod implements ModInitializer {
         long now = server.getTicks();
         VillageOutrageSystem.tick(server);
         for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList()) {
+            if (ShameEventSystem.isActiveFor(player)) continue;
             if (player.isCreative() || player.isSpectator()) {
                 Session creativeSession = SESSIONS.get(player.getUuid());
                 if (creativeSession != null) finish(player, creativeSession, now, "Тебя оставили в покое.");
