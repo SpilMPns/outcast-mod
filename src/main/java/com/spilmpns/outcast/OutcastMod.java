@@ -531,7 +531,7 @@ public final class OutcastMod implements ModInitializer {
             long messageAt = NEXT_MESSAGE.getOrDefault(player.getUuid(), now + MESSAGE_INTERVAL);
             if (now >= messageAt) {
                 String message = PHONE_MESSAGES[Random.create().nextInt(PHONE_MESSAGES.length)];
-                ServerPlayNetworking.send(player, new PhoneNewsPayload(message));
+                ServerPlayNetworking.send(player, new PhoneNewsPayload(player.getUuid(), message));
                 NEXT_MESSAGE.put(player.getUuid(), now + MESSAGE_INTERVAL);
             }
 
@@ -653,7 +653,7 @@ public final class OutcastMod implements ModInitializer {
             MobEntity cameraMob = cameraCandidates.stream()
                 .max(java.util.Comparator.comparingDouble(mob -> mob.squaredDistanceTo(player)))
                 .orElse(cameraCandidates.get(0));
-            ServerPlayNetworking.send(player, new PhonePhotoPayload(cameraMob.getId()));
+            ServerPlayNetworking.send(player, new PhonePhotoPayload(player.getUuid(), cameraMob.getId()));
             session.photoRequested = true;
         }
         for (MobEntity observer : observers) {
@@ -725,7 +725,7 @@ public final class OutcastMod implements ModInitializer {
         if (!observers.isEmpty() && now >= session.nextCrowdComment) {
             MobEntity observer = observers.get(player.getRandom().nextInt(observers.size()));
             String comment = MobBehaviorSystem.crowdComment(observer, player.getRandom());
-            ServerPlayNetworking.send(player, new PhoneNewsPayload(
+            ServerPlayNetworking.send(player, new PhoneNewsPayload(player.getUuid(),
                 observer.getType().getName().getString(), comment));
             session.nextCrowdComment = now + 60L;
         }
@@ -850,7 +850,7 @@ public final class OutcastMod implements ModInitializer {
                 MobEntity photographer = photographers.stream()
                     .max(java.util.Comparator.comparingDouble(mob -> mob.squaredDistanceTo(player)))
                     .orElse(photographers.get(0));
-                ServerPlayNetworking.send(player, new PhonePhotoPayload(photographer.getId()));
+                ServerPlayNetworking.send(player, new PhonePhotoPayload(player.getUuid(), photographer.getId()));
                 state.nextPhotoAt = now + 200L;
             } else {
                 state.nextPhotoAt = now + 40L;
