@@ -24,8 +24,7 @@ public final class NpcHumanoidAvatars {
         if (key.contains("skeleton") || key.contains("stray") || key.contains("bogged")) return Kind.SKELETON;
         if (key.contains("zombie") || key.contains("husk") || key.contains("drowned")) return Kind.ZOMBIE;
         if (key.contains("piglin") || key.contains("zombified_piglin")) return Kind.PIGLIN;
-        if (key.contains("villager") || key.contains("vindicator") || key.contains("pillager")
-                || key.contains("evoker") || key.contains("witch")) return Kind.VILLAGER;
+        if (key.contains("villager") || key.contains("wandering_trader")) return Kind.VILLAGER;
         if (key.contains("creeper")) return Kind.CREEPER;
         return Kind.FALLBACK;
     }
@@ -43,11 +42,7 @@ public final class NpcHumanoidAvatars {
             case PIGLIN -> key.contains("brute") ? "textures/entity/piglin/piglin_brute.png"
                 : key.contains("zombified") ? "textures/entity/piglin/zombified_piglin.png"
                 : "textures/entity/piglin/piglin.png";
-            case VILLAGER -> key.contains("witch") ? "textures/entity/witch/witch.png"
-                : key.contains("vindicator") ? "textures/entity/illager/vindicator.png"
-                : key.contains("pillager") ? "textures/entity/illager/pillager.png"
-                : key.contains("evoker") ? "textures/entity/illager/evoker.png"
-                : "textures/entity/villager/villager.png";
+            case VILLAGER -> "textures/entity/villager/villager.png";
             case CREEPER -> "textures/entity/creeper/creeper.png";
             case FALLBACK -> null;
         };
