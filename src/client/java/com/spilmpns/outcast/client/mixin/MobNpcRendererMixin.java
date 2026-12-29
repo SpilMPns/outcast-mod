@@ -30,7 +30,7 @@ public abstract class MobNpcRendererMixin<T extends LivingEntity, M extends Enti
     @Unique private M outcast$originalModel;
     @Unique private PlayerEntityModel<T> outcast$npcModel;
 
-    @Inject(method = "render", at = @At("HEAD"))
+    @Inject(method = "method_4054", remap = false, at = @At("HEAD"))
     private void outcast$useNpcModel(T entity, float yaw, float tickDelta,
                                      net.minecraft.client.util.math.MatrixStack matrices,
                                      net.minecraft.client.render.VertexConsumerProvider vertices,
@@ -56,7 +56,7 @@ public abstract class MobNpcRendererMixin<T extends LivingEntity, M extends Enti
         this.model = npcModel;
     }
 
-    @Inject(method = "render", at = @At("TAIL"))
+    @Inject(method = "method_4054", remap = false, at = @At("TAIL"))
     private void outcast$restoreOriginalModel(T entity, float yaw, float tickDelta,
                                               net.minecraft.client.util.math.MatrixStack matrices,
                                               net.minecraft.client.render.VertexConsumerProvider vertices,
