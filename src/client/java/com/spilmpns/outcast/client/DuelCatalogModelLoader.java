@@ -18,13 +18,17 @@ import net.minecraft.util.Identifier;
 
 import java.io.InputStreamReader;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 import java.util.zip.GZIPInputStream;
 
 /** Loads the source Duel Avatar cube catalog as native Fabric client models. */
 public final class DuelCatalogModelLoader {
     private static final Identifier CATALOG = Identifier.of("outcast", "duel_models.json.gz");
     private static final Map<String, JsonArray> DEFINITIONS = new HashMap<>();
+    private static final Set<String> CHECKED_TEXTURES = new HashSet<>();
+    private static final Set<String> INCOMPATIBLE_TEXTURES = new HashSet<>();
     private static boolean loaded;
 
     private DuelCatalogModelLoader() {}
@@ -43,7 +47,6 @@ public final class DuelCatalogModelLoader {
                  var reader = new InputStreamReader(input)) {
                 JsonArray entries = JsonParser.parseReader(reader).getAsJsonArray();
                 int skippedWithoutTexture = 0;
-                int skippedIncompatibleTexture = 0;
                 for (JsonElement element : entries) {
                     JsonArray definition = element.getAsJsonArray();
                     // Custom-texture models are intentionally deferred until their source
@@ -52,17 +55,10 @@ public final class DuelCatalogModelLoader {
                         skippedWithoutTexture++;
                         continue;
                     }
-                    // Never bind a model to a missing texture or to a differently-sized
-                    // legacy texture: both cases produce invisible or badly mapped parts.
-                    if (!hasCompatibleTexture(definition)) {
-                        skippedIncompatibleTexture++;
-                        continue;
-                    }
                     DEFINITIONS.put(definition.get(0).getAsString(), definition);
                 }
                 System.out.println("[OUTCAST] Deferred " + skippedWithoutTexture
-                    + " duel avatar definitions without ported textures and "
-                    + skippedIncompatibleTexture + " with incompatible target-version textures");
+                    + " duel avatar definitions without ported textures");
             }
             System.out.println("[OUTCAST] Loaded " + DEFINITIONS.size() + " duel avatar definitions");
         } catch (Exception exception) {
@@ -79,13 +75,15 @@ public final class DuelCatalogModelLoader {
 
     public static boolean hasDefinition(String translationKey) {
         loadCatalog();
-        return DEFINITIONS.containsKey(entityId(translationKey));
+        String id = entityId(translationKey);
+        JsonArray definition = DEFINITIONS.get(id);
+        return definition != null && isTextureCompatible(id, definition);
     }
 
     public static Identifier textureFor(String translationKey) {
         loadCatalog();
         JsonArray definition = DEFINITIONS.get(entityId(translationKey));
-        if (definition != null && !definition.get(1).isJsonNull()) {
+        if (definition != null && isTextureCompatible(entityId(translationKey), definition)) {
             return legacyTextureAlias(Identifier.of(definition.get(1).getAsString()));
         }
         return NpcSkinTextures.forTranslationKey(translationKey);
@@ -93,8 +91,9 @@ public final class DuelCatalogModelLoader {
 
     public static <T extends LivingEntity> PlayerEntityModel<T> createModel(String translationKey) {
         loadCatalog();
-        JsonArray definition = DEFINITIONS.get(entityId(translationKey));
-        if (definition == null) return null;
+        String id = entityId(translationKey);
+        JsonArray definition = DEFINITIONS.get(id);
+        if (definition == null || !isTextureCompatible(id, definition)) return null;
 
         int textureWidth = definition.get(2).getAsInt();
         int textureHeight = definition.get(3).getAsInt();
@@ -158,6 +157,16 @@ public final class DuelCatalogModelLoader {
 
         return new PlayerEntityModel<>(TexturedModelData.of(modelData, textureWidth, textureHeight)
             .createModel(), false);
+    }
+
+    private static synchronized boolean isTextureCompatible(String id, JsonArray definition) {
+        if (CHECKED_TEXTURES.contains(id)) return !INCOMPATIBLE_TEXTURES.contains(id);
+        CHECKED_TEXTURES.add(id);
+        if (hasCompatibleTexture(definition)) return true;
+        INCOMPATIBLE_TEXTURES.add(id);
+        System.err.println("[OUTCAST] Disabled duel model '" + id
+            + "' because its texture is missing or incompatible with this Minecraft version");
+        return false;
     }
 
     private static boolean hasCompatibleTexture(JsonArray definition) {
