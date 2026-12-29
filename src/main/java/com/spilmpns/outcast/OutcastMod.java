@@ -1069,6 +1069,20 @@ public final class OutcastMod implements ModInitializer {
             + session.bullyName);
     }
 
+    public static void applyVanillaChoice(ServerPlayerEntity player) {
+        UUID playerId = player.getUuid();
+        Session session = SESSIONS.get(playerId);
+        if (session != null) finish(player, session, player.getServer().getTicks(), "");
+        if (isCurled(player)) setCurlState(player, false);
+        URINE_STATES.remove(playerId);
+        URINE_DEATHS.remove(playerId);
+        broadcastHumiliationStatus(player, false, 0, 0);
+        VillageOutrageSystem.clear(playerId);
+        TheftSystem.clearPlayerEffects(player);
+        NEXT_ATTEMPT.remove(playerId);
+        NEXT_MESSAGE.remove(playerId);
+    }
+
     public static boolean isHarassmentSceneActive(ServerPlayerEntity player) {
         return isSessionLocked(player);
     }
