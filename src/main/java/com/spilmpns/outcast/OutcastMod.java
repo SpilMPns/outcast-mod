@@ -343,6 +343,7 @@ public final class OutcastMod implements ModInitializer {
             newPlayer.setVelocity(Vec3d.ZERO);
             newPlayer.fallDistance = 0.0F;
             ServerPlayNetworking.send(newPlayer, new HarassmentStatePayload(false, true));
+            SchoolEventSystem.onRespawn(newPlayer);
             NEXT_ATTEMPT.put(playerId, newPlayer.getServer().getTicks() + COOLDOWN);
             UrineState urineState = URINE_STATES.get(playerId);
             if (urineState != null && urineState.expiresAt > newPlayer.getServer().getTicks()) {
