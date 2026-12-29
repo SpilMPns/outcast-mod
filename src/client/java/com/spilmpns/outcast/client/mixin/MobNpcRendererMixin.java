@@ -1,7 +1,7 @@
 package com.spilmpns.outcast.client.mixin;
 
 import com.spilmpns.outcast.ModItems;
-import com.spilmpns.outcast.client.NpcSkinTextures;
+import com.spilmpns.outcast.client.NpcHumanoidAvatars;
 import com.spilmpns.outcast.client.OutcastClient;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.render.entity.LivingEntityRenderer;
@@ -28,6 +28,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.Map;
 import java.util.List;
 
 @Mixin(LivingEntityRenderer.class)
@@ -37,7 +39,7 @@ public abstract class MobNpcRendererMixin<T extends LivingEntity, M extends Enti
 
     @Unique private static final double OUTCAST_SCENE_RADIUS_SQUARED = 256.0D;
     @Unique private M outcast$originalModel;
-    @Unique private PlayerEntityModel<T> outcast$npcModel;
+    @Unique private final Map<NpcHumanoidAvatars.Kind, PlayerEntityModel<T>> outcast$npcModels = new EnumMap<>(NpcHumanoidAvatars.Kind.class);
     @Unique private List<FeatureRenderer<T, M>> outcast$cachedFeatures;
     @Unique private HeldItemFeatureRenderer<T, PlayerEntityModel<T>> outcast$heldItemFeature;
     @Unique private boolean outcast$npcRenderActive;
@@ -59,8 +61,9 @@ public abstract class MobNpcRendererMixin<T extends LivingEntity, M extends Enti
                                                 boolean showOutline,
                                                 CallbackInfoReturnable<RenderLayer> cir) {
         if (entity instanceof MobEntity mob && outcast$isSceneParticipant(mob)) {
+            NpcHumanoidAvatars.Kind kind = NpcHumanoidAvatars.kindForTranslationKey(mob.getType().getTranslationKey());
             cir.setReturnValue(RenderLayer.getEntityCutoutNoCull(
-                NpcSkinTextures.forTranslationKey(mob.getType().getTranslationKey())));
+                NpcHumanoidAvatars.textureFor(kind, mob.getType().getTranslationKey())));
         }
     }
 
@@ -70,15 +73,18 @@ public abstract class MobNpcRendererMixin<T extends LivingEntity, M extends Enti
                                      VertexConsumerProvider vertices,
                                      int light, CallbackInfo ci) {
         if (!(entity instanceof MobEntity mob) || !outcast$isSceneParticipant(mob)) return;
-        if (outcast$npcModel == null) {
+        NpcHumanoidAvatars.Kind kind =
+            NpcHumanoidAvatars.kindForTranslationKey(mob.getType().getTranslationKey());
+        PlayerEntityModel<T> npcModel = outcast$npcModels.computeIfAbsent(kind, NpcHumanoidAvatars::createModel);
+        if (npcModel == null) {
             var root = MinecraftClient.getInstance().getEntityModelLoader()
                 .getModelPart(EntityModelLayers.PLAYER);
-            outcast$npcModel = new PlayerEntityModel<>(root, false);
+            npcModel = new PlayerEntityModel<>(root, false);
         }
         this.outcast$originalModel = this.model;
         @SuppressWarnings("unchecked")
-        M npcModel = (M) (EntityModel<T>) (Object) outcast$npcModel;
-        this.model = npcModel;
+        M typedNpcModel = (M) (EntityModel<T>) (Object) npcModel;
+        this.model = typedNpcModel;
         if (outcast$cachedFeatures == null) outcast$cachedFeatures = new ArrayList<>(this.features);
         this.features.clear();
         if (outcast$heldItemFeature == null) {
