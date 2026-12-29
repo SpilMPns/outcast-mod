@@ -7,9 +7,12 @@ import net.minecraft.block.Blocks;
 import net.minecraft.block.DoorBlock;
 import net.minecraft.block.enums.DoubleBlockHalf;
 import net.minecraft.entity.EntityType;
+import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.entity.passive.VillagerEntity;
 import net.minecraft.item.ItemStack;
+import net.minecraft.item.Items;
+import net.minecraft.item.DyeableItem;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
@@ -166,7 +169,7 @@ public final class SchoolEventSystem {
     public static boolean isProtected(ServerWorld world, BlockPos pos) {
         return schoolBuilt && schoolWorld == world
             && pos.getX() >= origin.getX() - 18 && pos.getX() <= origin.getX() + 18
-            && pos.getZ() >= origin.getZ() - 15 && pos.getZ() <= origin.getZ() + 15
+            && pos.getZ() >= origin.getZ() - 15 && pos.getZ() <= origin.getZ() + 32
             && pos.getY() >= origin.getY() && pos.getY() <= origin.getY() + 20;
     }
 
@@ -294,7 +297,9 @@ public final class SchoolEventSystem {
         buildShellAndFloors(world, origin);
         buildRoomsAndDetails(world, origin);
         chooseHiddenClass(world, origin);
+        buildPlayground(world, origin);
         spawnSchoolPeople(world, origin);
+        spawnUncle(world, origin);
         schoolBuilt = true;
         return true;
     }
@@ -434,6 +439,49 @@ public final class SchoolEventSystem {
         w.setBlockState(hiddenClass.add(-2, 2, 0), Blocks.OAK_DOOR.getDefaultState().with(DoorBlock.HALF, DoubleBlockHalf.UPPER), 3);
         for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++)
             w.setBlockState(hiddenClass.add(x, 1, z), Blocks.AIR.getDefaultState(), 3);
+    }
+
+    private static void buildPlayground(ServerWorld world, BlockPos o) {
+        // A small schoolyard playground behind the school, inside the protected campus.
+        for (int x = -8; x <= 8; x++) for (int z = 18; z <= 30; z++) {
+            world.setBlockState(o.add(x, 0, z), Blocks.GRASS_BLOCK.getDefaultState(), 3);
+        }
+        for (int x : new int[]{-6, 6}) {
+            world.setBlockState(o.add(x, 1, 21), Blocks.OAK_FENCE.getDefaultState(), 3);
+            world.setBlockState(o.add(x, 2, 21), Blocks.OAK_FENCE.getDefaultState(), 3);
+            world.setBlockState(o.add(x, 3, 21), Blocks.OAK_FENCE.getDefaultState(), 3);
+            world.setBlockState(o.add(x, 1, 27), Blocks.OAK_FENCE.getDefaultState(), 3);
+            world.setBlockState(o.add(x, 2, 27), Blocks.OAK_FENCE.getDefaultState(), 3);
+            world.setBlockState(o.add(x, 3, 27), Blocks.OAK_FENCE.getDefaultState(), 3);
+        }
+        for (int z = 21; z <= 27; z++) {
+            world.setBlockState(o.add(-6, 4, z), Blocks.OAK_FENCE.getDefaultState(), 3);
+            world.setBlockState(o.add(6, 4, z), Blocks.OAK_FENCE.getDefaultState(), 3);
+        }
+        for (int x = -4; x <= 4; x++) {
+            world.setBlockState(o.add(x, 1, 24), Blocks.OAK_SLAB.getDefaultState(), 3);
+        }
+        world.setBlockState(o.add(-3, 1, 20), Blocks.OAK_FENCE.getDefaultState(), 3);
+        world.setBlockState(o.add(3, 1, 20), Blocks.OAK_FENCE.getDefaultState(), 3);
+        world.setBlockState(o.add(-3, 2, 20), Blocks.CHAIN.getDefaultState(), 3);
+        world.setBlockState(o.add(3, 2, 20), Blocks.CHAIN.getDefaultState(), 3);
+    }
+
+    private static void spawnUncle(ServerWorld world, BlockPos o) {
+        VillagerEntity uncle = EntityType.VILLAGER.create(world);
+        if (uncle == null) return;
+        uncle.refreshPositionAndAngles(o.getX() + 0.5, o.getY() + 1, o.getZ() + 24.5, 180.0F, 0.0F);
+        uncle.setCustomName(Text.literal("Дядька"));
+        uncle.setCustomNameVisible(true);
+        uncle.setAiDisabled(true);
+        ItemStack hat = new ItemStack(Items.LEATHER_HELMET);
+        DyeableItem.setColor(hat, 0x101010);
+        ItemStack coat = new ItemStack(Items.LEATHER_CHESTPLATE);
+        DyeableItem.setColor(coat, 0x101010);
+        uncle.equipStack(EquipmentSlot.HEAD, hat);
+        uncle.equipStack(EquipmentSlot.CHEST, coat);
+        world.spawnEntity(uncle);
+        NPCS.add(uncle.getUuid());
     }
 
     private static void spawnSchoolPeople(ServerWorld world, BlockPos o) {
