@@ -110,6 +110,7 @@ public final class OutcastMod implements ModInitializer {
         PayloadTypeRegistry.playS2C().register(MobAnimationPayload.ID, MobAnimationPayload.CODEC);
         PayloadTypeRegistry.playS2C().register(ShameEventPayload.ID, ShameEventPayload.CODEC);
         ShameEventSystem.register();
+        SchoolEventSystem.register();
         ServerPlayNetworking.registerGlobalReceiver(CurlPayload.ID, (payload, context) ->
             setCurlState(context.player(), payload.curled())
         );
@@ -125,7 +126,7 @@ public final class OutcastMod implements ModInitializer {
         UseBlockCallback.EVENT.register((player, world, hand, hitResult) -> {
             if (player.isCreative() || player.isSpectator()) return ActionResult.PASS;
             if (!world.isClient() && player instanceof ServerPlayerEntity serverPlayer
-                    && (isCurled(serverPlayer) || isSessionLocked(serverPlayer) || ShameEventSystem.isActiveFor(serverPlayer))) return ActionResult.FAIL;
+                    && (isCurled(serverPlayer) || isSessionLocked(serverPlayer) || ShameEventSystem.isActiveFor(serverPlayer) || SchoolEventSystem.isLocked(serverPlayer))) return ActionResult.FAIL;
             ActionResult theftResult = TheftSystem.onUseBlock(player, world, hand, hitResult);
             if (theftResult != ActionResult.PASS) return theftResult;
 
@@ -140,7 +141,7 @@ public final class OutcastMod implements ModInitializer {
 
         UseEntityCallback.EVENT.register((player, world, hand, entity, hitResult) -> {
             if (player.isCreative() || player.isSpectator()) return ActionResult.PASS;
-            if (!world.isClient() && player instanceof ServerPlayerEntity serverPlayer && (isSessionLocked(serverPlayer) || ShameEventSystem.isActiveFor(serverPlayer))) return ActionResult.FAIL;
+            if (!world.isClient() && player instanceof ServerPlayerEntity serverPlayer && (isSessionLocked(serverPlayer) || ShameEventSystem.isActiveFor(serverPlayer) || SchoolEventSystem.isLocked(serverPlayer))) return ActionResult.FAIL;
             if (entity instanceof MobEntity mob && isTamingAttempt(player, mob, hand)
                     && !isMobAlreadyTamed(mob)) {
                 if (!world.isClient() && player instanceof ServerPlayerEntity serverPlayer
@@ -163,7 +164,7 @@ public final class OutcastMod implements ModInitializer {
             if (player.isCreative() || player.isSpectator()) return true;
             if (!world.isClient() && world instanceof ServerWorld serverWorld
                     && player instanceof ServerPlayerEntity serverPlayer) {
-                if (isCurled(serverPlayer) || isSessionLocked(serverPlayer) || ShameEventSystem.isActiveFor(serverPlayer)) return false;
+                if (isCurled(serverPlayer) || isSessionLocked(serverPlayer) || ShameEventSystem.isActiveFor(serverPlayer) || SchoolEventSystem.isLocked(serverPlayer) || SchoolEventSystem.isProtected(serverWorld, pos)) return false;
                 return VillageOutrageSystem.allowBlockBreak(serverWorld, serverPlayer, pos, state);
             }
             return true;
@@ -257,7 +258,12 @@ public final class OutcastMod implements ModInitializer {
 
         ServerTickEvents.START_WORLD_TICK.register(world -> {
             for (ServerPlayerEntity player : world.getPlayers()) {
-                if (isCurled(player)) {
+                if (SchoolEventSystem.isLocked(player)) {
+                    Vec3d velocity = player.getVelocity();
+                    player.setVelocity(0.0, velocity.y, 0.0);
+                    player.velocityModified = true;
+                    player.setSprinting(false);
+                } else if (isCurled(player)) {
                     Vec3d velocity = player.getVelocity();
                     Session activeSession = SESSIONS.get(player.getUuid());
                     // Curling must never cancel gravity: airborne players keep falling,
