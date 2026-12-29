@@ -182,7 +182,7 @@ public final class OutcastClient implements ClientModInitializer {
             if (shameEventActive && !shameEventTitle.isBlank()) {
                 int width = client.textRenderer.getWidth(shameEventTitle);
                 int x = (drawContext.getScaledWindowWidth() - width) / 2;
-                int y = drawContext.getScaledWindowHeight() / 2 - 44;
+                int y = drawContext.getScaledWindowHeight() / 2 - 6;
                 drawContext.fill(x - 18, y - 10, x + width + 18, y + 22, 0xD9000000);
                 drawContext.fill(x - 18, y - 10, x + width + 18, y - 7, 0xFF9E1717);
                 drawContext.drawTextWithShadow(client.textRenderer, shameEventTitle, x, y, 0xFFFF5555);
