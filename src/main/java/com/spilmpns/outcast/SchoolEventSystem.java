@@ -35,6 +35,7 @@ public final class SchoolEventSystem {
     private static final long LESSON_LENGTH = 3_600L;
     private static final long SHAME_DELAY_AFTER_LESSON = 2_400L;
     private static final String SCHOOL_TAG = "outcast_school;";
+    private static final String LESSON_MARKER = "outcast_school_lesson_done";
     private static final Set<UUID> PARTICIPANTS = new HashSet<>();
     private static final Map<UUID, ReturnPoint> RETURNS = new HashMap<>();
     private static final List<UUID> NPCS = new ArrayList<>();
@@ -60,6 +61,7 @@ public final class SchoolEventSystem {
 
     public static void onJoin(ServerPlayerEntity player) {
         MinecraftServer server = player.getServer();
+        if (player.getCommandTags().contains(LESSON_MARKER)) lessonStarted = true;
         if (!schoolBuilt && !loadSchool(server)) {
             if (buildSchool(server.getOverworld())) saveSchoolTag(server);
         } else if (schoolBuilt) {
@@ -126,6 +128,7 @@ public final class SchoolEventSystem {
     private static void startLesson(MinecraftServer server, long now) {
         if (lessonStarted || hiddenClass == null || schoolWorld == null) return;
         lessonStarted = true;
+        schoolWorld.setBlockState(hiddenClass.down(), Blocks.LODESTONE.getDefaultState(), 3);
         lessonActive = true;
         lessonEndsAt = now + LESSON_LENGTH;
         for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList()) {
@@ -133,6 +136,7 @@ public final class SchoolEventSystem {
             RETURNS.put(player.getUuid(), new ReturnPoint(player.getServerWorld(), player.getPos(),
                 player.getYaw(), player.getPitch()));
             PARTICIPANTS.add(player.getUuid());
+            player.addCommandTag(LESSON_MARKER);
             player.teleport(schoolWorld, hiddenClass.getX() + 0.5, hiddenClass.getY() + 1.0,
                 hiddenClass.getZ() + 0.5, player.getYaw(), player.getPitch());
             player.setVelocity(Vec3d.ZERO);
@@ -368,8 +372,8 @@ public final class SchoolEventSystem {
 
     private static void openClassDoors() {
         if (schoolWorld == null || hiddenClass == null) return;
-        schoolWorld.setBlockState(hiddenClass.add(-2, 1, 0), Blocks.AIR.getDefaultState(), 3);
-        schoolWorld.setBlockState(hiddenClass.add(-2, 2, 0), Blocks.AIR.getDefaultState(), 3);
+        schoolWorld.setBlockState(hiddenClass.add(-2, 1, 0), Blocks.OAK_DOOR.getDefaultState(), 3);
+        schoolWorld.setBlockState(hiddenClass.add(-2, 2, 0), Blocks.OAK_DOOR.getDefaultState().with(DoorBlock.HALF, DoubleBlockHalf.UPPER), 3);
     }
 
     private static void saveSchoolTag(MinecraftServer server) {
@@ -397,6 +401,7 @@ public final class SchoolEventSystem {
                     int[] chosen = rooms[Math.floorMod(w.getSeed(), rooms.length)];
                     hiddenClass = origin.add(chosen[0], 6, chosen[1]);
                     schoolBuilt = true;
+                    lessonStarted = w.getBlockState(hiddenClass.down()).isOf(Blocks.LODESTONE);
                     return true;
                 } catch (RuntimeException ignored) { }
             }
