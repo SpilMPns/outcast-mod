@@ -153,6 +153,12 @@ public final class SchoolEventSystem {
             "УРОК: КАК НЕ СТАТЬ ЧАСТЬЮ ТРАВЛИ", (int) Math.max(0L, lessonEndsAt - player.getServer().getTicks())));
     }
 
+    public static ServerWorld getSchoolWorld() { return schoolWorld; }
+
+    public static BlockPos getRoofCenter() {
+        return schoolBuilt && origin != null ? origin.add(0, 19, 0) : null;
+    }
+
     public static boolean isLocked(ServerPlayerEntity player) {
         return lessonActive && PARTICIPANTS.contains(player.getUuid());
     }
