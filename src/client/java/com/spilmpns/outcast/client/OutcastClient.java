@@ -29,7 +29,6 @@ import net.minecraft.util.Identifier;
 import net.minecraft.util.math.random.Random;
 import net.minecraft.util.math.RotationAxis;
 import org.lwjgl.glfw.GLFW;
-import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import net.fabricmc.fabric.api.event.player.UseItemCallback;
 import net.minecraft.util.TypedActionResult;
 import net.minecraft.entity.player.PlayerEntity;
@@ -120,10 +119,20 @@ public final class OutcastClient implements ClientModInitializer {
             context.client().execute(() -> setRecordingLoop(payload.active()))
         );
         ClientPlayNetworking.registerGlobalReceiver(com.spilmpns.outcast.PhoneNewsPayload.ID, (payload, context) ->
-            context.client().execute(() -> PhoneHistory.add(payload.author(), payload.message()))
+            context.client().execute(() -> {
+                if (context.client().player != null
+                        && context.client().player.getUuid().equals(payload.playerId())) {
+                    PhoneHistory.add(payload.author(), payload.message());
+                }
+            })
         );
         ClientPlayNetworking.registerGlobalReceiver(PhonePhotoPayload.ID, (payload, context) ->
-            context.client().execute(() -> PhonePhotoCapture.request(payload.observerEntityId()))
+            context.client().execute(() -> {
+                if (context.client().player != null
+                        && context.client().player.getUuid().equals(payload.playerId())) {
+                    PhonePhotoCapture.request(payload.observerEntityId());
+                }
+            })
         );
         ClientPlayNetworking.registerGlobalReceiver(MobAnimationPayload.ID, (payload, context) ->
             context.client().execute(() -> {
@@ -269,13 +278,6 @@ public final class OutcastClient implements ClientModInitializer {
                 if (ClientPlayNetworking.canSend(CurlPayload.ID)) {
                     ClientPlayNetworking.send(new CurlPayload(pressed));
                 }
-            }
-        });
-
-        ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
-            String text = message.getString();
-            if (text.startsWith("📱 ")) {
-                PhoneHistory.add(text.substring("📱 ".length()));
             }
         });
 
