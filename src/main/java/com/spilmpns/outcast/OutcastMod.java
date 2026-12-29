@@ -339,10 +339,13 @@ public final class OutcastMod implements ModInitializer {
             CURLED_PLAYERS.remove(player.getUuid());
             CURL_ORIGINAL_POSES.remove(player.getUuid());
             Session session = SESSIONS.get(player.getUuid());
-            if (session != null && player.getServer() != null) {
-                removePhonesFromSessionMobs(player.getServer(), session);
-                restoreMobStates(player.getServer(), session);
+            if (session != null) {
+                if (player.getServer() != null) {
+                    removePhonesFromSessionMobs(player.getServer(), session);
+                    restoreMobStates(player.getServer(), session);
+                }
                 SESSIONS.remove(player.getUuid());
+                MOB_SESSION_OWNERS.entrySet().removeIf(entry -> entry.getValue().equals(player.getUuid()));
             }
             VillageOutrageSystem.clear(player.getUuid());
         });
@@ -657,7 +660,8 @@ public final class OutcastMod implements ModInitializer {
 
         List<MobEntity> observers = player.getWorld().getEntitiesByClass(
             MobEntity.class, player.getBoundingBox().expand(8.0),
-            mob -> mob.isAlive() && !mob.getUuid().equals(bully.getUuid()) && mob.canSee(player)
+            mob -> mob.isAlive() && !mob.getUuid().equals(bully.getUuid())
+                && isMobAvailableTo(player, mob) && mob.canSee(player)
         );
         setRecordingActive(player, session, !observers.isEmpty() && !session.recordingSuppressed);
         if (!observers.isEmpty() && !session.photoRequested) {
