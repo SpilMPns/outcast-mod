@@ -2,7 +2,7 @@
   "required": true,
   "package": "com.spilmpns.outcast.client.mixin",
   "compatibilityLevel": "JAVA_21",
-  "refmap": "outcast-refmap.json",
+  "refmap": "client-outcast-refmap.json",
   "client": [
     "BipedCurlPoseMixin",
     "PlayerCurlPoseMixin",
