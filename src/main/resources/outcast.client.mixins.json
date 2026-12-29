@@ -11,6 +11,7 @@
     "KeyboardInputLockMixin",
     "HumiliationAuraLayerMixin",
     "MobNpcRendererMixin",
+    "EntityRendererTextureInvoker",
     "PhotoPlayerVisibilityMixin"
   ],
   "injectors": {
