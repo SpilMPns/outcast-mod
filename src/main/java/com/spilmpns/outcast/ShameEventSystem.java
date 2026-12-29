@@ -1,6 +1,7 @@
 package com.spilmpns.outcast;
 
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.minecraft.block.Blocks;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.ItemEntity;
@@ -54,6 +55,15 @@ public final class ShameEventSystem {
 
     public static void register() {
         ServerTickEvents.END_SERVER_TICK.register(ShameEventSystem::tick);
+        ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
+            if (activePlayer != null) {
+                ServerPlayerEntity player = server.getPlayerManager().getPlayer(activePlayer);
+                if (player != null) finish(player, server.getTicks());
+                else restoreMobs(server);
+            } else {
+                restoreMobs(server);
+            }
+        });
     }
 
     public static void onJoin(ServerPlayerEntity player) {
@@ -64,6 +74,7 @@ public final class ShameEventSystem {
     public static void onLeave(ServerPlayerEntity player) {
         if (activePlayer != null && activePlayer.equals(player.getUuid())) {
             restoreMobs(player.getServer());
+            EVENT_MOB_ENTITY_IDS.clear();
             activePlayer = null;
             // A started event is one-time even if its player disconnects mid-scene.
             player.addCommandTag(DONE_TAG);
