@@ -21,6 +21,7 @@ import java.util.stream.Stream;
 /** Persistent photo gallery captured from a visible observer mob. */
 public final class PhonePhotoCapture {
     private static int requestedObserverEntityId = -1;
+    private static int requestWaitTicks;
     private static Entity cameraToRestore;
     private static MobEntity observerBeingAimed;
     private static float oldYaw, oldPitch, oldPrevYaw, oldPrevPitch, oldHeadYaw, oldBodyYaw;
@@ -36,7 +37,10 @@ public final class PhonePhotoCapture {
         WorldRenderEvents.END.register(context -> finishCapture());
     }
 
-    public static void request(int observerEntityId) { requestedObserverEntityId = observerEntityId; }
+    public static void request(int observerEntityId) {
+        requestedObserverEntityId = observerEntityId;
+        requestWaitTicks = 0;
+    }
 
     /** Switches the gallery to the selected world's private photo directory. */
     public static void loadSavedPhotos(Path directory) {
@@ -83,8 +87,19 @@ public final class PhonePhotoCapture {
         }
         if (cameraToRestore != null || requestedObserverEntityId < 0 || client.getCameraEntity() != client.player) return;
         Entity entity = client.world.getEntityById(requestedObserverEntityId);
+        if (entity == null) {
+            // The server packet can arrive just before the mob is tracked on this client.
+            if (++requestWaitTicks < 40) return;
+            requestedObserverEntityId = -1;
+            requestWaitTicks = 0;
+            return;
+        }
         requestedObserverEntityId = -1;
-        if (!(entity instanceof MobEntity observer) || !observer.isAlive()) return;
+        requestWaitTicks = 0;
+        if (!(entity instanceof MobEntity observer) || !observer.isAlive()
+                || observer.squaredDistanceTo(client.player) < 9.0
+                || observer.squaredDistanceTo(client.player) > 256.0
+                || !observer.canSee(client.player)) return;
 
         cameraToRestore = client.getCameraEntity();
         observerBeingAimed = observer;
@@ -95,18 +110,18 @@ public final class PhonePhotoCapture {
         oldHeadYaw = observer.getHeadYaw();
         oldBodyYaw = observer.bodyYaw;
 
-        var target = client.player.getBoundingBox().getCenter();
-        var delta = target.subtract(observer.getCameraPosVec(1.0F));
-        double horizontal = Math.sqrt(delta.x * delta.x + delta.z * delta.z);
-        float yaw = (float)(Math.toDegrees(Math.atan2(delta.z, delta.x)) - 90.0);
-        float pitch = (float)-Math.toDegrees(Math.atan2(delta.y, horizontal));
-        observer.setYaw(yaw);
-        observer.setPitch(pitch);
-        // Camera rotation is interpolated; synchronize previous angles to avoid a half-turn screenshot.
+        // Aim at the player's upper torso rather than the feet or bounding-box midpoint.
+        // This keeps the whole player model in frame for observers at different heights.
+        observer.lookAtEntity(client.player, 360.0F, 360.0F);
+        float yaw = observer.getYaw();
+        float pitch = observer.getPitch();
+        // Camera and body rotations are interpolated independently; synchronize them for the capture frame.
         observer.prevYaw = yaw;
         observer.prevPitch = pitch;
         observer.setHeadYaw(yaw);
+        observer.prevHeadYaw = yaw;
         observer.bodyYaw = yaw;
+        observer.prevBodyYaw = yaw;
         client.setCameraEntity(observer);
     }
 
@@ -138,8 +153,12 @@ public final class PhonePhotoCapture {
             if (observerBeingAimed != null) {
                 observerBeingAimed.setYaw(oldYaw);
                 observerBeingAimed.setPitch(oldPitch);
+                observerBeingAimed.prevYaw = oldPrevYaw;
+                observerBeingAimed.prevPitch = oldPrevPitch;
                 observerBeingAimed.setHeadYaw(oldHeadYaw);
+                observerBeingAimed.prevHeadYaw = oldHeadYaw;
                 observerBeingAimed.bodyYaw = oldBodyYaw;
+                observerBeingAimed.prevBodyYaw = oldBodyYaw;
             }
             if (client.player != null && cameraToRestore != null) client.setCameraEntity(cameraToRestore);
             cameraToRestore = null;
