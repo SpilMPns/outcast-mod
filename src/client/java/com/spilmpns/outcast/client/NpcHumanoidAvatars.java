@@ -118,6 +118,9 @@ public final class NpcHumanoidAvatars {
         root.addChild("left_sleeve", ModelPartBuilder.create(), ModelTransform.pivot(5, 2, 0));
         root.addChild("right_pants", ModelPartBuilder.create(), ModelTransform.pivot(-2, 12, 0));
         root.addChild("left_pants", ModelPartBuilder.create(), ModelTransform.pivot(2, 12, 0));
+        // PlayerEntityModel also requires these vanilla root parts.
+        root.addChild("ear", ModelPartBuilder.create(), ModelTransform.NONE);
+        root.addChild("cloak", ModelPartBuilder.create(), ModelTransform.NONE);
         return new PlayerEntityModel<>(TexturedModelData.of(data, width, height).createModel(), false);
     }
 
