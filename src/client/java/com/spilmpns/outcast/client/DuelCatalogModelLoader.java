@@ -41,10 +41,19 @@ public final class DuelCatalogModelLoader {
             try (var input = new GZIPInputStream(resource.getInputStream());
                  var reader = new InputStreamReader(input)) {
                 JsonArray entries = JsonParser.parseReader(reader).getAsJsonArray();
+                int skippedWithoutTexture = 0;
                 for (JsonElement element : entries) {
                     JsonArray definition = element.getAsJsonArray();
+                    // Custom-texture models are intentionally deferred until their source
+                    // textures and UV/material data are ported together.
+                    if (definition.get(1).isJsonNull()) {
+                        skippedWithoutTexture++;
+                        continue;
+                    }
                     DEFINITIONS.put(definition.get(0).getAsString(), definition);
                 }
+                System.out.println("[OUTCAST] Deferred " + skippedWithoutTexture
+                    + " duel avatar definitions without ported textures");
             }
             System.out.println("[OUTCAST] Loaded " + DEFINITIONS.size() + " duel avatar definitions");
         } catch (Exception exception) {
@@ -152,7 +161,8 @@ public final class DuelCatalogModelLoader {
     }
 
     private static float[] vector2(JsonElement element) {
+        if (element == null || element.isJsonNull()) return new float[] {0, 0};
         JsonArray values = element.getAsJsonArray();
-        return element == null || element.isJsonNull() ? new float[] {0, 0} : new float[] {values.get(0).getAsFloat(), values.get(1).getAsFloat()};
+        return new float[] {values.get(0).getAsFloat(), values.get(1).getAsFloat()};
     }
 }
