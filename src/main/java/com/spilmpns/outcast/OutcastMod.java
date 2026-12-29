@@ -108,6 +108,8 @@ public final class OutcastMod implements ModInitializer {
         PayloadTypeRegistry.playS2C().register(PhonePhotoPayload.ID, PhonePhotoPayload.CODEC);
         PayloadTypeRegistry.playS2C().register(HumiliationStatusPayload.ID, HumiliationStatusPayload.CODEC);
         PayloadTypeRegistry.playS2C().register(MobAnimationPayload.ID, MobAnimationPayload.CODEC);
+        PayloadTypeRegistry.playS2C().register(ShameEventPayload.ID, ShameEventPayload.CODEC);
+        ShameEventSystem.register();
         ServerPlayNetworking.registerGlobalReceiver(CurlPayload.ID, (payload, context) ->
             setCurlState(context.player(), payload.curled())
         );
@@ -294,6 +296,7 @@ public final class OutcastMod implements ModInitializer {
             long now = player.getServer().getTicks();
             NEXT_MESSAGE.put(player.getUuid(), now + MESSAGE_INTERVAL);
             NEXT_ATTEMPT.put(player.getUuid(), now + 200L);
+            ShameEventSystem.onJoin(player);
             for (ServerPlayerEntity affected : player.getServer().getPlayerManager().getPlayerList()) {
                 UrineState urineState = URINE_STATES.get(affected.getUuid());
                 if (urineState != null && urineState.expiresAt > now) {
@@ -338,6 +341,7 @@ public final class OutcastMod implements ModInitializer {
             }
         });
         ServerPlayerEvents.LEAVE.register(player -> {
+            ShameEventSystem.onLeave(player);
             NEXT_MESSAGE.remove(player.getUuid());
             NEXT_ATTEMPT.remove(player.getUuid());
             CURLED_PLAYERS.remove(player.getUuid());
