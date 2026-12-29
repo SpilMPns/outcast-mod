@@ -148,7 +148,7 @@ public final class TheftSystem {
         for (Map.Entry<BlockPos, UUID> owned : ownership.getOwnedChests().entrySet()) {
             BlockPos pos = owned.getKey();
             ServerPlayerEntity owner = world.getServer().getPlayerManager().getPlayer(owned.getValue());
-            if (owner != null && RoofEventSystem.isVanillaPlayer(owner)) {
+            if (owner == null || RoofEventSystem.isVanillaPlayer(owner)) {
                 ACTIVE_THIEVES.entrySet().removeIf(entry -> {
                     if (!entry.getValue().pos.equals(pos)) return false;
                     var thief = world.getEntity(entry.getKey());
