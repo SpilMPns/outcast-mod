@@ -95,7 +95,7 @@ public final class OutcastClient implements ClientModInitializer {
             context.client().execute(() -> setRecordingLoop(payload.active()))
         );
         ClientPlayNetworking.registerGlobalReceiver(com.spilmpns.outcast.PhoneNewsPayload.ID, (payload, context) ->
-            context.client().execute(() -> PhoneHistory.add(payload.message()))
+            context.client().execute(() -> PhoneHistory.add(payload.author(), payload.message()))
         );
         ClientPlayNetworking.registerGlobalReceiver(PhonePhotoPayload.ID, (payload, context) ->
             context.client().execute(() -> PhonePhotoCapture.request(payload.observerEntityId()))
