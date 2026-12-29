@@ -663,7 +663,7 @@ public final class OutcastMod implements ModInitializer {
             mob -> mob.isAlive() && !mob.getUuid().equals(bully.getUuid())
                 && isMobAvailableTo(player, mob) && mob.canSee(player)
         );
-        observers.removeIf(observer -> !claimMob(player, observer));
+        observers = observers.stream().filter(observer -> claimMob(player, observer)).toList();
         setRecordingActive(player, session, !observers.isEmpty() && !session.recordingSuppressed);
         if (!observers.isEmpty() && !session.photoRequested) {
             // Prefer a more distant observer so the whole player fits inside the camera's field of view.
