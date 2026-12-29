@@ -285,7 +285,7 @@ public final class SchoolEventSystem {
 
     private static void chooseHiddenClass(ServerWorld w, BlockPos o) {
         int[][] rooms = {{-13,-10},{-13,10},{13,-10},{13,10},{-7,10},{7,-10},{7,10}};
-        int[] chosen = rooms[w.getRandom().nextInt(rooms.length)];
+        int[] chosen = rooms[Math.floorMod(w.getSeed(), rooms.length)];
         hiddenClass = o.add(chosen[0], 6, chosen[1]);
         // A deliberately ordinary-looking classroom: no sign, marker or special block.
         for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) {
