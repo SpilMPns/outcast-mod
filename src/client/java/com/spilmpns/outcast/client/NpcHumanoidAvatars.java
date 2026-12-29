@@ -77,11 +77,11 @@ public final class NpcHumanoidAvatars {
             int limbWidth = thin ? 2 : 4;
             int limbX = -limbWidth / 2;
             root.addChild("right_arm", ModelPartBuilder.create().uv(armUv, 16)
-                .cuboid(limbX, -2, -2, limbWidth, 12, 2), ModelTransform.pivot(-5, 2, 0));
+                .cuboid(limbX, -2, -2, limbWidth, 12, thin ? 2 : 4), ModelTransform.pivot(-5, 2, 0));
             root.addChild("left_arm", ModelPartBuilder.create().uv(armUv, 16).mirrored()
                 .cuboid(limbX, -2, -2, limbWidth, 12, 2), ModelTransform.pivot(5, 2, 0));
             root.addChild("right_leg", ModelPartBuilder.create().uv(legUv, 16)
-                .cuboid(limbX, 0, -2, limbWidth, 12, 2), ModelTransform.pivot(-2, 12, 0));
+                .cuboid(limbX, 0, -2, limbWidth, 12, thin ? 2 : 4), ModelTransform.pivot(-2, 12, 0));
             root.addChild("left_leg", ModelPartBuilder.create().uv(legUv, 16).mirrored()
                 .cuboid(limbX, 0, -2, limbWidth, 12, 2), ModelTransform.pivot(2, 12, 0));
         }
