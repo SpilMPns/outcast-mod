@@ -1,6 +1,7 @@
 package com.spilmpns.outcast.client.gui;
 
 import com.spilmpns.outcast.client.PhoneHistory;
+import com.spilmpns.outcast.client.OutcastClient;
 import com.spilmpns.outcast.client.PhonePhotoCapture;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
@@ -12,6 +13,7 @@ public final class PhoneScreen extends Screen {
     private static final int ACCENT = 0xFFFFC928, PANEL = 0xFF0D1118, CARD = 0xFF1B222D;
     private static final int CARD_HEIGHT = 124, CARD_GAP = 7;
     private boolean showingNews;
+    private boolean showingBob;
     private int scrollOffset;
     public PhoneScreen() { super(Text.literal("OUTCAST SOCIAL")); }
 
@@ -33,7 +35,8 @@ public final class PhoneScreen extends Screen {
         ctx.drawText(textRenderer,"OUTCAST",x+12,y+13,0xFFFFD34D,false);
         ctx.drawText(textRenderer,"●",x+w-23,y+12,0xFF65D68A,false);
         ctx.fill(x+12,y+27,x+w-12,y+28,0xFF303946);
-        if (!showingNews) renderHome(ctx,x,y,w,h,mouseX,mouseY);
+        if (showingBob) renderBob(ctx,x,y,w,h);
+        else if (!showingNews) renderHome(ctx,x,y,w,h,mouseX,mouseY);
         else renderFeed(ctx,x,y,w,h);
         rounded(ctx,width/2-17,y+h-11,34,3,2,0xFF9BA4AF);
         super.render(ctx,mouseX,mouseY,delta);
@@ -50,6 +53,31 @@ public final class PhoneScreen extends Screen {
         drawWrapped(c,"ИЗГОЙСКАЯ ЛЕНТА",tx+10,ty+47,tw-20,11,0xFFFFFFFF,2);
         c.drawText(textRenderer,"Открыть →",tx+10,ty+th-16,ACCENT,false);
         c.drawText(textRenderer,"ПОСТОВ: "+PhoneHistory.getPosts().size(),x+12,y+h-30,0xFF687687,false);
+        if (OutcastClient.hasBobInvite()) {
+            int by = y + 112;
+            rounded(c,tx,by,tw,66,10,0xFF392027);
+            rounded(c,tx+9,by+9,34,34,17,0xFFB63B36);
+            c.drawCenteredTextWithShadow(textRenderer,Text.literal("Б"),tx+26,by+20,0xFFFFFFFF);
+            c.drawText(textRenderer,"Боб",tx+50,by+12,0xFFFFB6A8,false);
+            c.drawText(textRenderer,"Новое сообщение",tx+50,by+27,0xFFE6D9D9,false);
+            c.drawText(textRenderer,"Открыть",tx+50,by+44,0xFFFFC5A8,false);
+        }
+    }
+
+    private void renderBob(DrawContext c,int x,int y,int w,int h) {
+        c.drawText(textRenderer,"‹",x+11,y+36,ACCENT,false);
+        c.drawText(textRenderer,"СООБЩЕНИЕ ОТ БОБА",x+30,y+39,0xFFFFFFFF,false);
+        rounded(c,x+12,y+60,w-24,Math.max(82,h-145),9,CARD);
+        drawWrapped(c,OutcastClient.getBobMessage(),x+22,y+72,w-44,12,0xFFE9EDF2,9);
+        if (OutcastClient.isBobChoicePhase()) {
+            int bw=(w-34)/2, by=y+h-69;
+            rounded(c,x+12,by,bw,40,8,0xFF315C86);
+            rounded(c,x+22+bw,by,bw,40,8,0xFF34414E);
+            c.drawCenteredTextWithShadow(textRenderer,Text.literal("iPhone"),x+12+bw/2,by+15,0xFFFFFFFF);
+            c.drawCenteredTextWithShadow(textRenderer,Text.literal("Мой телефон"),x+22+bw+bw/2,by+15,0xFFFFFFFF);
+        } else {
+            c.drawText(textRenderer,"Встретимся на крыше школы.",x+14,y+h-52,ACCENT,false);
+        }
     }
 
     private void renderFeed(DrawContext c,int x,int y,int w,int h) {
