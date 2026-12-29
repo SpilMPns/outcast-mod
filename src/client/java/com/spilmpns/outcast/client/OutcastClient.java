@@ -13,6 +13,7 @@ import net.minecraft.particle.ParticleTypes;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
+import java.nio.file.Path;
 import com.spilmpns.outcast.CurlPayload;
 import com.spilmpns.outcast.HarassmentStatePayload;
 import com.spilmpns.outcast.HumiliationStatusPayload;
@@ -42,6 +43,7 @@ public final class OutcastClient implements ClientModInitializer {
     private static final Map<UUID, UrineEffect> urineEffects = new HashMap<>();
     private static final Map<Integer, Integer> mobAnimationPoses = new HashMap<>();
     private static RecordingLoopSound recordingLoopSound;
+    private static Path activeWorldPhoneDirectory;
 
     private static void setRecordingLoop(boolean active) {
         MinecraftClient client = MinecraftClient.getInstance();
@@ -95,7 +97,23 @@ public final class OutcastClient implements ClientModInitializer {
     }
     @Override
     public void onInitializeClient() {
-        PhoneHistory.load();
+        ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            if (client.world == null || client.player == null) {
+                if (activeWorldPhoneDirectory != null) {
+                    activeWorldPhoneDirectory = null;
+                    PhoneHistory.clear();
+                    PhonePhotoCapture.clearPhotos();
+                }
+                return;
+            }
+
+            Path worldDirectory = WorldPhoneStorage.directoryFor(client);
+            if (!worldDirectory.equals(activeWorldPhoneDirectory)) {
+                activeWorldPhoneDirectory = worldDirectory;
+                PhoneHistory.load(worldDirectory);
+                PhonePhotoCapture.loadSavedPhotos(worldDirectory.resolve("photos"));
+            }
+        });
         PhonePhotoCapture.initialize();
         ClientPlayNetworking.registerGlobalReceiver(RecordingStatePayload.ID, (payload, context) ->
             context.client().execute(() -> setRecordingLoop(payload.active()))
