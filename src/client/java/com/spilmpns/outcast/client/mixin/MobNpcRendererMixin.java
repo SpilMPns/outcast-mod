@@ -38,7 +38,8 @@ public abstract class MobNpcRendererMixin<T extends LivingEntity, M extends Enti
         if (!(entity instanceof MobEntity mob)) return;
         boolean filming = mob.getMainHandStack().isOf(ModItems.PHONE);
         boolean sceneBully = OutcastClient.getMobAnimationPose(mob) > 0;
-        if (!filming && !sceneBully) return;
+        boolean activeBullying = OutcastClient.isHarassmentActive();
+        if (!filming && !sceneBully && !activeBullying) return;
 
         // Only replace humanoid renderers. Non-humanoid renderers can have
         // specialized feature layers that require their original model type.
