@@ -26,7 +26,7 @@ import java.util.List;
 
 /**
  * Converts only mobs visibly participating in the current OUTCAST scene.
- * A participant must be the marked bully or an observer holding the OUTCAST phone,
+ * A participant must be the marked bully or an observer holding the bully iPhone 17,
  * and must remain within the local player's scene radius.
  */
 @Mixin(LivingEntityRenderer.class)
@@ -48,7 +48,7 @@ public abstract class MobNpcRendererMixin<T extends LivingEntity, M extends Enti
         if (mob.squaredDistanceTo(player) > OUTCAST_SCENE_RADIUS_SQUARED) return false;
 
         boolean markedBully = OutcastClient.getMobAnimationPose(mob) > 0;
-        boolean filmingObserver = mob.getMainHandStack().isOf(ModItems.PHONE);
+        boolean filmingObserver = mob.getMainHandStack().isOf(ModItems.BULLY_PHONE);
         return markedBully || filmingObserver;
     }
 
