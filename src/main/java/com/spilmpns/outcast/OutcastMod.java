@@ -582,8 +582,8 @@ public final class OutcastMod implements ModInitializer {
             if (!session.originalObserverHands.containsKey(observer.getUuid())) {
                 session.originalObserverHands.put(observer.getUuid(), observer.getMainHandStack().copy());
             }
-            if (!observer.getMainHandStack().isOf(ModItems.PHONE)) {
-                observer.setStackInHand(Hand.MAIN_HAND, new ItemStack(ModItems.PHONE));
+            if (!observer.getMainHandStack().isOf(ModItems.BULLY_PHONE)) {
+                observer.setStackInHand(Hand.MAIN_HAND, new ItemStack(ModItems.BULLY_PHONE));
             }
         }
 
@@ -870,8 +870,8 @@ public final class OutcastMod implements ModInitializer {
         for (UUID mobId : session.originalObserverHands.keySet()) {
             Entity entity = world.getEntity(mobId);
             if (entity instanceof MobEntity mob && mob.isAlive()
-                    && !mob.getMainHandStack().isOf(ModItems.PHONE)) {
-                mob.setStackInHand(Hand.MAIN_HAND, new ItemStack(ModItems.PHONE));
+                    && !mob.getMainHandStack().isOf(ModItems.BULLY_PHONE)) {
+                mob.setStackInHand(Hand.MAIN_HAND, new ItemStack(ModItems.BULLY_PHONE));
             }
         }
     }
@@ -952,10 +952,13 @@ public final class OutcastMod implements ModInitializer {
             for (ServerWorld world : server.getWorlds()) {
                 Entity entity = world.getEntity(mobId);
                 if (!(entity instanceof MobEntity mob)) continue;
-                if (mob.getMainHandStack().isOf(ModItems.PHONE)) {
+                ItemStack originalMainHand = session.originalObserverHands.get(mobId);
+                if (originalMainHand != null && mob.getMainHandStack().isOf(ModItems.BULLY_PHONE)) {
+                    mob.setStackInHand(Hand.MAIN_HAND, originalMainHand.copy());
+                } else if (mob.getMainHandStack().isOf(ModItems.BULLY_PHONE)) {
                     mob.setStackInHand(Hand.MAIN_HAND, ItemStack.EMPTY);
                 }
-                if (mob.getOffHandStack().isOf(ModItems.PHONE)) {
+                if (mob.getOffHandStack().isOf(ModItems.BULLY_PHONE)) {
                     mob.setStackInHand(Hand.OFF_HAND, ItemStack.EMPTY);
                 }
                 break;
