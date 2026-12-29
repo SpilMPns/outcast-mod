@@ -124,6 +124,8 @@ public final class OutcastMod implements ModInitializer {
         });
 
         UseBlockCallback.EVENT.register((player, world, hand, hitResult) -> {
+            if (!world.isClient() && world instanceof ServerWorld schoolWorld
+                    && SchoolEventSystem.isProtected(schoolWorld, hitResult.getBlockPos())) return ActionResult.FAIL;
             if (player.isCreative() || player.isSpectator()) return ActionResult.PASS;
             if (!world.isClient() && player instanceof ServerPlayerEntity serverPlayer
                     && (isCurled(serverPlayer) || isSessionLocked(serverPlayer) || ShameEventSystem.isActiveFor(serverPlayer) || SchoolEventSystem.isLocked(serverPlayer) || (world instanceof ServerWorld sw && SchoolEventSystem.isProtected(sw, hitResult.getBlockPos())))) return ActionResult.FAIL;
@@ -161,6 +163,8 @@ public final class OutcastMod implements ModInitializer {
         });
 
         PlayerBlockBreakEvents.BEFORE.register((world, player, pos, state, blockEntity) -> {
+            if (!world.isClient() && world instanceof ServerWorld schoolWorld
+                    && SchoolEventSystem.isProtected(schoolWorld, pos)) return false;
             if (player.isCreative() || player.isSpectator()) return true;
             if (!world.isClient() && world instanceof ServerWorld serverWorld
                     && player instanceof ServerPlayerEntity serverPlayer) {
