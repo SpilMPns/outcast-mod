@@ -74,7 +74,8 @@ public final class RoofEventSystem {
         ServerWorld schoolWorld = SchoolEventSystem.getSchoolWorld();
         if (roof == null || schoolWorld == null) return;
         for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList()) {
-            if (player.getServerWorld() == schoolWorld
+            if (!player.getCommandTags().contains(CHOICE_TAG)
+                    && player.getServerWorld() == schoolWorld
                     && player.getBlockPos().isWithinDistance(roof, 7.0)) {
                 beginPerformance(server, schoolWorld, roof);
                 return;
@@ -124,12 +125,17 @@ public final class RoofEventSystem {
         }
 
         for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList()) {
+            if (player.getCommandTags().contains(CHOICE_TAG)) continue;
             RETURNS.put(player.getUuid(), new ReturnPoint(player.getServerWorld(), player.getPos(),
                 player.getYaw(), player.getPitch()));
             PARTICIPANTS.add(player.getUuid());
             holdPlayer(player);
             ServerPlayNetworking.send(player, new BobInvitePayload(true, false,
                 "Боб: «Ха-ха, ты действительно пришёл. Подожди минуту — я кое-кого тебе покажу»."));
+        }
+        if (PARTICIPANTS.isEmpty()) {
+            performanceActive = false;
+            return;
         }
         server.getPlayerManager().broadcast(Text.literal("Боб ждёт всех на крыше школы.")
             .formatted(Formatting.DARK_RED, Formatting.BOLD), false);
