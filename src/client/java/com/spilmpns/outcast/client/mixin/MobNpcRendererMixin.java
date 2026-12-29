@@ -54,7 +54,7 @@ public abstract class MobNpcRendererMixin<T extends LivingEntity, M extends Enti
 
     // Override the render layer directly instead of redirecting an inherited getTexture call.
     // This avoids relying on the bytecode owner chosen for the inherited invocation.
-    @Inject(method = "getRenderLayer", at = @At("HEAD"), cancellable = true)
+    @Inject(method = "method_24302", remap = false, at = @At("HEAD"), cancellable = true)
     private void outcast$usePurposeMadeNpcSkin(T entity, boolean showBody, boolean translucent,
                                                 boolean showOutline,
                                                 CallbackInfoReturnable<RenderLayer> cir) {
