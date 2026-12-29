@@ -1,13 +1,12 @@
 package com.spilmpns.outcast;
 
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
-import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.ItemEntity;
 import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
+import net.minecraft.util.Hand;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
@@ -16,8 +15,6 @@ import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Vec3d;
-import net.minecraft.util.math.random.Random;
-import net.minecraft.world.GameMode;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -213,6 +210,7 @@ public final class ShameEventSystem {
             arenaCenter.getZ() + 0.5, player.getYaw(), player.getPitch());
         player.setVelocity(Vec3d.ZERO);
         player.velocityModified = true;
+        ServerPlayNetworking.send(player, new RecordingStatePayload(true));
         player.sendMessage(Text.literal("Площадь позора открыта. Продлится ровно минуту.")
             .formatted(Formatting.DARK_RED, Formatting.BOLD), false);
         gatherMobs(player);
@@ -228,7 +226,7 @@ public final class ShameEventSystem {
             if (slot >= 16) break;
             if (mob.isTouchingWater() || !mob.isOnGround()) continue;
             MOB_SNAPSHOTS.put(mob.getUuid(), new MobSnapshot((ServerWorld) mob.getWorld(), mob.getPos(),
-                mob.getYaw(), mob.getPitch(), mob.isAiDisabled()));
+                mob.getYaw(), mob.getPitch(), mob.isAiDisabled(), mob.getMainHandStack().copy()));
             mob.setTarget(null);
             mob.getNavigation().stop();
             mob.setAiDisabled(true);
@@ -238,7 +236,12 @@ public final class ShameEventSystem {
             double z = arenaCenter.getZ() + (side == 0 ? -5 + row : side == 1 ? -5 + row : side == 2 ? 8 : -8);
             mob.teleport(arenaWorld, x + 0.5, arenaCenter.getY() + 1.0 + (row % 3), z + 0.5,
                 java.util.Set.of(), mob.getYaw(), mob.getPitch());
-            if ((slot & 1) == 0) BULLIES.add(mob.getUuid()); else FILMERS.add(mob.getUuid());
+            if ((slot & 1) == 0) {
+                BULLIES.add(mob.getUuid());
+            } else {
+                FILMERS.add(mob.getUuid());
+                mob.setStackInHand(Hand.MAIN_HAND, new ItemStack(ModItems.BULLY_PHONE));
+            }
             slot++;
         }
     }
@@ -252,8 +255,12 @@ public final class ShameEventSystem {
                 String[] lines = {"Даже табуретка полезнее тебя.", "Ты — главный позор этой площади.",
                     "Мы собрались, чтобы всем стало ясно: тебя тут не ждали.",
                     "Твоё присутствие — единственное, что портит этот вид."};
+                UUID speakerId = BULLIES.stream().skip(player.getRandom().nextInt(BULLIES.size())).findFirst().orElse(null);
+                Entity speaker = speakerId == null ? null : arenaWorld.getEntity(speakerId);
                 String line = lines[player.getRandom().nextInt(lines.length)];
-                player.sendMessage(Text.literal("[Толпа] " + line).formatted(Formatting.RED, Formatting.BOLD), false);
+                String prefix = speaker instanceof MobEntity mob
+                    ? "[" + mob.getType().getName().getString() + "] " : "[Толпа] ";
+                player.sendMessage(Text.literal(prefix + line).formatted(Formatting.RED, Formatting.BOLD), false);
             }
             nextInsultAt = now + 40L;
         }
@@ -277,6 +284,7 @@ public final class ShameEventSystem {
 
     private static void finish(ServerPlayerEntity player, long now) {
         ServerPlayNetworking.send(player, new ShameEventPayload(false, "", 0));
+        ServerPlayNetworking.send(player, new RecordingStatePayload(false));
         restoreMobs(player.getServer());
         ReturnPoint point = RETURN_POINTS.remove(player.getUuid());
         if (point != null && point.world.getServer() != null) {
@@ -297,6 +305,7 @@ public final class ShameEventSystem {
                 mob.teleport(snap.world, snap.pos.x, snap.pos.y, snap.pos.z,
                     java.util.Set.of(), snap.yaw, snap.pitch);
                 mob.setAiDisabled(snap.aiDisabled);
+                mob.setStackInHand(Hand.MAIN_HAND, snap.mainHand.copy());
                 mob.setTarget(null);
                 mob.getNavigation().stop();
             }
@@ -307,5 +316,5 @@ public final class ShameEventSystem {
     }
 
     private record ReturnPoint(ServerWorld world, Vec3d pos, float yaw, float pitch) {}
-    private record MobSnapshot(ServerWorld world, Vec3d pos, float yaw, float pitch, boolean aiDisabled) {}
+    private record MobSnapshot(ServerWorld world, Vec3d pos, float yaw, float pitch, boolean aiDisabled, ItemStack mainHand) {}
 }
