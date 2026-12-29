@@ -79,6 +79,24 @@ public final class SchoolEventSystem {
         } else if (schoolBuilt) {
             saveSchoolTag(server);
         }
+        bringPlayerIntoActiveLesson(player);
+    }
+
+    public static void onRespawn(ServerPlayerEntity player) {
+        bringPlayerIntoActiveLesson(player);
+    }
+
+    private static void bringPlayerIntoActiveLesson(ServerPlayerEntity player) {
+        if (!lessonActive || hiddenClass == null || player.isCreative() || player.isSpectator() || !player.isAlive()) return;
+        RETURNS.putIfAbsent(player.getUuid(), new ReturnPoint(player.getServerWorld(), player.getPos(),
+            player.getYaw(), player.getPitch()));
+        PARTICIPANTS.add(player.getUuid());
+        player.teleport(schoolWorld, hiddenClass.getX() + 0.5, hiddenClass.getY() + 1.0,
+            hiddenClass.getZ() + 0.5, player.getYaw(), player.getPitch());
+        player.setVelocity(Vec3d.ZERO);
+        player.velocityModified = true;
+        ServerPlayNetworking.send(player, new ShameEventPayload(true,
+            "УРОК: КАК НЕ СТАТЬ ЧАСТЬЮ ТРАВЛИ", (int) Math.max(0L, lessonEndsAt - player.getServer().getTicks())));
     }
 
     public static boolean isLocked(ServerPlayerEntity player) {
