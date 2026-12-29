@@ -183,7 +183,7 @@ public final class ShameEventSystem {
                     if (!world.getBlockState(floor).isSolidBlock(world, floor)
                             || !world.getFluidState(floor).isEmpty()) continue;
                     boolean safe = true;
-                    for (int x = -5; x <= 5 && safe; x++) for (int z = -5; z <= 5; z++) {
+                    for (int x = -12; x <= 12 && safe; x++) for (int z = -12; z <= 12; z++) {
                         BlockPos p = floor.add(x, 0, z);
                         BlockState state = world.getBlockState(p);
                         if (!state.isSolidBlock(world, p) || !world.getFluidState(p).isEmpty()
@@ -271,8 +271,8 @@ public final class ShameEventSystem {
             ServerPlayNetworking.send(player, new MobAnimationPayload(mob.getId(), 1));
             int side = slot % 4;
             int row = slot / 4;
-            double x = arenaCenter.getX() + (side == 0 || side == 2 ? -5 + row : side == 1 ? 8 : -8);
-            double z = arenaCenter.getZ() + (side == 0 ? -8 : side == 1 || side == 3 ? -5 + row : 8);
+            double x = arenaCenter.getX() + (side == 0 || side == 2 ? 0 : side == 1 ? 8 + row : -8 - row);
+            double z = arenaCenter.getZ() + (side == 0 ? -8 - row : side == 2 ? 8 + row : 0);
             mob.teleport(arenaWorld, x + 0.5, arenaCenter.getY() + 1.0 + row, z + 0.5,
                 java.util.Set.of(), mob.getYaw(), mob.getPitch());
             if ((slot & 1) == 0) {
