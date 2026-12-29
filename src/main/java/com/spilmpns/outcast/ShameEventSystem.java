@@ -40,6 +40,7 @@ public final class ShameEventSystem {
     private static final Map<UUID, MobSnapshot> MOB_SNAPSHOTS = new HashMap<>();
     private static final Set<UUID> FILMERS = new HashSet<>();
     private static final Set<UUID> BULLIES = new HashSet<>();
+    private static final Set<Integer> EVENT_MOB_ENTITY_IDS = new HashSet<>();
     private static BlockPos arenaCenter;
     private static ServerWorld arenaWorld;
     private static UUID activePlayer;
@@ -228,6 +229,8 @@ public final class ShameEventSystem {
             mob.setTarget(null);
             mob.getNavigation().stop();
             mob.setAiDisabled(true);
+            EVENT_MOB_ENTITY_IDS.add(mob.getId());
+            ServerPlayNetworking.send(player, new MobAnimationPayload(mob.getId(), 1));
             int side = slot % 4;
             int row = slot / 4;
             double x = arenaCenter.getX() + (side == 0 || side == 2 ? -5 + row : side == 1 ? 8 : -8);
@@ -283,6 +286,10 @@ public final class ShameEventSystem {
     private static void finish(ServerPlayerEntity player, long now) {
         ServerPlayNetworking.send(player, new ShameEventPayload(false, "", 0));
         ServerPlayNetworking.send(player, new RecordingStatePayload(false));
+        for (int entityId : EVENT_MOB_ENTITY_IDS) {
+            ServerPlayNetworking.send(player, new MobAnimationPayload(entityId, 0));
+        }
+        EVENT_MOB_ENTITY_IDS.clear();
         restoreMobs(player.getServer());
         ReturnPoint point = RETURN_POINTS.remove(player.getUuid());
         if (point != null && point.world.getServer() != null) {
