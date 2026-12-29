@@ -153,27 +153,16 @@ public final class DuelCatalogModelLoader {
 
         // PlayerEntityModel accesses these vanilla parts even when the source
         // avatar does not define player-style clothing or cape geometry.
-        addIfMissing(root, "head");
-        addIfMissing(root, "body");
-        addIfMissing(root, "right_arm");
-        addIfMissing(root, "left_arm");
-        addIfMissing(root, "right_leg");
-        addIfMissing(root, "left_leg");
-        addIfMissing(root, "hat");
-        addIfMissing(root, "jacket");
-        addIfMissing(root, "right_sleeve");
-        addIfMissing(root, "left_sleeve");
-        addIfMissing(root, "right_pants");
-        addIfMissing(root, "left_pants");
-        addIfMissing(root, "ear");
-        addIfMissing(root, "cloak");
+        for (String requiredPart : new String[] {"head", "body", "right_arm", "left_arm",
+                "right_leg", "left_leg", "hat", "jacket", "right_sleeve", "left_sleeve",
+                "right_pants", "left_pants", "ear", "cloak"}) {
+            if (!bones.containsKey(requiredPart)) {
+                root.addChild(requiredPart, ModelPartBuilder.create(), ModelTransform.NONE);
+            }
+        }
 
         return new PlayerEntityModel<>(TexturedModelData.of(modelData, textureWidth, textureHeight)
             .createModel(), false);
-    }
-
-    private static void addIfMissing(ModelPartData root, String name) {
-        root.addChild(name, ModelPartBuilder.create(), ModelTransform.NONE);
     }
 
     private static float[] array(JsonObject object, String key, float[] fallback) {
