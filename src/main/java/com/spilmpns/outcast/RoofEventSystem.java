@@ -84,11 +84,15 @@ public final class RoofEventSystem {
 
     public static void onJoin(ServerPlayerEntity player) {
         if (inviteSent && !player.getCommandTags().contains(INVITE_TAG)) invite(player);
-        if (choicePhase && PARTICIPANTS.contains(player.getUuid())) {
+        if (choicePhase && PARTICIPANTS.contains(player.getUuid())
+                && !CHOICES.containsKey(player.getUuid())) {
             ServerPlayNetworking.send(player, new BobInvitePayload(true, true,
                 "НИЧЬЯ! Открой телефон и выбери, какой телефон останется с тобой."));
         }
-        if ((performanceActive || choicePhase) && PARTICIPANTS.contains(player.getUuid())) holdPlayer(player);
+        if (PARTICIPANTS.contains(player.getUuid())
+                && (performanceActive || (choicePhase && !CHOICES.containsKey(player.getUuid())))) {
+            holdPlayer(player);
+        }
     }
 
     private static void invite(ServerPlayerEntity player) {
@@ -216,12 +220,9 @@ public final class RoofEventSystem {
         choicePhase = false;
         for (UUID id : new HashSet<>(PARTICIPANTS)) {
             ServerPlayerEntity player = server.getPlayerManager().getPlayer(id);
-            ReturnPoint point = RETURNS.get(id);
-            if (player != null && point != null) {
-                player.teleport(point.world, point.pos.x, point.pos.y, point.pos.z,
-                    point.yaw, point.pitch);
-                player.setVelocity(Vec3d.ZERO);
-                player.velocityModified = true;
+            if (player != null) {
+                // A player is released immediately after making their own choice.
+                // Do not teleport them back later when another participant chooses.
                 player.sendMessage(Text.literal("Событие на крыше завершено.")
                     .formatted(Formatting.GRAY), false);
             }
