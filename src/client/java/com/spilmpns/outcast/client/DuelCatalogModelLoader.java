@@ -89,7 +89,7 @@ public final class DuelCatalogModelLoader {
         for (JsonElement element : cubes) {
             JsonArray cube = element.getAsJsonArray();
             String bone = cube.get(0).getAsString();
-            if (!joints.containsKey(bone)) joints.put(bone, vector(cube.get(9)));
+            if (!joints.containsKey(bone)) joints.put(bone, vector(cube.get(8)));
         }
         for (Map.Entry<String, float[]> entry : joints.entrySet()) {
             float[] joint = entry.getValue();
@@ -104,13 +104,13 @@ public final class DuelCatalogModelLoader {
             if (bone == null) continue;
             float[] box = vector6(cube.get(1));
             float[] uv = vector2(cube.get(2));
-            float[] pivot = optionalVector(cube.get(4), new float[] {0, 0, 0});
-            float[] rotation = optionalVector(cube.get(5), new float[] {0, 0, 0});
-            float[] scale = optionalVector(cube.get(6), new float[] {1, 1, 1});
-            float[] grow = optionalVector(cube.get(8), new float[] {0, 0, 0});
+            float[] pivot = optionalVector(cube.get(3), new float[] {0, 0, 0});
+            float[] rotation = optionalVector(cube.get(4), new float[] {0, 0, 0});
+            float[] scale = optionalVector(cube.get(5), new float[] {1, 1, 1});
+            float[] grow = optionalVector(cube.get(7), new float[] {0, 0, 0});
 
             ModelPartBuilder builder = ModelPartBuilder.create();
-            if (cube.get(7).getAsBoolean()) builder.mirrored();
+            if (cube.get(6).getAsBoolean()) builder.mirrored();
             builder.uv((int) uv[0], (int) uv[1]).cuboid(
                 box[0] * scale[0], box[1] * scale[1], box[2] * scale[2],
                 box[3] * scale[0], box[4] * scale[1], box[5] * scale[2],
@@ -152,6 +152,6 @@ public final class DuelCatalogModelLoader {
 
     private static float[] vector2(JsonElement element) {
         JsonArray values = element.getAsJsonArray();
-        return new float[] {values.get(0).getAsFloat(), values.get(1).getAsFloat()};
+        return element == null || element.isJsonNull() ? new float[] {0, 0} : new float[] {values.get(0).getAsFloat(), values.get(1).getAsFloat()};
     }
 }
