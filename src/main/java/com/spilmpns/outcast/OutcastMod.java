@@ -129,7 +129,7 @@ public final class OutcastMod implements ModInitializer {
                     && !(world.getBlockState(hitResult.getBlockPos()).getBlock() instanceof net.minecraft.block.DoorBlock)) return ActionResult.FAIL;
             if (player.isCreative() || player.isSpectator()) return ActionResult.PASS;
             if (!world.isClient() && player instanceof ServerPlayerEntity serverPlayer
-                    && (isCurled(serverPlayer) || isSessionLocked(serverPlayer) || ShameEventSystem.isActiveFor(serverPlayer) || SchoolEventSystem.isLocked(serverPlayer) || (world instanceof ServerWorld sw && SchoolEventSystem.isProtected(sw, hitResult.getBlockPos())))) return ActionResult.FAIL;
+                    && (isCurled(serverPlayer) || isSessionLocked(serverPlayer) || ShameEventSystem.isActiveFor(serverPlayer) || SchoolEventSystem.isLocked(serverPlayer))) return ActionResult.FAIL;
             ActionResult theftResult = TheftSystem.onUseBlock(player, world, hand, hitResult);
             if (theftResult != ActionResult.PASS) return theftResult;
 
