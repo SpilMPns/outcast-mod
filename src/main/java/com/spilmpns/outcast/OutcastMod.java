@@ -60,6 +60,8 @@ public final class OutcastMod implements ModInitializer {
     private static final Map<UUID, Long> NEXT_MESSAGE = new HashMap<>();
     private static final Map<UUID, Long> NEXT_ATTEMPT = new HashMap<>();
     private static final Map<UUID, Session> SESSIONS = new HashMap<>();
+    // A mob may be controlled by only one OUTCAST player session at a time.
+    private static final Map<UUID, UUID> MOB_SESSION_OWNERS = new HashMap<>();
     private static final Map<UUID, UrineState> URINE_STATES = new HashMap<>();
     private static final Set<UUID> URINE_DEATHS = new HashSet<>();
     private static final Set<UUID> CURLED_PLAYERS = new HashSet<>();
@@ -202,9 +204,12 @@ public final class OutcastMod implements ModInitializer {
                     List<MobEntity> joining = serverPlayer.getWorld().getEntitiesByClass(
                         MobEntity.class, serverPlayer.getBoundingBox().expand(16.0),
                         nearby -> nearby.isAlive() && !nearby.isTeammate(serverPlayer)
+                            && isMobAvailableTo(serverPlayer, nearby)
                     );
-                    for (MobEntity nearby : joining) session.escalationMobIds.add(nearby.getUuid());
-                    session.escalationMobIds.add(mob.getUuid());
+                    for (MobEntity nearby : joining) {
+                        if (claimMob(serverPlayer, nearby)) session.escalationMobIds.add(nearby.getUuid());
+                    }
+                    if (claimMob(serverPlayer, mob)) session.escalationMobIds.add(mob.getUuid());
                     setCurlState(serverPlayer, true);
                     ServerPlayNetworking.send(serverPlayer, new HarassmentStatePayload(false, false, true));
                     serverPlayer.sendMessage(Text.literal("Фу он возомнил что может дать сдачи, А ТЕПЕРЬ ТО ЧТО?")
@@ -220,9 +225,12 @@ public final class OutcastMod implements ModInitializer {
                     List<MobEntity> joining = serverPlayer.getWorld().getEntitiesByClass(
                         MobEntity.class, serverPlayer.getBoundingBox().expand(16.0),
                         mob -> mob.isAlive() && !mob.isTeammate(serverPlayer)
+                            && isMobAvailableTo(serverPlayer, mob)
                     );
-                    for (MobEntity mob : joining) session.escalationMobIds.add(mob.getUuid());
-                    session.escalationMobIds.add(session.bullyId);
+                    for (MobEntity mob : joining) {
+                        if (claimMob(serverPlayer, mob)) session.escalationMobIds.add(mob.getUuid());
+                    }
+                    if (claimMob(serverPlayer, bully)) session.escalationMobIds.add(session.bullyId);
                     serverPlayer.sendMessage(Text.literal("Фу он возомнил что может дать сдачи, А ТЕПЕРЬ ТО ЧТО?")
                         .formatted(Formatting.DARK_RED, Formatting.BOLD), false);
                 }
@@ -302,10 +310,11 @@ public final class OutcastMod implements ModInitializer {
         });
         ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> {
             UUID playerId = oldPlayer.getUuid();
-            Session oldSession = SESSIONS.remove(playerId);
+            Session oldSession = SESSIONS.get(playerId);
             if (oldSession != null && newPlayer.getServer() != null) {
                 removePhonesFromSessionMobs(newPlayer.getServer(), oldSession);
                 restoreMobStates(newPlayer.getServer(), oldSession);
+                SESSIONS.remove(playerId);
             }
             CURLED_PLAYERS.remove(playerId);
             CURL_ORIGINAL_POSES.remove(playerId);
@@ -329,10 +338,11 @@ public final class OutcastMod implements ModInitializer {
             NEXT_ATTEMPT.remove(player.getUuid());
             CURLED_PLAYERS.remove(player.getUuid());
             CURL_ORIGINAL_POSES.remove(player.getUuid());
-            Session session = SESSIONS.remove(player.getUuid());
+            Session session = SESSIONS.get(player.getUuid());
             if (session != null && player.getServer() != null) {
                 removePhonesFromSessionMobs(player.getServer(), session);
                 restoreMobStates(player.getServer(), session);
+                SESSIONS.remove(player.getUuid());
             }
             VillageOutrageSystem.clear(player.getUuid());
         });
@@ -389,6 +399,7 @@ public final class OutcastMod implements ModInitializer {
         List<MobEntity> mobs = player.getServerWorld().getEntitiesByClass(
             MobEntity.class, player.getBoundingBox().expand(32.0),
             mob -> mob.isAlive() && !mob.isTeammate(player)
+                && isMobAvailableTo(player, mob)
         );
         for (MobEntity mob : mobs) {
             if (session != null && mob.getUuid().equals(session.bullyId)) continue;
@@ -503,7 +514,7 @@ public final class OutcastMod implements ModInitializer {
     }
 
     private static void startTamingRejectionSession(ServerPlayerEntity player, MobEntity bully, long now) {
-        if (SESSIONS.containsKey(player.getUuid()) || isCurled(player)) return;
+        if (SESSIONS.containsKey(player.getUuid()) || isCurled(player) || !claimMob(player, bully)) return;
         Session session = new Session(bully.getUuid(), bully.getName().getString(), 20, now, player.getPose());
         session.airborneAtStart = !player.isOnGround();
         session.fallDistanceAtStart = player.fallDistance;
@@ -565,7 +576,7 @@ public final class OutcastMod implements ModInitializer {
         List<MobEntity> mobs = player.getWorld().getEntitiesByClass(
             MobEntity.class, player.getBoundingBox().expand(10.0),
             mob -> mob.isAlive() && !mob.isAiDisabled() && !mob.isTeammate(player)
-                && canDetectPlayer(mob, player)
+                && isMobAvailableTo(player, mob) && canDetectPlayer(mob, player)
         );
         if (mobs.isEmpty()) {
             NEXT_ATTEMPT.put(player.getUuid(), now + 100L);
@@ -573,6 +584,10 @@ public final class OutcastMod implements ModInitializer {
         }
 
         MobEntity bully = mobs.get(player.getRandom().nextInt(mobs.size()));
+        if (!claimMob(player, bully)) {
+            NEXT_ATTEMPT.put(player.getUuid(), now + 40L);
+            return;
+        }
         Session session = new Session(bully.getUuid(), bully.getName().getString(), 20, now, player.getPose());
         session.airborneAtStart = !player.isOnGround();
         session.fallDistanceAtStart = player.fallDistance;
@@ -629,7 +644,8 @@ public final class OutcastMod implements ModInitializer {
 
         List<MobEntity> nearbyMobs = player.getWorld().getEntitiesByClass(
             MobEntity.class, player.getBoundingBox().expand(10.0),
-            mob -> mob.isAlive() && !mob.getUuid().equals(bully.getUuid()) && mob.canSee(player)
+            mob -> mob.isAlive() && !mob.getUuid().equals(bully.getUuid())
+                && isMobAvailableTo(player, mob) && mob.canSee(player)
         );
         for (MobEntity nearby : nearbyMobs) {
             if (isCurled(player)) {
@@ -895,7 +911,7 @@ public final class OutcastMod implements ModInitializer {
                 && canDetectPlayer(mob, player)
         );
         for (MobEntity mob : newcomers) {
-            session.escalationMobIds.add(mob.getUuid());
+            if (claimMob(player, mob)) session.escalationMobIds.add(mob.getUuid());
         }
 
         List<MobEntity> attackers = new ArrayList<>();
@@ -911,6 +927,7 @@ public final class OutcastMod implements ModInitializer {
                 ServerPlayNetworking.send(player, new MobAnimationPayload(mob.getId(), 1));
             }
 
+            if (!player.getUuid().equals(MOB_SESSION_OWNERS.get(mob.getUuid()))) continue;
             mob.setTarget(player);
             mob.getNavigation().startMovingTo(player, 1.15);
             mob.lookAtEntity(player, 30.0F, 30.0F);
@@ -968,6 +985,7 @@ public final class OutcastMod implements ModInitializer {
         if (player.getServer() != null) {
             removePhonesFromSessionMobs(player.getServer(), session);
         }
+        restoreMobStates(player.getServer(), session);
         SESSIONS.remove(player.getUuid());
         if (session.bullyEntityId >= 0) {
             ServerPlayNetworking.send(player, new MobAnimationPayload(session.bullyEntityId, 0));
@@ -976,7 +994,6 @@ public final class OutcastMod implements ModInitializer {
             ServerPlayNetworking.send(player, new MobAnimationPayload(entityId, 0));
         }
         if (!isCurled(player) && !player.isTouchingWater() && !player.isInLava()) player.setPose(session.originalPose);
-        restoreMobStates(player.getServer(), session);
         if (isCurled(player)) pacifyNearbyForCurl(player);
         ServerPlayNetworking.send(player, leavingOutcastLock
             ? new HarassmentStatePayload(false, true)
@@ -1008,7 +1025,40 @@ public final class OutcastMod implements ModInitializer {
         return session != null && !session.escalated;
     }
 
+    private static UUID sessionOwner(Session session) {
+        for (Map.Entry<UUID, Session> entry : SESSIONS.entrySet()) {
+            if (entry.getValue() == session) return entry.getKey();
+        }
+        return null;
+    }
+
+    private static boolean isMobAvailableTo(ServerPlayerEntity player, MobEntity mob) {
+        UUID owner = MOB_SESSION_OWNERS.get(mob.getUuid());
+        if (owner == null) return true;
+        if (!SESSIONS.containsKey(owner)) {
+            MOB_SESSION_OWNERS.remove(mob.getUuid());
+            return true;
+        }
+        return owner.equals(player.getUuid());
+    }
+
+    private static boolean claimMob(ServerPlayerEntity player, MobEntity mob) {
+        UUID mobId = mob.getUuid();
+        UUID owner = MOB_SESSION_OWNERS.get(mobId);
+        if (owner != null && !SESSIONS.containsKey(owner)) {
+            MOB_SESSION_OWNERS.remove(mobId);
+            owner = null;
+        }
+        if (owner != null && !owner.equals(player.getUuid())) return false;
+        MOB_SESSION_OWNERS.put(mobId, player.getUuid());
+        return true;
+    }
+
     private static void freezeMob(MobEntity mob, Session session) {
+        UUID owner = MOB_SESSION_OWNERS.get(mob.getUuid());
+        UUID sessionPlayer = sessionOwner(session);
+        if (sessionPlayer == null || (owner != null && !owner.equals(sessionPlayer))) return;
+        MOB_SESSION_OWNERS.put(mob.getUuid(), sessionPlayer);
         session.originalMobAiDisabled.putIfAbsent(mob.getUuid(), mob.isAiDisabled());
         mob.setTarget(null);
         mob.getNavigation().stop();
@@ -1017,8 +1067,11 @@ public final class OutcastMod implements ModInitializer {
     }
 
     private static void restoreMobStates(MinecraftServer server, Session session) {
-        if (server == null) return;
+        if (server == null || session == null) return;
+        UUID owner = sessionOwner(session);
+        if (owner == null) return;
         for (Map.Entry<UUID, Boolean> entry : session.originalMobAiDisabled.entrySet()) {
+            if (!owner.equals(MOB_SESSION_OWNERS.get(entry.getKey()))) continue;
             for (ServerWorld world : server.getWorlds()) {
                 Entity entity = world.getEntity(entry.getKey());
                 if (entity instanceof MobEntity mob) {
@@ -1029,6 +1082,7 @@ public final class OutcastMod implements ModInitializer {
             }
         }
         session.originalMobAiDisabled.clear();
+        MOB_SESSION_OWNERS.entrySet().removeIf(entry -> entry.getValue().equals(owner));
     }
 
     private static void removePhonesFromSessionMobs(MinecraftServer server, Session session) {
