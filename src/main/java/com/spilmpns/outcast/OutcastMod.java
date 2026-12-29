@@ -102,6 +102,7 @@ public final class OutcastMod implements ModInitializer {
         PayloadTypeRegistry.playS2C().register(PhoneNewsPayload.ID, PhoneNewsPayload.CODEC);
         PayloadTypeRegistry.playS2C().register(PhonePhotoPayload.ID, PhonePhotoPayload.CODEC);
         PayloadTypeRegistry.playS2C().register(HumiliationStatusPayload.ID, HumiliationStatusPayload.CODEC);
+        PayloadTypeRegistry.playS2C().register(MobAnimationPayload.ID, MobAnimationPayload.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(CurlPayload.ID, (payload, context) ->
             setCurlState(context.player(), payload.curled())
         );
@@ -496,9 +497,11 @@ public final class OutcastMod implements ModInitializer {
         session.fallDistanceAtStart = player.fallDistance;
         session.lastBullyDistance = bully.squaredDistanceTo(player);
         session.lastBullyProgressAt = now;
+        session.bullyEntityId = bully.getId();
         SESSIONS.put(player.getUuid(), session);
         NEXT_ATTEMPT.put(player.getUuid(), now + COOLDOWN);
         ServerPlayNetworking.send(player, new HarassmentStatePayload(true));
+        ServerPlayNetworking.send(player, new MobAnimationPayload(bully.getId(), 1));
         player.sendMessage(Text.literal("Кажется, кто-то решил к тебе прицепиться...")
             .formatted(Formatting.RED, Formatting.ITALIC), false);
     }
@@ -678,6 +681,10 @@ public final class OutcastMod implements ModInitializer {
             freezeMob(bully, session);
             bully.setAttacking(false);
             bully.lookAtEntity(player, 360.0F, 360.0F);
+            if (!session.urinationPoseSent) {
+                ServerPlayNetworking.send(player, new MobAnimationPayload(bully.getId(), 2));
+                session.urinationPoseSent = true;
+            }
         }
 
         player.setVelocity(Vec3d.ZERO);
@@ -845,6 +852,9 @@ public final class OutcastMod implements ModInitializer {
             removePhonesFromSessionMobs(player.getServer(), session);
         }
         SESSIONS.remove(player.getUuid());
+        if (session.bullyEntityId >= 0) {
+            ServerPlayNetworking.send(player, new MobAnimationPayload(session.bullyEntityId, 0));
+        }
         if (!isCurled(player) && !player.isTouchingWater() && !player.isInLava()) player.setPose(session.originalPose);
         restoreMobStates(player.getServer(), session);
         if (isCurled(player)) pacifyNearbyForCurl(player);
@@ -930,6 +940,8 @@ public final class OutcastMod implements ModInitializer {
     private static final class Session {
         private final UUID bullyId;
         private final String bullyName;
+        private int bullyEntityId = -1;
+        private boolean urinationPoseSent;
         private int requiredKicks;
         private final long startedAt;
         private long nextCrowdComment;
