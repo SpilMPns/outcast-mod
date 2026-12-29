@@ -115,7 +115,11 @@ public final class PhonePhotoCapture {
         MinecraftClient client = MinecraftClient.getInstance();
         try {
             if (client.world != null && client.player != null && observerBeingAimed != null
-                && observerBeingAimed.isAlive() && photoDirectory != null) {
+                && observerBeingAimed.isAlive()) {
+                Path expectedPhotoDirectory = WorldPhoneStorage.directoryFor(client).resolve("photos");
+                if (photoDirectory == null || !photoDirectory.equals(expectedPhotoDirectory)) {
+                    loadSavedPhotos(expectedPhotoDirectory);
+                }
                 NativeImage image = ScreenshotRecorder.takeScreenshot(client.getFramebuffer());
                 Files.createDirectories(photoDirectory);
                 String fileName = "mob-photo-" + System.currentTimeMillis() + "-" + (++photoSequence) + ".png";
