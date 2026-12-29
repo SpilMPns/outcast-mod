@@ -46,6 +46,7 @@ public final class OutcastClient implements ClientModInitializer {
     private static boolean bobInviteAvailable;
     private static boolean bobChoicePhase;
     private static String bobMessage = "";
+    private static int bobNotificationTicks;
     private static String shameEventTitle = "";
     private static final Map<UUID, UrineEffect> urineEffects = new HashMap<>();
     private static final Map<Integer, Integer> mobAnimationPoses = new HashMap<>();
@@ -143,6 +144,7 @@ public final class OutcastClient implements ClientModInitializer {
                 bobInviteAvailable = payload.active();
                 bobChoicePhase = payload.choicePhase();
                 bobMessage = payload.message();
+                if (payload.active()) bobNotificationTicks = 200;
             })
         );
         ClientPlayNetworking.registerGlobalReceiver(RecordingStatePayload.ID, (payload, context) ->
@@ -200,6 +202,17 @@ public final class OutcastClient implements ClientModInitializer {
         HudRenderCallback.EVENT.register((drawContext, tickCounter) -> {
             MinecraftClient client = MinecraftClient.getInstance();
             if (client.player == null || client.world == null) return;
+            if (bobNotificationTicks > 0) {
+                bobNotificationTicks--;
+                int right = drawContext.getScaledWindowWidth() - 12;
+                int left = right - 174;
+                drawContext.fill(left, 14, right, 58, 0xE8171D27);
+                drawContext.fill(left, 14, left + 3, 58, 0xFFB63B36);
+                drawContext.fill(left + 10, 21, left + 34, 45, 0xFFB63B36);
+                drawContext.drawCenteredTextWithShadow(client.textRenderer, net.minecraft.text.Text.literal("Б"), left + 22, 28, 0xFFFFFFFF);
+                drawContext.drawTextWithShadow(client.textRenderer, "Боб", left + 42, 21, 0xFFFFC5A8);
+                drawContext.drawTextWithShadow(client.textRenderer, "Новое сообщение", left + 42, 36, 0xFFE7EAF0);
+            }
             if (shameEventActive && !shameEventTitle.isBlank()) {
                 int width = client.textRenderer.getWidth(shameEventTitle);
                 int x = (drawContext.getScaledWindowWidth() - width) / 2;
