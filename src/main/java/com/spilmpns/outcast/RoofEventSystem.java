@@ -18,6 +18,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -108,7 +109,7 @@ public final class RoofEventSystem {
         VillagerEntity bob = findBob(world);
         if (bob != null) {
             bob.teleport(world, roof.getX() + 0.5, roof.getY(), roof.getZ() + 2.5,
-                bob.getYaw(), bob.getPitch());
+                Set.of(), bob.getYaw(), bob.getPitch());
             bob.setTarget(null);
             bob.setAttacking(false);
             bob.setAiDisabled(true);
