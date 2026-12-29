@@ -208,6 +208,9 @@ public final class SchoolEventSystem {
     }
 
     private static void buildShellAndFloors(ServerWorld w, BlockPos o) {
+        // Clear the interior volume first so the rooms are not obstructed by trees or terrain.
+        for (int x = -17; x <= 17; x++) for (int z = -14; z <= 14; z++)
+            for (int y = 1; y <= 19; y++) w.setBlockState(o.add(x, y, z), Blocks.AIR.getDefaultState(), 3);
         // Footprint 35x29, three storeys, five blocks clear height per storey.
         for (int y : new int[]{0, 6, 12, 18}) {
             for (int x = -17; x <= 17; x++) for (int z = -14; z <= 14; z++)
@@ -298,8 +301,8 @@ public final class SchoolEventSystem {
             w.setBlockState(hiddenClass.add(x, 0, z), Blocks.SMOOTH_STONE.getDefaultState(), 3);
             if ((x + z) % 2 == 0) w.setBlockState(hiddenClass.add(x, 1, z), Blocks.OAK_PLANKS.getDefaultState(), 3);
         }
-        w.setBlockState(hiddenClass.add(0, 1, -3), Blocks.OAK_DOOR.getDefaultState(), 3);
-        w.setBlockState(hiddenClass.add(0, 2, -3), Blocks.OAK_DOOR.getDefaultState().with(DoorBlock.HALF, DoubleBlockHalf.UPPER), 3);
+        w.setBlockState(hiddenClass.add(-2, 1, 0), Blocks.OAK_DOOR.getDefaultState(), 3);
+        w.setBlockState(hiddenClass.add(-2, 2, 0), Blocks.OAK_DOOR.getDefaultState().with(DoorBlock.HALF, DoubleBlockHalf.UPPER), 3);
         for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++)
             w.setBlockState(hiddenClass.add(x, 1, z), Blocks.AIR.getDefaultState(), 3);
     }
@@ -324,7 +327,7 @@ public final class SchoolEventSystem {
         }
         VillagerEntity bob = EntityType.VILLAGER.create(world);
         if (bob != null) {
-            bob.refreshPositionAndAngles(o.getX() + 0.5, o.getY() + 7, o.getZ() + 0.5, 180, 0);
+            bob.refreshPositionAndAngles(hiddenClass.getX() + 1.5, hiddenClass.getY() + 1, hiddenClass.getZ() + 1.5, 180, 0);
             bob.setCustomName(Text.literal("Задира Боб"));
             bob.setCustomNameVisible(true);
             bob.setAiDisabled(true);
@@ -334,7 +337,7 @@ public final class SchoolEventSystem {
         }
         VillagerEntity teacher = EntityType.VILLAGER.create(world);
         if (teacher != null) {
-            teacher.refreshPositionAndAngles(o.getX() + 0.5, o.getY() + 7, o.getZ() + 9.5, 180, 0);
+            teacher.refreshPositionAndAngles(hiddenClass.getX() + 0.5, hiddenClass.getY() + 1, hiddenClass.getZ() - 1.5, 180, 0);
             teacher.setCustomName(Text.literal("Учитель Виктор"));
             teacher.setCustomNameVisible(true);
             teacher.setAiDisabled(true);
@@ -345,14 +348,14 @@ public final class SchoolEventSystem {
 
     private static void closeClassDoors() {
         if (schoolWorld == null || hiddenClass == null) return;
-        schoolWorld.setBlockState(hiddenClass.add(0, 1, -3), Blocks.IRON_DOOR.getDefaultState(), 3);
-        schoolWorld.setBlockState(hiddenClass.add(0, 2, -3), Blocks.IRON_DOOR.getDefaultState().with(DoorBlock.HALF, DoubleBlockHalf.UPPER), 3);
+        schoolWorld.setBlockState(hiddenClass.add(-2, 1, 0), Blocks.IRON_DOOR.getDefaultState(), 3);
+        schoolWorld.setBlockState(hiddenClass.add(-2, 2, 0), Blocks.IRON_DOOR.getDefaultState().with(DoorBlock.HALF, DoubleBlockHalf.UPPER), 3);
     }
 
     private static void openClassDoors() {
         if (schoolWorld == null || hiddenClass == null) return;
-        schoolWorld.setBlockState(hiddenClass.add(0, 1, -3), Blocks.AIR.getDefaultState(), 3);
-        schoolWorld.setBlockState(hiddenClass.add(0, 2, -3), Blocks.AIR.getDefaultState(), 3);
+        schoolWorld.setBlockState(hiddenClass.add(-2, 1, 0), Blocks.AIR.getDefaultState(), 3);
+        schoolWorld.setBlockState(hiddenClass.add(-2, 2, 0), Blocks.AIR.getDefaultState(), 3);
     }
 
     private static void saveSchoolTag(MinecraftServer server) {
