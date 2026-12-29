@@ -221,6 +221,7 @@ public final class RoofEventSystem {
         player.addCommandTag(CHOICE_TAG);
         if (chooseBobPhone) {
             player.addCommandTag("outcast_vanilla_choice");
+            OutcastMod.applyVanillaChoice(player);
         } else {
             player.addCommandTag("outcast_samsung_choice");
         }
