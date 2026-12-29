@@ -45,16 +45,17 @@ public final class PhoneScreen extends Screen {
     private void renderHome(DrawContext c,int x,int y,int w,int h,int mx,int my) {
         c.drawText(textRenderer,"СОЦСЕТЬ МОБОВ",x+12,y+43,0xFF9AA7B7,false);
         drawWrapped(c,"Изгойская хроника — фото, обсуждения и новости.",x+12,y+61,w-24,11,0xFFFFFFFF,3);
-        int tx=x+12, ty=y+(h-88)/2+8, tw=w-24, th=88;
+        int tx=x+12, tw=w-24, th=OutcastClient.hasBobInvite()?62:88;
+        int ty=OutcastClient.hasBobInvite()?y+80:y+(h-88)/2+8;
         boolean hover=mx>=tx&&mx<=tx+tw&&my>=ty&&my<=ty+th;
         rounded(c,tx,ty,tw,th,11,hover?0xFF303B4A:CARD);
         rounded(c,tx+10,ty+10,30,30,15,ACCENT);
         c.drawCenteredTextWithShadow(textRenderer,Text.literal("O"),tx+25,ty+20,0xFF111820);
-        drawWrapped(c,"ИЗГОЙСКАЯ ЛЕНТА",tx+10,ty+47,tw-20,11,0xFFFFFFFF,2);
+        drawWrapped(c,"ИЗГОЙСКАЯ ЛЕНТА",tx+10,ty+(th==62?25:47),tw-20,11,0xFFFFFFFF,2);
         c.drawText(textRenderer,"Открыть →",tx+10,ty+th-16,ACCENT,false);
         c.drawText(textRenderer,"ПОСТОВ: "+PhoneHistory.getPosts().size(),x+12,y+h-30,0xFF687687,false);
         if (OutcastClient.hasBobInvite()) {
-            int by = y + 112;
+            int by = y + 150;
             rounded(c,tx,by,tw,66,10,0xFF392027);
             rounded(c,tx+9,by+9,34,34,17,0xFFB63B36);
             c.drawCenteredTextWithShadow(textRenderer,Text.literal("Б"),tx+26,by+20,0xFFFFFFFF);
@@ -162,7 +163,7 @@ public final class PhoneScreen extends Screen {
             }
             return true;
         }
-        if (OutcastClient.hasBobInvite() && mx>=x+12&&mx<=x+w-12&&my>=y+112&&my<=y+178) { showingBob=true; return true; }
+        if (OutcastClient.hasBobInvite() && mx>=x+12&&mx<=x+w-12&&my>=y+150&&my<=y+212) { showingBob=true; return true; }
         if(!showingNews){int tx=x+12,ty=y+(h-88)/2+8;if(mx>=tx&&mx<=tx+w-24&&my>=ty&&my<=ty+88){showingNews=true;scrollOffset=0;return true;}}
         else if(mx>=x+7&&mx<=x+27&&my>=y+30&&my<=y+57){showingNews=false;return true;}
         return super.mouseClicked(mx,my,button);
