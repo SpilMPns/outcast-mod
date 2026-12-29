@@ -4,6 +4,7 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.texture.NativeImageBackedTexture;
+import net.minecraft.client.option.Perspective;
 import net.minecraft.client.util.ScreenshotRecorder;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.mob.MobEntity;
@@ -23,6 +24,7 @@ public final class PhonePhotoCapture {
     private static int requestedObserverEntityId = -1;
     private static int requestWaitTicks;
     private static Entity cameraToRestore;
+    private static Perspective perspectiveToRestore;
     private static MobEntity observerBeingAimed;
     private static float oldYaw, oldPitch, oldPrevYaw, oldPrevPitch, oldHeadYaw, oldBodyYaw;
     private static final List<Photo> PHOTOS = new ArrayList<>();
@@ -102,6 +104,7 @@ public final class PhonePhotoCapture {
                 || !observer.canSee(client.player)) return;
 
         cameraToRestore = client.getCameraEntity();
+        perspectiveToRestore = client.options.getPerspective();
         observerBeingAimed = observer;
         oldYaw = observer.getYaw();
         oldPitch = observer.getPitch();
@@ -122,6 +125,9 @@ public final class PhonePhotoCapture {
         observer.prevHeadYaw = yaw;
         observer.bodyYaw = yaw;
         observer.prevBodyYaw = yaw;
+        // The local player renderer suppresses the player model in first-person mode.
+        // A mob POV still needs the complete player skin/model in the captured frame.
+        client.options.setPerspective(Perspective.THIRD_PERSON_BACK);
         client.setCameraEntity(observer);
     }
 
@@ -161,6 +167,8 @@ public final class PhonePhotoCapture {
                 observerBeingAimed.prevBodyYaw = oldBodyYaw;
             }
             if (client.player != null && cameraToRestore != null) client.setCameraEntity(cameraToRestore);
+            if (perspectiveToRestore != null) client.options.setPerspective(perspectiveToRestore);
+            perspectiveToRestore = null;
             cameraToRestore = null;
             observerBeingAimed = null;
         }
