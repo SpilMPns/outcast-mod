@@ -347,7 +347,8 @@ public final class OutcastMod implements ModInitializer {
                 : "Ты свернулся клубочком. Мобы тебя не тронут, пока ты не развернёшься."), true);
             pacifyNearbyForCurl(player);
         } else {
-            if (session != null && !session.escalated && session.playerCurled && !session.humiliationTriggered) {
+            if (session != null && !session.escalated && session.playerCurled && !session.humiliationTriggered
+                    && !player.isCreative() && !player.isSpectator()) {
                 session.humiliationTriggered = true;
                 session.humiliationEndsAt = player.getServer().getTicks() + 7L * 20L;
                 ServerPlayNetworking.send(player, new HarassmentStatePayload(false, false, true));
@@ -902,6 +903,11 @@ public final class OutcastMod implements ModInitializer {
 
     private static void finish(ServerPlayerEntity player, Session session, long now, String message) {
         setRecordingActive(player, session, false);
+        boolean leavingOutcastLock = player.isCreative() || player.isSpectator();
+        if (leavingOutcastLock && isCurled(player)) {
+            // Creative/spectator mode must always release a forced curl immediately.
+            setCurlState(player, false);
+        }
         if (player.getServer() != null) {
             removePhonesFromSessionMobs(player.getServer(), session);
         }
@@ -915,7 +921,9 @@ public final class OutcastMod implements ModInitializer {
         if (!isCurled(player) && !player.isTouchingWater() && !player.isInLava()) player.setPose(session.originalPose);
         restoreMobStates(player.getServer(), session);
         if (isCurled(player)) pacifyNearbyForCurl(player);
-        ServerPlayNetworking.send(player, new HarassmentStatePayload(false));
+        ServerPlayNetworking.send(player, leavingOutcastLock
+            ? new HarassmentStatePayload(false, true)
+            : new HarassmentStatePayload(false));
         NEXT_ATTEMPT.put(player.getUuid(), now + COOLDOWN);
         if (!message.isBlank()) {
             player.sendMessage(Text.literal(message).formatted(Formatting.GRAY), false);
