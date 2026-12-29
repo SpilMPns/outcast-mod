@@ -25,7 +25,9 @@ public final class PhoneHistory {
             if (!Files.exists(FILE)) return;
             for (String line : Files.readAllLines(FILE, StandardCharsets.UTF_8)) {
                 String[] parts = line.split("\\t", -1);
-                if (parts.length == 2) {
+                if (parts.length == 1) {
+                    addLoaded("Житель", line, System.currentTimeMillis(), "");
+                } else if (parts.length == 4) {
                     addLoaded("Житель", parts[1], System.currentTimeMillis(), "");
                 } else if (parts.length == 4) {
                     String author = decode(parts[0]);
@@ -93,8 +95,8 @@ public final class PhoneHistory {
             Files.createDirectories(FILE.getParent());
             List<String> lines = new ArrayList<>();
             for (Post post : POSTS) {
-                lines.add(encode(post.author()) + "\\t" + encode(post.message()) + "\\t"
-                    + post.createdAt() + "\\t" + encode(post.photoFile()));
+                lines.add(encode(post.author()) + "\t" + encode(post.message()) + "\t"
+                    + post.createdAt() + "\t" + encode(post.photoFile()));
             }
             Files.write(FILE, lines, StandardCharsets.UTF_8);
         } catch (IOException exception) {
