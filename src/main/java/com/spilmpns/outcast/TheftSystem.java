@@ -68,7 +68,8 @@ public final class TheftSystem {
     public static boolean stealInventoryItem(ServerPlayerEntity player, MobEntity bully) {
         List<Integer> occupied = new ArrayList<>();
         for (int slot = 0; slot < Math.min(36, player.getInventory().size()); slot++) {
-            if (!player.getInventory().getStack(slot).isEmpty()) occupied.add(slot);
+            ItemStack candidate = player.getInventory().getStack(slot);
+            if (!candidate.isEmpty() && !candidate.isOf(ModItems.PHONE)) occupied.add(slot);
         }
         if (occupied.isEmpty()) return false;
 
