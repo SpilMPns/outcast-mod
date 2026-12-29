@@ -81,9 +81,24 @@ public final class DuelCatalogModelLoader {
     }
 
     public static Identifier textureFor(String translationKey) {
+        return textureFor(translationKey, null);
+    }
+
+    /**
+     * Prefer the entity renderer's actual texture when it has the same UV canvas
+     * dimensions as the imported model. This preserves cat, horse, fox, parrot,
+     * and other vanilla texture variants instead of forcing the catalog example.
+     */
+    public static Identifier textureFor(String translationKey, Identifier entityTexture) {
         loadCatalog();
-        JsonArray definition = DEFINITIONS.get(entityId(translationKey));
-        if (definition != null && isTextureCompatible(entityId(translationKey), definition)) {
+        String id = entityId(translationKey);
+        JsonArray definition = DEFINITIONS.get(id);
+        if (definition != null && isTextureCompatible(id, definition)) {
+            int width = definition.get(2).getAsInt();
+            int height = definition.get(3).getAsInt();
+            if (entityTexture != null && hasCompatibleTexture(entityTexture, width, height)) {
+                return entityTexture;
+            }
             return legacyTextureAlias(Identifier.of(definition.get(1).getAsString()));
         }
         return NpcSkinTextures.forTranslationKey(translationKey);
@@ -172,14 +187,19 @@ public final class DuelCatalogModelLoader {
 
     private static boolean hasCompatibleTexture(JsonArray definition) {
         Identifier texture = legacyTextureAlias(Identifier.of(definition.get(1).getAsString()));
+        return hasCompatibleTexture(texture, definition.get(2).getAsInt(),
+            definition.get(3).getAsInt());
+    }
+
+    private static boolean hasCompatibleTexture(Identifier texture, int expectedWidth,
+                                                int expectedHeight) {
         Resource resource = MinecraftClient.getInstance().getResourceManager()
             .getResource(texture).orElse(null);
         if (resource == null) return false;
 
         try (var stream = resource.getInputStream();
              NativeImage image = NativeImage.read(stream)) {
-            return image.getWidth() == definition.get(2).getAsInt()
-                && image.getHeight() == definition.get(3).getAsInt();
+            return image.getWidth() == expectedWidth && image.getHeight() == expectedHeight;
         } catch (Exception exception) {
             System.err.println("[OUTCAST] Could not validate duel texture " + texture
                 + ": " + exception.getMessage());
