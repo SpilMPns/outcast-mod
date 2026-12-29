@@ -123,6 +123,8 @@ public final class ShameEventSystem {
         }
 
         if (WORLD_START_TICK == null) WORLD_START_TICK = (long) now;
+        if (SchoolEventSystem.shouldHoldShame(now)) return;
+
         if (!queuePrepared && now - WORLD_START_TICK >= DELAY) {
             List<ServerPlayerEntity> eligible = new ArrayList<>();
             for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList()) {
