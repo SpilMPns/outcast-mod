@@ -164,7 +164,7 @@ public final class PhoneScreen extends Screen {
             return true;
         }
         if (OutcastClient.hasBobInvite() && mx>=x+12&&mx<=x+w-12&&my>=y+150&&my<=y+212) { showingBob=true; return true; }
-        if(!showingNews){int tx=x+12,ty=y+(h-88)/2+8;if(mx>=tx&&mx<=tx+w-24&&my>=ty&&my<=ty+88){showingNews=true;scrollOffset=0;return true;}}
+        if(!showingNews){int tx=x+12,ty=OutcastClient.hasBobInvite()?y+80:y+(h-88)/2+8;if(mx>=tx&&mx<=tx+w-24&&my>=ty&&my<=ty+88){showingNews=true;scrollOffset=0;return true;}}
         else if(mx>=x+7&&mx<=x+27&&my>=y+30&&my<=y+57){showingNews=false;return true;}
         return super.mouseClicked(mx,my,button);
     }
