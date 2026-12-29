@@ -5,6 +5,8 @@ import com.spilmpns.outcast.client.OutcastClient;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.render.entity.LivingEntityRenderer;
 import net.minecraft.client.render.entity.feature.FeatureRenderer;
+import net.minecraft.client.render.entity.feature.FeatureRendererContext;
+import net.minecraft.client.render.entity.feature.HeldItemFeatureRenderer;
 import net.minecraft.client.render.entity.model.EntityModel;
 import net.minecraft.client.render.entity.model.EntityModelLayers;
 import net.minecraft.client.render.entity.model.PlayerEntityModel;
@@ -38,6 +40,7 @@ public abstract class MobNpcRendererMixin<T extends LivingEntity, M extends Enti
     @Unique private M outcast$originalModel;
     @Unique private PlayerEntityModel<T> outcast$npcModel;
     @Unique private List<FeatureRenderer<T, M>> outcast$cachedFeatures;
+    @Unique private HeldItemFeatureRenderer<T, PlayerEntityModel<T>> outcast$heldItemFeature;
     @Unique private boolean outcast$npcRenderActive;
 
     @Unique
@@ -75,6 +78,19 @@ public abstract class MobNpcRendererMixin<T extends LivingEntity, M extends Enti
             outcast$cachedFeatures = new ArrayList<>(this.features);
         }
         this.features.clear();
+
+        // Generic mob renderers do not all have a held-item layer. Add one that
+        // uses the temporary player model so the mob's iPhone is visible in-hand.
+        if (outcast$heldItemFeature == null) {
+            @SuppressWarnings("unchecked")
+            FeatureRendererContext<T, PlayerEntityModel<T>> context =
+                (FeatureRendererContext<T, PlayerEntityModel<T>>) (Object) this;
+            outcast$heldItemFeature = new HeldItemFeatureRenderer<>(
+                context, MinecraftClient.getInstance().getEntityRenderDispatcher().getHeldItemRenderer());
+        }
+        @SuppressWarnings("unchecked")
+        FeatureRenderer<T, M> heldItemFeature = (FeatureRenderer<T, M>) (FeatureRenderer<?, ?>) outcast$heldItemFeature;
+        this.features.add(heldItemFeature);
         this.outcast$npcRenderActive = true;
     }
 
