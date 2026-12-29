@@ -10,6 +10,7 @@ import java.util.List;
 
 public final class PhoneScreen extends Screen {
     private static final int ACCENT = 0xFFFFC928, PANEL = 0xFF0D1118, CARD = 0xFF1B222D;
+    private static final int CARD_HEIGHT = 124, CARD_GAP = 7;
     private boolean showingNews;
     private int scrollOffset;
     public PhoneScreen() { super(Text.literal("OUTCAST SOCIAL")); }
@@ -56,22 +57,32 @@ public final class PhoneScreen extends Screen {
         drawWrapped(c,"ИЗГОЙСКАЯ ЛЕНТА",x+29,y+39,w-40,10,0xFFFFFFFF,2);
         c.drawText(textRenderer,"ПОСТЫ И ФОТОГРАФИИ",x+12,y+60,0xFF8C9AAA,false);
         c.fill(x+12,y+72,x+w-12,y+73,0xFF35404D);
-        int top=y+80, bottom=y+h-24, cardW=w-24, cardH=124, gap=7;
+
+        int areaTop=y+80, areaBottom=y+h-24, areaHeight=areaBottom-areaTop;
+        int cardW=w-24;
         List<PhoneHistory.Post> posts=PhoneHistory.getPosts();
         int photos=PhonePhotoCapture.getPhotos().size();
         int count=posts.size();
-        int visible=Math.max(1,(bottom-top+gap)/(cardH+gap));
+        int visible=Math.max(1,(areaHeight+CARD_GAP)/(CARD_HEIGHT+CARD_GAP));
         int max=Math.max(0,count-visible);
         scrollOffset=MathHelper.clamp(scrollOffset,0,max);
         if(posts.isEmpty()){
-            c.drawCenteredTextWithShadow(textRenderer,Text.literal("Лента пока пуста"),width/2,top+25,0xFF9AA7B7);
+            c.drawCenteredTextWithShadow(textRenderer,Text.literal("Лента пока пуста"),width/2,
+                areaTop+Math.max(0,(areaHeight-textRenderer.fontHeight)/2),0xFF9AA7B7);
             return;
         }
-        int end=count-scrollOffset, start=Math.max(0,end-visible), row=0;
-        for(int i=end-1;i>=start;i--){
+
+        int end=count-scrollOffset;
+        int shown=Math.min(visible,end);
+        int start=end-shown;
+        int contentHeight=shown*CARD_HEIGHT+Math.max(0,shown-1)*CARD_GAP;
+        int firstY=areaTop+Math.max(0,(areaHeight-contentHeight)/2);
+
+        for(int row=0;row<shown;row++){
+            int i=end-1-row;
             PhoneHistory.Post post=posts.get(i);
-            int cy=bottom-cardH-row*(cardH+gap);
-            rounded(c,x+12,cy,cardW,cardH,8,CARD);
+            int cy=firstY+row*(CARD_HEIGHT+CARD_GAP);
+            rounded(c,x+12,cy,cardW,CARD_HEIGHT,8,CARD);
             String author=post.author().isBlank()?"Житель":post.author();
             int avatarColor=0xFF000000 | (author.hashCode() & 0x00FFFFFF);
             rounded(c,x+18,cy+7,20,20,10,avatarColor);
@@ -91,7 +102,6 @@ public final class PhoneScreen extends Screen {
                     c.drawText(textRenderer,"▧ ФОТО НЕ НАЙДЕНО",x+18,cy+82,0xFFE6A56D,false);
                 }
             }
-            row++;
         }
         c.drawText(textRenderer,"ЛИСТАЙ КОЛЁСИКОМ • ФОТО: "+photos,x+13,y+h-19,0xFF687687,false);
     }
@@ -122,7 +132,12 @@ public final class PhoneScreen extends Screen {
 
     @Override
     public boolean mouseScrolled(double mx,double my,double horizontal,double vertical) {
-        if(showingNews){int visible=Math.max(1,(phoneHeight()-104)/131);int max=Math.max(0,PhoneHistory.getPosts().size()-visible);scrollOffset=MathHelper.clamp(scrollOffset+(vertical<0?1:-1),0,max);return true;}
+        if(showingNews){
+            int visible=Math.max(1,(phoneHeight()-104+CARD_GAP)/(CARD_HEIGHT+CARD_GAP));
+            int max=Math.max(0,PhoneHistory.getPosts().size()-visible);
+            scrollOffset=MathHelper.clamp(scrollOffset+(vertical<0?1:-1),0,max);
+            return true;
+        }
         return super.mouseScrolled(mx,my,horizontal,vertical);
     }
     @Override public boolean shouldPause(){return false;}
