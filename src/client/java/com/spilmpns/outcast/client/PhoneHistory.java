@@ -1,53 +1,104 @@
 package com.spilmpns.outcast.client;
 
 import net.fabricmc.loader.api.FabricLoader;
-
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.Collections;
 import java.util.List;
 
 public final class PhoneHistory {
-    private static final int MAX_MESSAGES = 100;
-    private static final List<String> MESSAGES = new ArrayList<>();
-    private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("outcast-phone-history.txt");
+    private static final int MAX_POSTS = 300;
+    private static final List<Post> POSTS = new ArrayList<>();
+    private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("outcast-social-feed.txt");
 
     private PhoneHistory() {}
 
-    public static void load() {
-        MESSAGES.clear();
+    public record Post(String author, String message, long createdAt, String photoFile) {}
+
+    public static synchronized void load() {
+        POSTS.clear();
         try {
-            if (Files.exists(FILE)) {
-                List<String> saved = Files.readAllLines(FILE, StandardCharsets.UTF_8);
-                int start = Math.max(0, saved.size() - MAX_MESSAGES);
-                MESSAGES.addAll(saved.subList(start, saved.size()));
+            if (!Files.exists(FILE)) return;
+            for (String line : Files.readAllLines(FILE, StandardCharsets.UTF_8)) {
+                String[] parts = line.split("\\t", -1);
+                if (parts.length == 2) {
+                    addLoaded("Житель", parts[1], System.currentTimeMillis(), "");
+                } else if (parts.length == 4) {
+                    String author = decode(parts[0]);
+                    String message = decode(parts[1]);
+                    long time = Long.parseLong(parts[2]);
+                    String photo = decode(parts[3]);
+                    addLoaded(author, message, time, photo);
+                }
             }
-        } catch (IOException exception) {
-            System.err.println("[OUTCAST] Could not load phone history: " + exception.getMessage());
+        } catch (Exception exception) {
+            System.err.println("[OUTCAST] Could not load social feed: " + exception.getMessage());
         }
     }
 
-    public static void add(String message) {
-        MESSAGES.add(message);
-        while (MESSAGES.size() > MAX_MESSAGES) {
-            MESSAGES.remove(0);
+    private static String decode(String value) {
+        return new String(Base64.getDecoder().decode(value), StandardCharsets.UTF_8);
+    }
+
+    private static String encode(String value) {
+        return Base64.getEncoder().encodeToString(value.getBytes(StandardCharsets.UTF_8));
+    }
+
+    private static void addLoaded(String author, String message, long time, String photo) {
+        POSTS.add(new Post(author, message, time, photo));
+        while (POSTS.size() > MAX_POSTS) POSTS.remove(0);
+    }
+
+    public static synchronized void add(String message) {
+        String author = "Житель";
+        String body = message;
+        if (message.startsWith("[") && message.contains("]")) {
+            int end = message.indexOf(']');
+            author = message.substring(1, end).replace("Снимает / ", "").trim();
+            body = message.substring(end + 1).trim();
         }
+        add(author, body);
+    }
+
+    public static synchronized void add(String author, String message) {
+        addPost(author, message, "");
+    }
+
+    public static synchronized void addPhoto(String author, String message, String photoFile) {
+        addPost(author, message, photoFile);
+    }
+
+    private static void addPost(String author, String message, String photoFile) {
+        POSTS.add(new Post(author, message, System.currentTimeMillis(), photoFile));
+        while (POSTS.size() > MAX_POSTS) POSTS.remove(0);
         save();
     }
 
-    public static List<String> getMessages() {
-        return Collections.unmodifiableList(new ArrayList<>(MESSAGES));
+    public static synchronized List<Post> getPosts() {
+        return Collections.unmodifiableList(new ArrayList<>(POSTS));
+    }
+
+    public static synchronized List<String> getMessages() {
+        List<String> result = new ArrayList<>();
+        for (Post post : POSTS) result.add("[" + post.author() + "] " + post.message());
+        return Collections.unmodifiableList(result);
     }
 
     private static void save() {
         try {
             Files.createDirectories(FILE.getParent());
-            Files.write(FILE, MESSAGES, StandardCharsets.UTF_8);
+            List<String> lines = new ArrayList<>();
+            for (Post post : POSTS) {
+                lines.add(encode(post.author()) + "\\t" + encode(post.message()) + "\\t"
+                    + post.createdAt() + "\\t" + encode(post.photoFile()));
+            }
+            Files.write(FILE, lines, StandardCharsets.UTF_8);
         } catch (IOException exception) {
-            System.err.println("[OUTCAST] Could not save phone history: " + exception.getMessage());
+            System.err.println("[OUTCAST] Could not save social feed: " + exception.getMessage());
         }
     }
 }
