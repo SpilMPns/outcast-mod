@@ -21,6 +21,8 @@ import com.spilmpns.outcast.RecordingStatePayload;
 import com.spilmpns.outcast.PhonePhotoPayload;
 import com.spilmpns.outcast.MobAnimationPayload;
 import com.spilmpns.outcast.ShameEventPayload;
+import com.spilmpns.outcast.BobInvitePayload;
+import com.spilmpns.outcast.PhoneChoicePayload;
 import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.sound.AbstractSoundInstance;
@@ -41,6 +43,9 @@ public final class OutcastClient implements ClientModInitializer {
     private static boolean forcedCurl;
     private static boolean harassmentActive;
     private static boolean shameEventActive;
+    private static boolean bobInviteAvailable;
+    private static boolean bobChoicePhase;
+    private static String bobMessage = "";
     private static String shameEventTitle = "";
     private static final Map<UUID, UrineEffect> urineEffects = new HashMap<>();
     private static final Map<Integer, Integer> mobAnimationPoses = new HashMap<>();
@@ -71,6 +76,15 @@ public final class OutcastClient implements ClientModInitializer {
         }
     }
 
+    public static boolean hasBobInvite() { return bobInviteAvailable; }
+    public static boolean isBobChoicePhase() { return bobChoicePhase; }
+    public static String getBobMessage() { return bobMessage; }
+    public static void chooseBobPhone(boolean choose) {
+        if (ClientPlayNetworking.canSend(PhoneChoicePayload.ID)) {
+            ClientPlayNetworking.send(new PhoneChoicePayload(choose));
+        }
+        if (MinecraftClient.getInstance().currentScreen != null) MinecraftClient.getInstance().setScreen(null);
+    }
     public static boolean isCurling() { return curling; }
     public static boolean isCurling(PlayerEntity entity) {
         var client = net.minecraft.client.MinecraftClient.getInstance();
@@ -122,6 +136,13 @@ public final class OutcastClient implements ClientModInitializer {
             context.client().execute(() -> {
                 shameEventActive = payload.active();
                 shameEventTitle = payload.title();
+            })
+        );
+        ClientPlayNetworking.registerGlobalReceiver(BobInvitePayload.ID, (payload, context) ->
+            context.client().execute(() -> {
+                bobInviteAvailable = payload.active();
+                bobChoicePhase = payload.choicePhase();
+                bobMessage = payload.message();
             })
         );
         ClientPlayNetworking.registerGlobalReceiver(RecordingStatePayload.ID, (payload, context) ->
@@ -236,6 +257,9 @@ public final class OutcastClient implements ClientModInitializer {
                 harassmentActive = false;
                 shameEventActive = false;
                 shameEventTitle = "";
+                bobInviteAvailable = false;
+                bobChoicePhase = false;
+                bobMessage = "";
                 return;
             }
             if (client.player.isDead()) {
