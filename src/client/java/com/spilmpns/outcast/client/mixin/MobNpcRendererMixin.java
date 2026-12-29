@@ -49,7 +49,7 @@ public abstract class MobNpcRendererMixin<T extends LivingEntity, M extends Enti
 
         boolean filming = mob.getMainHandStack().isOf(ModItems.PHONE);
         boolean sceneBully = OutcastClient.getMobAnimationPose(mob) > 0;
-        boolean activeBullying = OutcastClient.isHarassmentActive();
+        boolean activeBullying = OutcastClient.isNpcBullyingActive();
         if (!filming && !sceneBully && !activeBullying) return;
 
         if (outcast$npcModel == null) {
