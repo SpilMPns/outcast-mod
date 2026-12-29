@@ -557,7 +557,7 @@ public final class OutcastMod implements ModInitializer {
 
         List<MobEntity> observers = player.getWorld().getEntitiesByClass(
             MobEntity.class, player.getBoundingBox().expand(8.0),
-            mob -> mob.isAlive() && !mob.getUuid().equals(bully.getUuid())
+            mob -> mob.isAlive() && !mob.getUuid().equals(bully.getUuid()) && mob.canSee(player)
         );
         setRecordingActive(player, session, !observers.isEmpty() && !session.recordingSuppressed);
         if (!observers.isEmpty() && !session.photoRequested) {
