@@ -17,27 +17,18 @@ public abstract class PhoneRespawnMixin {
             at = @At("TAIL"))
     private void outcast$carryPhoneIntoRespawn(ServerPlayerEntity oldPlayer, boolean alive,
                                                CallbackInfo ci) {
-        PlayerInventory oldInventory = oldPlayer.getInventory();
-        ItemStack phone = outcast$takePhone(oldInventory);
-        if (phone.isEmpty()) return;
-
         PlayerInventory newInventory = ((ServerPlayerEntity) (Object) this).getInventory();
-        outcast$clearPhones(newInventory);
+        ItemStack phone = outcast$takePhone(newInventory);
+        if (phone.isEmpty()) phone = outcast$takePhone(oldPlayer.getInventory());
+        if (phone.isEmpty()) return;
 
         int handSlot = Math.max(0, Math.min(8, newInventory.selectedSlot));
         ItemStack displaced = newInventory.main.get(handSlot);
         if (!displaced.isEmpty()) {
-            int emptySlot = newInventory.getEmptySlot();
-            if (emptySlot >= 0 && emptySlot != handSlot) {
-                newInventory.main.set(emptySlot, displaced);
-            } else {
-                // Keep the existing item safe if the inventory is completely full.
-                int fallback = outcast$firstEmpty(newInventory.main);
-                if (fallback >= 0 && fallback != handSlot) {
-                    newInventory.main.set(fallback, displaced);
-                } else {
-                    newInventory.offHand.set(0, displaced);
-                }
+            if (!outcast$putInFirstEmpty(newInventory, displaced)) {
+                // If every slot is occupied, use vanilla's safe offer-or-drop
+                // behavior rather than silently deleting the displaced item.
+                newInventory.offerOrDrop(displaced);
             }
         }
 
@@ -49,8 +40,10 @@ public abstract class PhoneRespawnMixin {
     @Unique
     private static ItemStack outcast$takePhone(PlayerInventory inventory) {
         ItemStack found = outcast$takePhoneFromList(inventory.main);
-        if (found.isEmpty()) found = outcast$takePhoneFromList(inventory.armor);
-        if (found.isEmpty()) found = outcast$takePhoneFromList(inventory.offHand);
+        ItemStack armorPhone = outcast$takePhoneFromList(inventory.armor);
+        ItemStack offhandPhone = outcast$takePhoneFromList(inventory.offHand);
+        if (found.isEmpty()) found = armorPhone;
+        if (found.isEmpty()) found = offhandPhone;
         return found;
     }
 
@@ -67,10 +60,23 @@ public abstract class PhoneRespawnMixin {
     }
 
     @Unique
-    private static void outcast$clearPhones(PlayerInventory inventory) {
-        outcast$takePhoneFromList(inventory.main);
-        outcast$takePhoneFromList(inventory.armor);
-        outcast$takePhoneFromList(inventory.offHand);
+    private static boolean outcast$putInFirstEmpty(PlayerInventory inventory, ItemStack stack) {
+        int slot = outcast$firstEmpty(inventory.main);
+        if (slot >= 0) {
+            inventory.main.set(slot, stack);
+            return true;
+        }
+        slot = outcast$firstEmpty(inventory.armor);
+        if (slot >= 0) {
+            inventory.armor.set(slot, stack);
+            return true;
+        }
+        slot = outcast$firstEmpty(inventory.offHand);
+        if (slot >= 0) {
+            inventory.offHand.set(slot, stack);
+            return true;
+        }
+        return false;
     }
 
     @Unique
