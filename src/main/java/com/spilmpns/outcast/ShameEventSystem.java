@@ -230,7 +230,8 @@ public final class ShameEventSystem {
                     for (int x = -9; x <= 9 && safe; x++) for (int z = -9; z <= 9; z++) {
                         BlockPos p = floor.add(x, 0, z);
                         BlockState state = world.getBlockState(p);
-                        if (!state.isSolidBlock(world, p) || !world.getFluidState(p).isEmpty()
+                        if (SchoolEventSystem.isProtected(world, p)
+                                || !state.isSolidBlock(world, p) || !world.getFluidState(p).isEmpty()
                                 || !world.getBlockState(p.up()).isAir()
                                 || !world.getBlockState(p.up(2)).isAir()) { safe = false; break; }
                     }
