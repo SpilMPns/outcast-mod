@@ -1,0 +1,385 @@
+package com.spilmpns.outcast;
+
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.minecraft.block.BlockState;
+import net.minecraft.block.Blocks;
+import net.minecraft.entity.EntityType;
+import net.minecraft.entity.mob.MobEntity;
+import net.minecraft.entity.passive.VillagerEntity;
+import net.minecraft.item.ItemStack;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.server.world.ServerWorld;
+import net.minecraft.text.Text;
+import net.minecraft.util.Formatting;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Vec3d;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+
+/**
+ * Persistent three-storey school and its hidden classroom event.
+ * All event state is server-owned; each participant has an independent return point.
+ */
+public final class SchoolEventSystem {
+    private static final long AUTO_START = 24_000L;
+    private static final long LESSON_LENGTH = 3_600L;
+    private static final long SHAME_DELAY_AFTER_LESSON = 2_400L;
+    private static final String SCHOOL_TAG = "outcast_school;";
+    private static final Set<UUID> PARTICIPANTS = new HashSet<>();
+    private static final Map<UUID, ReturnPoint> RETURNS = new HashMap<>();
+    private static final List<UUID> NPCS = new ArrayList<>();
+    private static ServerWorld schoolWorld;
+    private static BlockPos origin;
+    private static BlockPos hiddenClass;
+    private static long worldStartTick;
+    private static long lessonEndsAt;
+    private static long shameHoldUntil;
+    private static boolean lessonActive;
+    private static boolean lessonStarted;
+    private static boolean schoolBuilt;
+
+    private SchoolEventSystem() {}
+
+    public static void register() {
+        ServerLifecycleEvents.SERVER_STARTED.register(server -> {
+            worldStartTick = server.getTicks();
+            ServerWorld world = server.getOverworld();
+            if (!loadSchool(server) && buildSchool(world)) saveSchoolTag(server);
+        });
+        ServerTickEvents.END_SERVER_TICK.register(SchoolEventSystem::tick);
+        ServerLifecycleEvents.SERVER_STOPPING.register(server -> restoreParticipants(server));
+    }
+
+    public static boolean isLocked(ServerPlayerEntity player) {
+        return lessonActive && PARTICIPANTS.contains(player.getUuid());
+    }
+
+    public static boolean isProtected(ServerWorld world, BlockPos pos) {
+        return schoolBuilt && schoolWorld == world
+            && pos.getX() >= origin.getX() - 18 && pos.getX() <= origin.getX() + 18
+            && pos.getZ() >= origin.getZ() - 15 && pos.getZ() <= origin.getZ() + 15
+            && pos.getY() >= origin.getY() && pos.getY() <= origin.getY() + 18;
+    }
+
+    public static boolean shouldHoldShame(long now) {
+        return lessonActive || now < shameHoldUntil;
+    }
+
+    private static void tick(MinecraftServer server) {
+        long now = server.getTicks();
+        if (!schoolBuilt && !loadSchool(server)) {
+            if (buildSchool(server.getOverworld())) saveSchoolTag(server);
+        }
+        if (!lessonStarted && (now - worldStartTick >= AUTO_START || playerFoundHiddenClass(server))) {
+            startLesson(server, now);
+        }
+        if (!lessonActive) return;
+
+        if (now >= lessonEndsAt) {
+            finishLesson(server, now);
+            return;
+        }
+
+        for (UUID id : PARTICIPANTS) {
+            ServerPlayerEntity player = server.getPlayerManager().getPlayer(id);
+            if (player == null) continue;
+            player.setVelocity(Vec3d.ZERO);
+            player.velocityModified = true;
+            player.setSprinting(false);
+            if (player.age % 80 == 0) {
+                String[] lesson = {
+                    "Учитель: Унижение не делает сильнее. Оно показывает слабость того, кто его выбирает.",
+                    "Учитель: Не повторяйте слухи и не превращайте чужую ошибку в публичное зрелище.",
+                    "Учитель: Если толпа давит на одного, остановитесь и позовите того, кто может помочь.",
+                    "Учитель: Слова оставляют след. Ответственность за них несёт тот, кто их произносит.",
+                    "Учитель: Не снимайте травлю ради просмотров. Поддержите человека и сохраните доказательства безопасно."
+                };
+                int index = Math.floorMod((int)(now / 80L), lesson.length);
+                player.sendMessage(Text.literal(lesson[index]).formatted(Formatting.GOLD), false);
+            }
+        }
+    }
+
+    private static boolean playerFoundHiddenClass(MinecraftServer server) {
+        if (hiddenClass == null || schoolWorld == null) return false;
+        for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList()) {
+            if (player.getServerWorld() == schoolWorld
+                    && player.getBlockPos().isWithinDistance(hiddenClass, 3.5)) return true;
+        }
+        return false;
+    }
+
+    private static void startLesson(MinecraftServer server, long now) {
+        if (lessonStarted || hiddenClass == null || schoolWorld == null) return;
+        lessonStarted = true;
+        lessonActive = true;
+        lessonEndsAt = now + LESSON_LENGTH;
+        for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList()) {
+            if (player.isCreative() || player.isSpectator() || !player.isAlive()) continue;
+            RETURNS.put(player.getUuid(), new ReturnPoint(player.getServerWorld(), player.getPos(),
+                player.getYaw(), player.getPitch()));
+            PARTICIPANTS.add(player.getUuid());
+            player.teleport(schoolWorld, hiddenClass.getX() + 0.5, hiddenClass.getY() + 1.0,
+                hiddenClass.getZ() + 0.5, player.getYaw(), player.getPitch());
+            player.setVelocity(Vec3d.ZERO);
+            player.velocityModified = true;
+            player.sendMessage(Text.literal("ЗВОНОК! УРОК: КАК РАСПОЗНАТЬ ТРАВЛЮ И НЕ СТАТЬ ЕЁ ЧАСТЬЮ")
+                .formatted(Formatting.DARK_RED, Formatting.BOLD), false);
+        }
+        closeClassDoors();
+        server.getPlayerManager().broadcast(Text.literal("В школе начался внеплановый урок.")
+            .formatted(Formatting.GOLD), false);
+    }
+
+    private static void finishLesson(MinecraftServer server, long now) {
+        lessonActive = false;
+        restoreParticipants(server);
+        openClassDoors();
+        shameHoldUntil = now + SHAME_DELAY_AFTER_LESSON;
+        server.getPlayerManager().broadcast(Text.literal("Урок окончен. Через две минуты начнётся следующее событие.")
+            .formatted(Formatting.GRAY), false);
+    }
+
+    private static void restoreParticipants(MinecraftServer server) {
+        for (UUID id : new HashSet<>(PARTICIPANTS)) {
+            ServerPlayerEntity player = server.getPlayerManager().getPlayer(id);
+            ReturnPoint point = RETURNS.remove(id);
+            if (player != null && point != null && point.world.getServer() != null) {
+                player.teleport(point.world, point.pos.x, point.pos.y, point.pos.z, point.yaw, point.pitch);
+                player.setVelocity(Vec3d.ZERO);
+                player.velocityModified = true;
+            }
+        }
+        PARTICIPANTS.clear();
+    }
+
+    private static boolean buildSchool(ServerWorld world) {
+        BlockPos spawn = world.getSpawnPos();
+        BlockPos base = findLevelGround(world, spawn);
+        if (base == null) return false;
+        // Keep the school away from the actual spawn point and leave a clear approach.
+        BlockPos candidate = base.add(34, 0, 0);
+        BlockPos level = findLevelGround(world, candidate);
+        if (level == null) return false;
+        origin = level.toImmutable();
+        schoolWorld = world;
+        buildShellAndFloors(world, origin);
+        buildRoomsAndDetails(world, origin);
+        chooseHiddenClass(world, origin);
+        spawnSchoolPeople(world, origin);
+        schoolBuilt = true;
+        return true;
+    }
+
+    private static BlockPos findLevelGround(ServerWorld world, BlockPos around) {
+        for (int r = 0; r <= 48; r += 4) {
+            for (int dx = -r; dx <= r; dx += 4) for (int dz = -r; dz <= r; dz += 4) {
+                BlockPos top = world.getTopPosition(net.minecraft.world.Heightmap.Type.MOTION_BLOCKING_NO_LEAVES,
+                    around.add(dx, 0, dz));
+                BlockPos floor = top.down();
+                if (!world.getBlockState(floor).isSolidBlock(world, floor)
+                        || !world.getFluidState(floor).isEmpty()) continue;
+                boolean flat = true;
+                for (int x = -17; x <= 17 && flat; x += 2) for (int z = -14; z <= 14; z += 2) {
+                    BlockPos p = world.getTopPosition(net.minecraft.world.Heightmap.Type.MOTION_BLOCKING_NO_LEAVES,
+                        floor.add(x, 0, z)).down();
+                    if (Math.abs(p.getY() - floor.getY()) > 1 || !world.getFluidState(p).isEmpty()) {
+                        flat = false; break;
+                    }
+                }
+                if (flat) return floor;
+            }
+        }
+        return null;
+    }
+
+    private static void buildShellAndFloors(ServerWorld w, BlockPos o) {
+        // Footprint 35x29, three storeys, five blocks clear height per storey.
+        for (int y : new int[]{0, 6, 12, 18}) {
+            for (int x = -17; x <= 17; x++) for (int z = -14; z <= 14; z++)
+                w.setBlockState(o.add(x, y, z), y == 0 ? Blocks.POLISHED_ANDESITE.getDefaultState()
+                    : Blocks.SMOOTH_STONE.getDefaultState(), 3);
+        }
+        for (int floor = 0; floor < 3; floor++) {
+            int y = floor * 6;
+            for (int x = -17; x <= 17; x++) for (int z : new int[]{-14, 14}) {
+                w.setBlockState(o.add(x, y + 1, z), Blocks.BRICKS.getDefaultState(), 3);
+                w.setBlockState(o.add(x, y + 2, z), Blocks.BRICKS.getDefaultState(), 3);
+                w.setBlockState(o.add(x, y + 3, z), Blocks.GLASS_PANE.getDefaultState(), 3);
+                w.setBlockState(o.add(x, y + 4, z), Blocks.GLASS_PANE.getDefaultState(), 3);
+                w.setBlockState(o.add(x, y + 5, z), Blocks.BRICKS.getDefaultState(), 3);
+            }
+            for (int z = -14; z <= 14; z++) for (int x : new int[]{-17, 17}) {
+                w.setBlockState(o.add(x, y + 1, z), Blocks.BRICKS.getDefaultState(), 3);
+                w.setBlockState(o.add(x, y + 2, z), Blocks.GLASS_PANE.getDefaultState(), 3);
+                w.setBlockState(o.add(x, y + 3, z), Blocks.GLASS_PANE.getDefaultState(), 3);
+                w.setBlockState(o.add(x, y + 4, z), Blocks.BRICKS.getDefaultState(), 3);
+                w.setBlockState(o.add(x, y + 5, z), Blocks.BRICKS.getDefaultState(), 3);
+            }
+            // Corridor partitions and classroom doors.
+            for (int z = -12; z <= 12; z++) {
+                if (Math.abs(z) == 5) continue;
+                w.setBlockState(o.add(0, y + 1, z), Blocks.WHITE_CONCRETE.getDefaultState(), 3);
+                w.setBlockState(o.add(0, y + 2, z), Blocks.WHITE_CONCRETE.getDefaultState(), 3);
+                w.setBlockState(o.add(0, y + 3, z), Blocks.WHITE_CONCRETE.getDefaultState(), 3);
+            }
+            for (int x : new int[]{-11, -5, 5, 11}) {
+                for (int z = -12; z <= 12; z++) {
+                    if (z >= -2 && z <= 2) continue;
+                    w.setBlockState(o.add(x, y + 1, z), Blocks.WHITE_CONCRETE.getDefaultState(), 3);
+                    w.setBlockState(o.add(x, y + 2, z), Blocks.WHITE_CONCRETE.getDefaultState(), 3);
+                    w.setBlockState(o.add(x, y + 3, z), Blocks.WHITE_CONCRETE.getDefaultState(), 3);
+                }
+            }
+        }
+        // Grand entrance, double doors, canopy and front steps.
+        for (int x = -4; x <= 4; x++) {
+            w.setBlockState(o.add(x, 1, -14), Blocks.SMOOTH_QUARTZ.getDefaultState(), 3);
+            w.setBlockState(o.add(x, 2, -15), Blocks.SMOOTH_QUARTZ_SLAB.getDefaultState(), 3);
+        }
+        w.setBlockState(o.add(-1, 1, -14), Blocks.OAK_DOOR.getDefaultState(), 3);
+        w.setBlockState(o.add(-1, 2, -14), Blocks.OAK_DOOR.getDefaultState(), 3);
+        w.setBlockState(o.add(0, 1, -14), Blocks.OAK_DOOR.getDefaultState(), 3);
+        w.setBlockState(o.add(0, 2, -14), Blocks.OAK_DOOR.getDefaultState(), 3);
+        for (int step = 1; step <= 3; step++) for (int x = -3; x <= 3; x++)
+            w.setBlockState(o.add(x, 0, -14 - step), Blocks.STONE_BRICK_STAIRS.getDefaultState(), 3);
+    }
+
+    private static void buildRoomsAndDetails(ServerWorld w, BlockPos o) {
+        for (int floor = 0; floor < 3; floor++) {
+            int y = floor * 6;
+            // Lockers, classroom desks, blackboards, lights and corridor benches.
+            for (int x : new int[]{-15, -14, 14, 15}) for (int z = -10; z <= 10; z += 2)
+                w.setBlockState(o.add(x, y + 1, z), Blocks.IRON_BLOCK.getDefaultState(), 3);
+            for (int x : new int[]{-13, -9, 7, 13}) for (int z : new int[]{-10, -6, 7, 11}) {
+                w.setBlockState(o.add(x, y + 1, z), Blocks.OAK_PLANKS.getDefaultState(), 3);
+                w.setBlockState(o.add(x, y + 2, z), Blocks.OAK_STAIRS.getDefaultState(), 3);
+            }
+            for (int x : new int[]{-15, -14, -13}) w.setBlockState(o.add(x, y + 3, -11), Blocks.BLACK_CONCRETE.getDefaultState(), 3);
+            // Bathrooms on the rear corner: stalls, sinks and water-free fixtures.
+            for (int x = 12; x <= 15; x++) for (int z = 9; z <= 12; z++) {
+                if (x == 12 || z == 9) w.setBlockState(o.add(x, y + 1, z), Blocks.WHITE_CONCRETE.getDefaultState(), 3);
+                if (x == 13 && z == 10) w.setBlockState(o.add(x, y + 1, z), Blocks.CAULDRON.getDefaultState(), 3);
+                if (x == 14 && z == 10) w.setBlockState(o.add(x, y + 1, z), Blocks.IRON_TRAPDOOR.getDefaultState(), 3);
+            }
+            // Stairwell with alternating landings.
+            for (int i = 0; i < 5; i++) {
+                w.setBlockState(o.add(-2 + i, y + 1 + i, 8), Blocks.STONE_BRICK_STAIRS.getDefaultState(), 3);
+                w.setBlockState(o.add(2 - i, y + 1 + i, 9), Blocks.STONE_BRICK_STAIRS.getDefaultState(), 3);
+            }
+            w.setBlockState(o.add(0, y + 4, 8), Blocks.LANTERN.getDefaultState(), 3);
+        }
+        for (int x = -5; x <= 5; x++) {
+            w.setBlockState(o.add(x, 1, -13), Blocks.SMOOTH_QUARTZ.getDefaultState(), 3);
+            w.setBlockState(o.add(x, 2, -13), Blocks.SMOOTH_QUARTZ.getDefaultState(), 3);
+        }
+    }
+
+    private static void chooseHiddenClass(ServerWorld w, BlockPos o) {
+        int[][] rooms = {{-13,-10},{-13,10},{13,-10},{13,10},{-7,10},{7,-10},{7,10}};
+        int[] chosen = rooms[w.getRandom().nextInt(rooms.length)];
+        hiddenClass = o.add(chosen[0], 6, chosen[1]);
+        // A deliberately ordinary-looking classroom: no sign, marker or special block.
+        for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) {
+            w.setBlockState(hiddenClass.add(x, 0, z), Blocks.SMOOTH_STONE.getDefaultState(), 3);
+            if ((x + z) % 2 == 0) w.setBlockState(hiddenClass.add(x, 1, z), Blocks.OAK_PLANKS.getDefaultState(), 3);
+        }
+        w.setBlockState(hiddenClass.add(0, 1, -3), Blocks.OAK_DOOR.getDefaultState(), 3);
+        w.setBlockState(hiddenClass.add(0, 2, -3), Blocks.OAK_DOOR.getDefaultState(), 3);
+        for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++)
+            w.setBlockState(hiddenClass.add(x, 1, z), Blocks.AIR.getDefaultState(), 3);
+    }
+
+    private static void spawnSchoolPeople(ServerWorld world, BlockPos o) {
+        String[] names = {"Анна Волкова", "Максим Орлов", "София Белова", "Даниил Крылов",
+            "Ева Миронова", "Илья Соколов", "Мария Лебедева", "Артём Фомин"};
+        for (int i = 0; i < names.length; i++) {
+            VillagerEntity npc = EntityType.VILLAGER.create(world);
+            if (npc == null) continue;
+            int floor = i % 3;
+            int x = (i % 2 == 0) ? -12 : 12;
+            int z = (i / 2) * 5 - 7;
+            npc.refreshPositionAndAngles(o.getX() + x + 0.5, o.getY() + floor * 6 + 1,
+                o.getZ() + z + 0.5, i * 43.0F, 0.0F);
+            npc.setCustomName(Text.literal(names[i]));
+            npc.setCustomNameVisible(true);
+            npc.setAiDisabled(true);
+            npc.setStackInHand(net.minecraft.util.Hand.MAIN_HAND, new ItemStack(ModItems.BULLY_PHONE));
+            world.spawnEntity(npc);
+            NPCS.add(npc.getUuid());
+        }
+        VillagerEntity bob = EntityType.VILLAGER.create(world);
+        if (bob != null) {
+            bob.refreshPositionAndAngles(o.getX() + 0.5, o.getY() + 7, o.getZ() + 0.5, 180, 0);
+            bob.setCustomName(Text.literal("Задира Боб"));
+            bob.setCustomNameVisible(true);
+            bob.setAiDisabled(true);
+            bob.setStackInHand(net.minecraft.util.Hand.MAIN_HAND, new ItemStack(ModItems.BULLY_PHONE));
+            world.spawnEntity(bob);
+            NPCS.add(bob.getUuid());
+        }
+        VillagerEntity teacher = EntityType.VILLAGER.create(world);
+        if (teacher != null) {
+            teacher.refreshPositionAndAngles(o.getX() + 0.5, o.getY() + 7, o.getZ() + 9.5, 180, 0);
+            teacher.setCustomName(Text.literal("Учитель Виктор"));
+            teacher.setCustomNameVisible(true);
+            teacher.setAiDisabled(true);
+            world.spawnEntity(teacher);
+            NPCS.add(teacher.getUuid());
+        }
+    }
+
+    private static void closeClassDoors() {
+        if (schoolWorld == null || hiddenClass == null) return;
+        schoolWorld.setBlockState(hiddenClass.add(0, 1, -3), Blocks.IRON_DOOR.getDefaultState(), 3);
+        schoolWorld.setBlockState(hiddenClass.add(0, 2, -3), Blocks.IRON_DOOR.getDefaultState(), 3);
+    }
+
+    private static void openClassDoors() {
+        if (schoolWorld == null || hiddenClass == null) return;
+        schoolWorld.setBlockState(hiddenClass.add(0, 1, -3), Blocks.AIR.getDefaultState(), 3);
+        schoolWorld.setBlockState(hiddenClass.add(0, 2, -3), Blocks.AIR.getDefaultState(), 3);
+    }
+
+    private static void saveSchoolTag(MinecraftServer server) {
+        if (origin == null || schoolWorld == null) return;
+        String tag = SCHOOL_TAG + schoolWorld.getRegistryKey().getValue() + ";" + origin.getX()
+            + ";" + origin.getY() + ";" + origin.getZ();
+        for (ServerPlayerEntity p : server.getPlayerManager().getPlayerList()) p.addCommandTag(tag);
+    }
+
+    private static boolean loadSchool(MinecraftServer server) {
+        for (ServerPlayerEntity p : server.getPlayerManager().getPlayerList()) {
+            for (String tag : p.getCommandTags()) {
+                if (!tag.startsWith(SCHOOL_TAG)) continue;
+                String[] a = tag.substring(SCHOOL_TAG.length()).split(";");
+                if (a.length != 4) continue;
+                try {
+                    var key = net.minecraft.registry.RegistryKey.of(net.minecraft.registry.RegistryKeys.WORLD,
+                        net.minecraft.util.Identifier.of(a[0]));
+                    ServerWorld w = server.getWorld(key);
+                    if (w == null) continue;
+                    schoolWorld = w;
+                    origin = new BlockPos(Integer.parseInt(a[1]), Integer.parseInt(a[2]), Integer.parseInt(a[3]));
+                    // Reconstruct the hidden-room coordinate from the persistent world seed.
+                    int[][] rooms = {{-13,-10},{-13,10},{13,-10},{13,10},{-7,10},{7,-10},{7,10}};
+                    int[] chosen = rooms[Math.floorMod(w.getSeed(), rooms.length)];
+                    hiddenClass = origin.add(chosen[0], 6, chosen[1]);
+                    schoolBuilt = true;
+                    return true;
+                } catch (RuntimeException ignored) { }
+            }
+        }
+        return false;
+    }
+
+    private record ReturnPoint(ServerWorld world, Vec3d pos, float yaw, float pitch) {}
+}
