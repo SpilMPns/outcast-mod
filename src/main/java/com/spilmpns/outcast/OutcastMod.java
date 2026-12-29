@@ -136,7 +136,8 @@ public final class OutcastMod implements ModInitializer {
         UseEntityCallback.EVENT.register((player, world, hand, entity, hitResult) -> {
             if (player.isCreative() || player.isSpectator()) return ActionResult.PASS;
             if (!world.isClient() && player instanceof ServerPlayerEntity serverPlayer && isSessionLocked(serverPlayer)) return ActionResult.FAIL;
-            if (entity instanceof MobEntity mob && isTamingAttempt(player, mob, hand)) {
+            if (entity instanceof MobEntity mob && isTamingAttempt(player, mob, hand)
+                    && !isMobAlreadyTamed(mob)) {
                 if (!world.isClient() && player instanceof ServerPlayerEntity serverPlayer
                         && !isMobAlreadyTamed(mob)) {
                     startTamingRejectionSession(serverPlayer, mob, serverPlayer.getServer().getTicks());
