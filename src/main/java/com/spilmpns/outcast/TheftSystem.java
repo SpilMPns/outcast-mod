@@ -101,6 +101,13 @@ public final class TheftSystem {
         return true;
     }
 
+    public static void clearPlayerEffects(ServerPlayerEntity player) {
+        KnockdownState state = KNOCKDOWN_UNTIL.remove(player.getUuid());
+        if (state != null) {
+            player.setSwimming(state.wasSwimming() && player.isTouchingWater());
+        }
+    }
+
     public static void onBlockBroken(ServerWorld world, BlockPos pos) {
         ChestOwnershipState.get(world).remove(pos);
         ACTIVE_THIEVES.entrySet().removeIf(entry -> entry.getValue().pos.equals(pos));
