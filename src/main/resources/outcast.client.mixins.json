@@ -9,7 +9,7 @@
     "PlayerCurlSidewaysMixin",
     "PlayerCurlWorldRollMixin",
     "KeyboardInputLockMixin",
-    "HumiliationAuraLayerMixin"
+    "HumiliationAuraLayerMixin",\n    "MobNpcRendererMixin"
   ],
   "injectors": {
     "defaultRequire": 1
