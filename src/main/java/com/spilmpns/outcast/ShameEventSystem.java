@@ -69,6 +69,10 @@ public final class ShameEventSystem {
         });
     }
 
+    public static boolean isActiveFor(ServerPlayerEntity player) {
+        return activePlayer != null && activePlayer.equals(player.getUuid());
+    }
+
     public static void onJoin(ServerPlayerEntity player) {
         if (WORLD_START_TICK == null) WORLD_START_TICK = (long) player.getServer().getTicks();
         if (player.getCommandTags().contains(DONE_TAG)) QUEUED_OR_DONE.add(player.getUuid());
@@ -97,7 +101,8 @@ public final class ShameEventSystem {
         long now = server.getTicks();
         if (activePlayer != null) {
             ServerPlayerEntity player = server.getPlayerManager().getPlayer(activePlayer);
-            if (player == null || !player.isAlive() || player.isCreative() || player.isSpectator()) {
+            if (player == null || !player.isAlive() || player.isCreative() || player.isSpectator()
+                    || OutcastMod.hasActiveSession(player)) {
                 if (player != null) finish(player, now);
                 else { restoreMobs(server); activePlayer = null; }
             } else {
@@ -110,7 +115,8 @@ public final class ShameEventSystem {
         if (!queuePrepared && now - WORLD_START_TICK >= DELAY) {
             List<ServerPlayerEntity> eligible = new ArrayList<>();
             for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList()) {
-                if (player.getCommandTags().contains(DONE_TAG) || QUEUED_OR_DONE.contains(player.getUuid())) continue;
+                if (player.getCommandTags().contains(DONE_TAG) || QUEUED_OR_DONE.contains(player.getUuid())
+                        || OutcastMod.hasActiveSession(player)) continue;
                 eligible.add(player);
             }
             if (!eligible.isEmpty()) {
@@ -248,7 +254,8 @@ public final class ShameEventSystem {
                 && mob.getType().getSpawnGroup() != SpawnGroup.WATER_CREATURE
                 && mob.getType().getSpawnGroup() != SpawnGroup.WATER_AMBIENT
                 && mob.getType().getSpawnGroup() != SpawnGroup.UNDERGROUND_WATER_CREATURE
-                && mob.getType().getSpawnGroup() != SpawnGroup.AXOLOTLS);
+                && mob.getType().getSpawnGroup() != SpawnGroup.AXOLOTLS
+                && !OutcastMod.isMobReservedForSession(mob.getUuid()));
         nearby.sort(Comparator.comparingDouble(m -> m.squaredDistanceTo(arenaCenter.toCenterPos())));
         int slot = 0;
         for (MobEntity mob : nearby) {
