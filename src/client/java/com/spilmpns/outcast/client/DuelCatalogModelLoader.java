@@ -18,9 +18,7 @@ import net.minecraft.util.Identifier;
 
 import java.io.InputStreamReader;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.Map;
-import java.util.Set;
 import java.util.zip.GZIPInputStream;
 
 /** Loads the source Duel Avatar cube catalog as native Fabric client models. */
