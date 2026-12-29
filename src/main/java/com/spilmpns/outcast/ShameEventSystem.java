@@ -80,6 +80,10 @@ public final class ShameEventSystem {
 
     public static void onJoin(ServerPlayerEntity player) {
         if (arenaCenter == null) loadArenaFromPlayerTags(player);
+        if (arenaCenter != null && arenaWorld != null) {
+            player.addCommandTag(ARENA_TAG_PREFIX + arenaWorld.getRegistryKey().getValue() + ";"
+                + arenaCenter.getX() + ";" + arenaCenter.getY() + ";" + arenaCenter.getZ());
+        }
         if (WORLD_START_TICK == null) WORLD_START_TICK = (long) player.getServer().getTicks();
         if (player.getCommandTags().contains(DONE_TAG)) QUEUED_OR_DONE.add(player.getUuid());
     }
