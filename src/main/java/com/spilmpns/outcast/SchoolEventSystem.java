@@ -474,10 +474,8 @@ public final class SchoolEventSystem {
         uncle.setCustomNameVisible(true);
         uncle.setAiDisabled(true);
         uncle.setInvulnerable(true);
-        ItemStack hat = new ItemStack(Items.LEATHER_HELMET);
-        DyeableArmorItem.setColor(hat, 0x101010);
-        ItemStack coat = new ItemStack(Items.LEATHER_CHESTPLATE);
-        DyeableItem.setColor(coat, 0x101010);
+        ItemStack hat = new ItemStack(Items.NETHERITE_HELMET);
+        ItemStack coat = new ItemStack(Items.NETHERITE_CHESTPLATE);
         uncle.equipStack(EquipmentSlot.HEAD, hat);
         uncle.equipStack(EquipmentSlot.CHEST, coat);
         world.spawnEntity(uncle);
