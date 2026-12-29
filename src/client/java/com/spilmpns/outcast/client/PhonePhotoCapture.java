@@ -111,7 +111,10 @@ public final class PhonePhotoCapture {
                     .sorted(Comparator.comparingLong(path -> path.toFile().lastModified()))
                     .forEach(path -> {
                         try {
-                            NativeImage image = NativeImage.read(path);
+                            NativeImage image;
+                            try (var input = Files.newInputStream(path)) {
+                                image = NativeImage.read(input);
+                            }
                             int width = image.getWidth(), height = image.getHeight();
                             Identifier id = client.getTextureManager().registerDynamicTexture(
                                 "outcast_saved_photo_" + (++photoSequence), new NativeImageBackedTexture(image));
