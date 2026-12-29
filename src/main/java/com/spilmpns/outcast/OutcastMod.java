@@ -2,6 +2,7 @@ package com.spilmpns.outcast;
 
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
+import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
 import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
@@ -16,6 +17,7 @@ import net.minecraft.block.Blocks;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityPose;
 import net.minecraft.entity.mob.MobEntity;
+import net.minecraft.entity.mob.Angerable;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.projectile.LlamaSpitEntity;
 import net.minecraft.entity.passive.WanderingTraderEntity;
@@ -108,6 +110,7 @@ public final class OutcastMod implements ModInitializer {
         );
 
         UseItemCallback.EVENT.register((player, world, hand) -> {
+            if (player.isCreative() || player.isSpectator()) return TypedActionResult.pass(player.getStackInHand(hand));
             if (!world.isClient() && player instanceof ServerPlayerEntity serverPlayer && isCurled(serverPlayer)) {
                 return TypedActionResult.fail(player.getStackInHand(hand));
             }
@@ -115,6 +118,7 @@ public final class OutcastMod implements ModInitializer {
         });
 
         UseBlockCallback.EVENT.register((player, world, hand, hitResult) -> {
+            if (player.isCreative() || player.isSpectator()) return ActionResult.PASS;
             if (!world.isClient() && player instanceof ServerPlayerEntity serverPlayer
                     && (isCurled(serverPlayer) || isSessionLocked(serverPlayer))) return ActionResult.FAIL;
             ActionResult theftResult = TheftSystem.onUseBlock(player, world, hand, hitResult);
@@ -130,6 +134,7 @@ public final class OutcastMod implements ModInitializer {
         });
 
         UseEntityCallback.EVENT.register((player, world, hand, entity, hitResult) -> {
+            if (player.isCreative() || player.isSpectator()) return ActionResult.PASS;
             if (!world.isClient() && player instanceof ServerPlayerEntity serverPlayer && isSessionLocked(serverPlayer)) return ActionResult.FAIL;
             if (entity instanceof VillagerEntity || entity instanceof WanderingTraderEntity) {
                 if (!world.isClient() && player instanceof ServerPlayerEntity serverPlayer) {
@@ -142,6 +147,7 @@ public final class OutcastMod implements ModInitializer {
         });
 
         PlayerBlockBreakEvents.BEFORE.register((world, player, pos, state, blockEntity) -> {
+            if (player.isCreative() || player.isSpectator()) return true;
             if (!world.isClient() && world instanceof ServerWorld serverWorld
                     && player instanceof ServerPlayerEntity serverPlayer) {
                 if (isCurled(serverPlayer) || isSessionLocked(serverPlayer)) return false;
@@ -151,6 +157,7 @@ public final class OutcastMod implements ModInitializer {
         });
 
         PlayerBlockBreakEvents.AFTER.register((world, player, pos, state, blockEntity) -> {
+            if (player.isCreative() || player.isSpectator()) return;
             if (!world.isClient() && world instanceof ServerWorld serverWorld) {
                 TheftSystem.onBlockBroken(serverWorld, pos);
                 if (player instanceof ServerPlayerEntity serverPlayer) {
@@ -161,6 +168,7 @@ public final class OutcastMod implements ModInitializer {
         });
 
         AttackEntityCallback.EVENT.register((player, world, hand, target, hit) -> {
+            if (player.isCreative() || player.isSpectator()) return ActionResult.PASS;
             if (!world.isClient() && world instanceof ServerWorld serverWorld
                     && player instanceof ServerPlayerEntity serverPlayer) {
                 if (isCurled(serverPlayer)) return ActionResult.FAIL;
@@ -211,6 +219,17 @@ public final class OutcastMod implements ModInitializer {
                 }
             }
             return ActionResult.PASS;
+        });
+
+        // Creative attacks may deal damage, but must never trigger OUTCAST retaliation.
+        ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, baseDamage, damageTaken, blocked) -> {
+            if (!(entity instanceof MobEntity mob)
+                    || !(source.getAttacker() instanceof ServerPlayerEntity attacker)
+                    || !attacker.isCreative()) return;
+            mob.setTarget(null);
+            mob.setAttacker(null);
+            mob.setAttacking(false);
+            if (mob instanceof Angerable angerable) angerable.stopAnger();
         });
 
         ServerTickEvents.START_WORLD_TICK.register(world -> {
@@ -447,6 +466,11 @@ public final class OutcastMod implements ModInitializer {
         long now = server.getTicks();
         VillageOutrageSystem.tick(server);
         for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList()) {
+            if (player.isCreative() || player.isSpectator()) {
+                Session creativeSession = SESSIONS.get(player.getUuid());
+                if (creativeSession != null) finish(player, creativeSession, now, "Тебя оставили в покое.");
+                continue;
+            }
             long messageAt = NEXT_MESSAGE.getOrDefault(player.getUuid(), now + MESSAGE_INTERVAL);
             if (now >= messageAt) {
                 String message = PHONE_MESSAGES[Random.create().nextInt(PHONE_MESSAGES.length)];
