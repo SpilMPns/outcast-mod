@@ -59,7 +59,7 @@ public final class ShameEventSystem {
     }
 
     public static void onJoin(ServerPlayerEntity player) {
-        JOIN_TICKS.putIfAbsent(player.getUuid(), player.getServer().getTicks());
+        JOIN_TICKS.putIfAbsent(player.getUuid(), (long) player.getServer().getTicks());
         if (player.getCommandTags().contains(DONE_TAG)) QUEUED_OR_DONE.add(player.getUuid());
     }
 
@@ -227,7 +227,7 @@ public final class ShameEventSystem {
         for (MobEntity mob : nearby) {
             if (slot >= 16) break;
             if (mob.isTouchingWater() || !mob.isOnGround()) continue;
-            MOB_SNAPSHOTS.put(mob.getUuid(), new MobSnapshot(mob.getServerWorld(), mob.getPos(),
+            MOB_SNAPSHOTS.put(mob.getUuid(), new MobSnapshot((ServerWorld) mob.getWorld(), mob.getPos(),
                 mob.getYaw(), mob.getPitch(), mob.isAiDisabled()));
             mob.setTarget(null);
             mob.getNavigation().stop();
@@ -237,7 +237,7 @@ public final class ShameEventSystem {
             double x = arenaCenter.getX() + (side == 0 ? -8 : side == 1 ? 8 : side == 2 ? -5 : 5);
             double z = arenaCenter.getZ() + (side == 0 ? -5 + row : side == 1 ? -5 + row : side == 2 ? 8 : -8);
             mob.teleport(arenaWorld, x + 0.5, arenaCenter.getY() + 1.0 + (row % 3), z + 0.5,
-                mob.getYaw(), mob.getPitch());
+                java.util.Set.of(), mob.getYaw(), mob.getPitch());
             if ((slot & 1) == 0) BULLIES.add(mob.getUuid()); else FILMERS.add(mob.getUuid());
             slot++;
         }
@@ -294,7 +294,8 @@ public final class ShameEventSystem {
             MobSnapshot snap = entry.getValue();
             Entity entity = snap.world.getEntity(entry.getKey());
             if (entity instanceof MobEntity mob) {
-                mob.teleport(snap.world, snap.pos.x, snap.pos.y, snap.pos.z, snap.yaw, snap.pitch);
+                mob.teleport(snap.world, snap.pos.x, snap.pos.y, snap.pos.z,
+                    java.util.Set.of(), snap.yaw, snap.pitch);
                 mob.setAiDisabled(snap.aiDisabled);
                 mob.setTarget(null);
                 mob.getNavigation().stop();
