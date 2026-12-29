@@ -2,6 +2,7 @@ package com.spilmpns.outcast.client.mixin;
 
 import com.spilmpns.outcast.ModItems;
 import com.spilmpns.outcast.client.NpcHumanoidAvatars;
+import com.spilmpns.outcast.client.DuelCatalogModelLoader;
 import com.spilmpns.outcast.client.OutcastClient;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.render.entity.LivingEntityRenderer;
@@ -60,8 +61,9 @@ public abstract class MobNpcRendererMixin<T extends LivingEntity, M extends Enti
                                                 CallbackInfoReturnable<RenderLayer> cir) {
         if (entity instanceof MobEntity mob && outcast$isSceneParticipant(mob)) {
             String key = mob.getType().getTranslationKey();
-            Identifier texture = NpcHumanoidAvatars.textureFor(
-                NpcHumanoidAvatars.kindForTranslationKey(key), key);
+            Identifier texture = DuelCatalogModelLoader.hasDefinition(key)
+                ? DuelCatalogModelLoader.textureFor(key)
+                : NpcHumanoidAvatars.textureFor(NpcHumanoidAvatars.kindForTranslationKey(key), key);
             cir.setReturnValue(RenderLayer.getEntityCutoutNoCull(texture));
         }
     }
@@ -74,11 +76,9 @@ public abstract class MobNpcRendererMixin<T extends LivingEntity, M extends Enti
         if (!(entity instanceof MobEntity mob) || !outcast$isSceneParticipant(mob)) return;
         String translationKey = mob.getType().getTranslationKey();
         PlayerEntityModel<T> npcModel = outcast$npcModels.computeIfAbsent(translationKey, key -> {
-            // The imported catalog uses a different rig coordinate space and its
-            // texture references are not consistently compatible with 1.21.1.
-            // Keep the known-good hand-authored avatar rigs active until each
-            // catalog model has been converted and validated individually.
-            return NpcHumanoidAvatars.createModel(NpcHumanoidAvatars.kindForTranslationKey(key));
+            PlayerEntityModel<T> imported = DuelCatalogModelLoader.createModel(key);
+            return imported != null ? imported
+                : NpcHumanoidAvatars.createModel(NpcHumanoidAvatars.kindForTranslationKey(key));
         });
         if (npcModel == null) {
             var root = MinecraftClient.getInstance().getEntityModelLoader()
