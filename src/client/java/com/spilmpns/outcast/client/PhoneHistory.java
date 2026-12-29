@@ -1,6 +1,5 @@
 package com.spilmpns.outcast.client;
 
-import net.fabricmc.loader.api.FabricLoader;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -13,17 +12,19 @@ import java.util.List;
 public final class PhoneHistory {
     private static final int MAX_POSTS = 300;
     private static final List<Post> POSTS = new ArrayList<>();
-    private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("outcast-social-feed.txt");
+    private static Path file;
 
     private PhoneHistory() {}
 
     public record Post(String author, String message, long createdAt, String photoFile) {}
 
-    public static synchronized void load() {
+    public static synchronized void load(Path worldDirectory) {
         POSTS.clear();
+        file = worldDirectory.resolve("social-feed.txt");
         try {
-            if (!Files.exists(FILE)) return;
-            for (String line : Files.readAllLines(FILE, StandardCharsets.UTF_8)) {
+            Files.createDirectories(worldDirectory);
+            if (!Files.exists(file)) return;
+            for (String line : Files.readAllLines(file, StandardCharsets.UTF_8)) {
                 String[] parts = line.split("\\t", -1);
                 if (parts.length == 1) {
                     addLoaded("Житель", line, System.currentTimeMillis(), "");
@@ -36,8 +37,13 @@ public final class PhoneHistory {
                 }
             }
         } catch (Exception exception) {
-            System.err.println("[OUTCAST] Could not load social feed: " + exception.getMessage());
+            System.err.println("[OUTCAST] Could not load world social feed: " + exception.getMessage());
         }
+    }
+
+    public static synchronized void clear() {
+        POSTS.clear();
+        file = null;
     }
 
     private static String decode(String value) {
@@ -89,16 +95,17 @@ public final class PhoneHistory {
     }
 
     private static void save() {
+        if (file == null) return;
         try {
-            Files.createDirectories(FILE.getParent());
+            Files.createDirectories(file.getParent());
             List<String> lines = new ArrayList<>();
             for (Post post : POSTS) {
-                lines.add(encode(post.author()) + "\t" + encode(post.message()) + "\t"
-                    + post.createdAt() + "\t" + encode(post.photoFile()));
+                lines.add(encode(post.author()) + "\\t" + encode(post.message()) + "\\t"
+                    + post.createdAt() + "\\t" + encode(post.photoFile()));
             }
-            Files.write(FILE, lines, StandardCharsets.UTF_8);
+            Files.write(file, lines, StandardCharsets.UTF_8);
         } catch (IOException exception) {
-            System.err.println("[OUTCAST] Could not save social feed: " + exception.getMessage());
+            System.err.println("[OUTCAST] Could not save world social feed: " + exception.getMessage());
         }
     }
 }
