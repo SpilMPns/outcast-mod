@@ -93,15 +93,15 @@ public final class PhoneScreen extends Screen {
 
         var photoTexture = PhonePhotoCapture.getPhotoTexture();
         if (photoTexture != null && PhonePhotoCapture.getPhotoWidth() > 0 && PhonePhotoCapture.getPhotoHeight() > 0) {
-            int imageWidth = cardWidth - 12;
-            int imageHeight = Math.min(126,
-                Math.max(82, imageWidth * PhonePhotoCapture.getPhotoHeight() / PhonePhotoCapture.getPhotoWidth()));
+            int imageWidth = cardWidth - 8;
+            int imageHeight = Math.min(145,
+                Math.max(90, imageWidth * PhonePhotoCapture.getPhotoHeight() / PhonePhotoCapture.getPhotoWidth()));
             int photoCardHeight = imageHeight + 27;
             rounded(context, x + 12, contentTop, cardWidth, photoCardHeight, 8, CARD);
             context.drawText(this.textRenderer, "СНИМОК • ВЗГЛЯД МОБА",
                 x + 18, contentTop + 6, 0xFFFFD34D, false);
-            context.drawTexture(photoTexture, x + 18, contentTop + 19, 0,
-                0.0F, 0.0F, imageWidth, imageHeight,
+            context.drawTexture(photoTexture, x + 16, contentTop + 19, imageWidth, imageHeight,
+                0.0F, 0.0F, PhonePhotoCapture.getPhotoWidth(), PhonePhotoCapture.getPhotoHeight(),
                 PhonePhotoCapture.getPhotoWidth(), PhonePhotoCapture.getPhotoHeight());
             contentTop += photoCardHeight + 6;
         }
@@ -184,9 +184,9 @@ public final class PhoneScreen extends Screen {
             int contentHeight = h - 115;
             if (PhonePhotoCapture.getPhotoTexture() != null
                     && PhonePhotoCapture.getPhotoWidth() > 0 && PhonePhotoCapture.getPhotoHeight() > 0) {
-                int imageWidth = phoneWidth() - 36;
-                int imageHeight = Math.min(126,
-                    Math.max(82, imageWidth * PhonePhotoCapture.getPhotoHeight() / PhonePhotoCapture.getPhotoWidth()));
+                int imageWidth = phoneWidth() - 32;
+                int imageHeight = Math.min(145,
+                    Math.max(90, imageWidth * PhonePhotoCapture.getPhotoHeight() / PhonePhotoCapture.getPhotoWidth()));
                 contentHeight -= imageHeight + 33;
             }
             int visible = Math.max(1, (contentHeight + 6) / 64);
