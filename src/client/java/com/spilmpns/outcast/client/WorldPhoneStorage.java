@@ -2,7 +2,7 @@ package com.spilmpns.outcast.client;
 
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.MinecraftClient;
-import net.minecraft.world.WorldSavePath;
+import net.minecraft.util.WorldSavePath;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
