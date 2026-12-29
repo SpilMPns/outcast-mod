@@ -12,6 +12,7 @@ import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.client.render.VertexConsumerProvider;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.mob.MobEntity;
+import net.minecraft.entity.player.PlayerEntity;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -24,33 +25,39 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * During OUTCAST bullying, every MobEntity is rendered with a player-shaped
- * NPC model while retaining the texture returned by its original renderer.
- *
- * Entity-specific feature layers are temporarily disabled because layers such
- * as sheep wool or armor stand equipment are coupled to their original model
- * classes and cannot safely render against PlayerEntityModel.
+ * Converts only mobs visibly participating in the current OUTCAST scene.
+ * A participant must be the marked bully or an observer holding the OUTCAST phone,
+ * and must remain within the local player's scene radius.
  */
 @Mixin(LivingEntityRenderer.class)
 public abstract class MobNpcRendererMixin<T extends LivingEntity, M extends EntityModel<T>> {
     @Shadow protected M model;
     @Shadow @Final protected List<FeatureRenderer<T, M>> features;
 
+    @Unique private static final double OUTCAST_SCENE_RADIUS_SQUARED = 256.0D; // 16 blocks
     @Unique private M outcast$originalModel;
     @Unique private PlayerEntityModel<T> outcast$npcModel;
-    @Unique private List<FeatureRenderer<T, M>> outcast$originalFeatures;
+    @Unique private List<FeatureRenderer<T, M>> outcast$cachedFeatures;
+    @Unique private boolean outcast$npcRenderActive;
+
+    @Unique
+    private boolean outcast$isSceneParticipant(MobEntity mob) {
+        MinecraftClient client = MinecraftClient.getInstance();
+        PlayerEntity player = client.player;
+        if (player == null || client.world == null || mob.getWorld() != player.getWorld()) return false;
+        if (mob.squaredDistanceTo(player) > OUTCAST_SCENE_RADIUS_SQUARED) return false;
+
+        boolean markedBully = OutcastClient.getMobAnimationPose(mob) > 0;
+        boolean filmingObserver = mob.getMainHandStack().isOf(ModItems.PHONE);
+        return markedBully || filmingObserver;
+    }
 
     @Inject(method = "method_4054", remap = false, at = @At("HEAD"))
     private void outcast$useNpcModel(T entity, float yaw, float tickDelta,
                                      MatrixStack matrices,
                                      VertexConsumerProvider vertices,
                                      int light, CallbackInfo ci) {
-        if (!(entity instanceof MobEntity mob)) return;
-
-        boolean filming = mob.getMainHandStack().isOf(ModItems.PHONE);
-        boolean sceneBully = OutcastClient.getMobAnimationPose(mob) > 0;
-        boolean activeBullying = OutcastClient.isNpcBullyingActive();
-        if (!filming && !sceneBully && !activeBullying) return;
+        if (!(entity instanceof MobEntity mob) || !outcast$isSceneParticipant(mob)) return;
 
         if (outcast$npcModel == null) {
             var root = MinecraftClient.getInstance().getEntityModelLoader()
@@ -58,15 +65,17 @@ public abstract class MobNpcRendererMixin<T extends LivingEntity, M extends Enti
             outcast$npcModel = new PlayerEntityModel<>(root, false);
         }
 
-        outcast$originalModel = this.model;
+        this.outcast$originalModel = this.model;
         @SuppressWarnings("unchecked")
         M npcModel = (M) (EntityModel<T>) (Object) outcast$npcModel;
         this.model = npcModel;
 
-        // Prevent mob-specific render layers from trying to cast the new
-        // player model back to ChickenEntityModel, SheepEntityModel, etc.
-        outcast$originalFeatures = new ArrayList<>(this.features);
+        // Cache the renderer's feature list once; avoid allocating a new list every frame.
+        if (outcast$cachedFeatures == null) {
+            outcast$cachedFeatures = new ArrayList<>(this.features);
+        }
         this.features.clear();
+        this.outcast$npcRenderActive = true;
     }
 
     @Inject(method = "method_4054", remap = false, at = @At("TAIL"))
@@ -74,14 +83,16 @@ public abstract class MobNpcRendererMixin<T extends LivingEntity, M extends Enti
                                               MatrixStack matrices,
                                               VertexConsumerProvider vertices,
                                               int light, CallbackInfo ci) {
+        if (!outcast$npcRenderActive) return;
+
         if (outcast$originalModel != null) {
-            this.model = outcast$originalModel;
-            outcast$originalModel = null;
+            this.model = this.outcast$originalModel;
+            this.outcast$originalModel = null;
         }
-        if (outcast$originalFeatures != null) {
+        if (outcast$cachedFeatures != null) {
             this.features.clear();
-            this.features.addAll(outcast$originalFeatures);
-            outcast$originalFeatures = null;
+            this.features.addAll(outcast$cachedFeatures);
         }
+        this.outcast$npcRenderActive = false;
     }
 }
