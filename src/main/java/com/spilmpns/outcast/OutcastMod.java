@@ -560,7 +560,8 @@ public final class OutcastMod implements ModInitializer {
 
         List<MobEntity> observers = player.getWorld().getEntitiesByClass(
             MobEntity.class, player.getBoundingBox().expand(8.0),
-            mob -> mob.isAlive() && !mob.getUuid().equals(bully.getUuid()) && mob.canSee(player)
+            mob -> mob.isAlive() && !mob.getUuid().equals(bully.getUuid())
+                && mob.canSee(player) && mob.squaredDistanceTo(player) >= 9.0
         );
         setRecordingActive(player, session, !observers.isEmpty() && !session.recordingSuppressed);
         if (!observers.isEmpty() && !session.photoRequested) {
@@ -750,6 +751,26 @@ public final class OutcastMod implements ModInitializer {
             URINE_STATES.remove(player.getUuid());
             broadcastHumiliationStatus(player, false, 0, 0);
             return;
+        }
+
+        // Any nearby mob with a clear line of sight can photograph the humiliated player.
+        // Retry frequently when nobody is nearby, then limit successful photos to one per 10 seconds.
+        if (now >= state.nextPhotoAt) {
+            List<MobEntity> photographers = player.getServerWorld().getEntitiesByClass(
+                MobEntity.class, player.getBoundingBox().expand(12.0),
+                mob -> mob.isAlive() && mob.canSee(player)
+                    && mob.squaredDistanceTo(player) >= 9.0
+                    && mob.squaredDistanceTo(player) <= 144.0
+            );
+            if (!photographers.isEmpty()) {
+                MobEntity photographer = photographers.stream()
+                    .max(java.util.Comparator.comparingDouble(mob -> mob.squaredDistanceTo(player)))
+                    .orElse(photographers.get(0));
+                ServerPlayNetworking.send(player, new PhonePhotoPayload(photographer.getId()));
+                state.nextPhotoAt = now + 200L;
+            } else {
+                state.nextPhotoAt = now + 40L;
+            }
         }
 
         if (state.stage == 3 && state.suffocationAt > 0L && now >= state.suffocationAt && player.isAlive()) {
@@ -944,6 +965,7 @@ public final class OutcastMod implements ModInitializer {
         private int stage;
         private long expiresAt;
         private long suffocationAt;
+        private long nextPhotoAt;
     }
 
     private static final class Session {
