@@ -117,21 +117,29 @@ public final class DuelCatalogModelLoader {
         ModelPartData root = modelData.getRoot();
         Map<String, ModelPartData> bones = new HashMap<>();
         Map<String, float[]> joints = new HashMap<>();
+        String[] humanoidBones = {
+            "head", "body", "right_arm", "left_arm", "right_leg", "left_leg"
+        };
+        for (String bone : humanoidBones) {
+            joints.put(bone, defaultJoint(bone));
+        }
 
+        // Match the source renderer: create the six humanoid bones first, then
+        // let the first cube for each bone override its default joint.
+        java.util.Set<String> jointResolved = new java.util.HashSet<>();
         for (JsonElement element : cubes) {
             JsonArray cube = element.getAsJsonArray();
             String bone = cube.get(0).getAsString();
-            if (!joints.containsKey(bone)) {
+            if (jointResolved.add(bone)) {
                 JsonElement joint = cube.get(8);
-                // Match the source renderer: vanilla humanoid pivots are defaults,
-                // and a catalog joint overrides them only when it is actually present.
-                joints.put(bone, joint == null || joint.isJsonNull()
-                    ? defaultJoint(bone) : vector(joint));
+                if (joint != null && !joint.isJsonNull()) {
+                    joints.put(bone, vector(joint));
+                }
             }
         }
-        for (Map.Entry<String, float[]> entry : joints.entrySet()) {
-            float[] joint = entry.getValue();
-            bones.put(entry.getKey(), root.addChild(entry.getKey(), ModelPartBuilder.create(),
+        for (String bone : humanoidBones) {
+            float[] joint = joints.get(bone);
+            bones.put(bone, root.addChild(bone, ModelPartBuilder.create(),
                 ModelTransform.pivot(joint[0], joint[1], joint[2])));
         }
 
@@ -142,33 +150,32 @@ public final class DuelCatalogModelLoader {
             if (bone == null) continue;
             float[] box = vector6(cube.get(1));
             float[] uv = vector2(cube.get(2));
-            // The source renderer stores each cube pivot relative to its bone.
-            // The bone itself is positioned at the catalog joint above, so do not
-            // subtract the joint here; doing so moves every limb away from its rig.
             float[] pivot = optionalVector(cube.get(3), new float[] {0, 0, 0});
             float[] rotation = optionalVector(cube.get(4), new float[] {0, 0, 0});
             float[] scale = optionalVector(cube.get(5), new float[] {1, 1, 1});
             float[] grow = optionalVector(cube.get(7), new float[] {0, 0, 0});
 
             ModelPartBuilder builder = ModelPartBuilder.create();
-            // The compact source catalog stores absent mirror flags as JSON null.
             if (!cube.get(6).isJsonNull() && cube.get(6).getAsBoolean()) builder.mirrored();
+
+            // Scaling the cuboid and its deformation reproduces the source
+            // renderer's per-part scale while preserving pivot and rotation.
             builder.uv((int) uv[0], (int) uv[1]).cuboid(
                 box[0] * scale[0], box[1] * scale[1], box[2] * scale[2],
                 box[3] * scale[0], box[4] * scale[1], box[5] * scale[2],
-                new Dilation(grow[0], grow[1], grow[2]));
+                new Dilation(grow[0] * scale[0], grow[1] * scale[1], grow[2] * scale[2]));
             bone.addChild("catalog_cube_" + index++, builder,
                 ModelTransform.of(pivot[0], pivot[1], pivot[2],
                     rotation[0], rotation[1], rotation[2]));
         }
 
-        for (String requiredPart : new String[] {"head", "body", "right_arm", "left_arm",
-                "right_leg", "left_leg", "hat", "jacket", "right_sleeve", "left_sleeve",
-                "right_pants", "left_pants", "ear", "cloak"}) {
-            if (!bones.containsKey(requiredPart)) {
-                root.addChild(requiredPart, ModelPartBuilder.create(), ModelTransform.NONE);
-            }
-        }
+        // Keep the vanilla overlay parts attached to the animated bones.
+        bones.get("head").addChild("hat", ModelPartBuilder.create(), ModelTransform.NONE);
+        bones.get("body").addChild("jacket", ModelPartBuilder.create(), ModelTransform.NONE);
+        bones.get("right_arm").addChild("right_sleeve", ModelPartBuilder.create(), ModelTransform.NONE);
+        bones.get("left_arm").addChild("left_sleeve", ModelPartBuilder.create(), ModelTransform.NONE);
+        bones.get("right_leg").addChild("right_pants", ModelPartBuilder.create(), ModelTransform.NONE);
+        bones.get("left_leg").addChild("left_pants", ModelPartBuilder.create(), ModelTransform.NONE);
 
         return new PlayerEntityModel<>(TexturedModelData.of(modelData, textureWidth, textureHeight)
             .createModel(), false);
