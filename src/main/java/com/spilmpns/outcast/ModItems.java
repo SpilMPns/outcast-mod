@@ -22,6 +22,12 @@ public final class ModItems {
         new Item(new Item.Settings().maxCount(1))
     );
 
+    public static final Item TOMATO = Registry.register(
+        Registries.ITEM,
+        Identifier.of(OutcastMod.MOD_ID, "tomato"),
+        new Item(new Item.Settings().maxCount(16))
+    );
+
     private ModItems() {}
 
     public static void initialize() {
