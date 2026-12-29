@@ -136,6 +136,13 @@ public final class OutcastMod implements ModInitializer {
         UseEntityCallback.EVENT.register((player, world, hand, entity, hitResult) -> {
             if (player.isCreative() || player.isSpectator()) return ActionResult.PASS;
             if (!world.isClient() && player instanceof ServerPlayerEntity serverPlayer && isSessionLocked(serverPlayer)) return ActionResult.FAIL;
+            if (entity instanceof MobEntity mob && isTamingAttempt(player, mob, hand)) {
+                if (!world.isClient() && player instanceof ServerPlayerEntity serverPlayer
+                        && !isMobAlreadyTamed(mob)) {
+                    startTamingRejectionSession(serverPlayer, mob, serverPlayer.getServer().getTicks());
+                }
+                return ActionResult.FAIL;
+            }
             if (entity instanceof VillagerEntity || entity instanceof WanderingTraderEntity) {
                 if (!world.isClient() && player instanceof ServerPlayerEntity serverPlayer) {
                     serverPlayer.sendMessage(Text.literal("Тебе здесь ничего не продадут. Уходи.")
@@ -462,6 +469,53 @@ public final class OutcastMod implements ModInitializer {
     }
 
     private record PendingCrop(ServerWorld world, BlockPos pos, UUID owner) {}
+
+    private static boolean isTamingAttempt(net.minecraft.entity.player.PlayerEntity player,
+                                           MobEntity mob, Hand hand) {
+        String type = Registries.ENTITY_TYPE.getId(mob.getType()).getPath();
+        ItemStack stack = player.getStackInHand(hand);
+        return switch (type) {
+            case "wolf" -> stack.isOf(Items.BONE);
+            case "cat" -> stack.isOf(Items.COD) || stack.isOf(Items.SALMON);
+            case "parrot" -> stack.isOf(Items.WHEAT_SEEDS) || stack.isOf(Items.MELON_SEEDS)
+                || stack.isOf(Items.PUMPKIN_SEEDS) || stack.isOf(Items.BEETROOT_SEEDS);
+            case "horse", "donkey", "mule", "camel" ->
+                stack.isEmpty() || stack.isOf(Items.APPLE) || stack.isOf(Items.GOLDEN_APPLE)
+                    || stack.isOf(Items.ENCHANTED_GOLDEN_APPLE) || stack.isOf(Items.GOLDEN_CARROT)
+                    || stack.isOf(Items.CARROT) || stack.isOf(Items.WHEAT)
+                    || stack.isOf(Items.SUGAR) || stack.isOf(Items.HAY_BLOCK);
+            case "llama", "trader_llama" ->
+                stack.isEmpty() || stack.isOf(Items.WHEAT) || stack.isOf(Items.HAY_BLOCK);
+            default -> false;
+        };
+    }
+
+    private static boolean isMobAlreadyTamed(MobEntity mob) {
+        if (mob instanceof net.minecraft.entity.passive.TameableEntity tameable) {
+            return tameable.isTamed();
+        }
+        if (mob instanceof net.minecraft.entity.passive.AbstractHorseEntity horse) {
+            return horse.isTame();
+        }
+        return false;
+    }
+
+    private static void startTamingRejectionSession(ServerPlayerEntity player, MobEntity bully, long now) {
+        if (SESSIONS.containsKey(player.getUuid()) || isCurled(player)) return;
+        Session session = new Session(bully.getUuid(), bully.getName().getString(), 20, now, player.getPose());
+        session.airborneAtStart = !player.isOnGround();
+        session.fallDistanceAtStart = player.fallDistance;
+        session.lastBullyDistance = bully.squaredDistanceTo(player);
+        session.lastBullyProgressAt = now;
+        session.bullyEntityId = bully.getId();
+        SESSIONS.put(player.getUuid(), session);
+        NEXT_ATTEMPT.put(player.getUuid(), now + COOLDOWN);
+        ServerPlayNetworking.send(player, new HarassmentStatePayload(true));
+        ServerPlayNetworking.send(player, new MobAnimationPayload(bully.getId(), 1));
+        String line = MobBehaviorSystem.bullyComment(bully, player.getRandom());
+        player.sendMessage(Text.literal("[" + bully.getType().getName().getString()
+            + "] " + line).formatted(Formatting.RED, Formatting.ITALIC), false);
+    }
 
     private static void tick(MinecraftServer server) {
         long now = server.getTicks();
