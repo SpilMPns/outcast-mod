@@ -9,6 +9,7 @@ import net.minecraft.entity.ItemEntity;
 import net.minecraft.entity.SpawnGroup;
 import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.item.ItemStack;
+import net.minecraft.particle.ParticleTypes;
 import net.minecraft.util.Hand;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ServerPlayerEntity;
@@ -288,6 +289,14 @@ public final class ShameEventSystem {
         player.setVelocity(Vec3d.ZERO);
         player.velocityModified = true;
         player.setSprinting(false);
+        for (UUID mobId : BULLIES) {
+            Entity entity = arenaWorld.getEntity(mobId);
+            if (entity instanceof MobEntity mob) mob.lookAtEntity(player, 360.0F, 360.0F);
+        }
+        for (UUID mobId : FILMERS) {
+            Entity entity = arenaWorld.getEntity(mobId);
+            if (entity instanceof MobEntity mob) mob.lookAtEntity(player, 360.0F, 360.0F);
+        }
         if (now >= nextInsultAt) {
             if (!BULLIES.isEmpty()) {
                 String[] lines = {"Даже табуретка полезнее тебя.", "Ты — главный позор этой площади.",
@@ -322,6 +331,8 @@ public final class ShameEventSystem {
                 tomato.setPickupDelay(40);
                 tomato.setVelocity(velocity);
                 arenaWorld.spawnEntity(tomato);
+                arenaWorld.spawnParticles(ParticleTypes.SPIT, origin.x, origin.y, origin.z,
+                    3, 0.08, 0.08, 0.08, 0.04);
             }
             nextTomatoAt = now + 18L;
         }
