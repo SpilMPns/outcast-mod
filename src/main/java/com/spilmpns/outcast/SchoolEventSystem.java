@@ -474,6 +474,7 @@ public final class SchoolEventSystem {
         uncle.setCustomName(Text.literal("Дядька"));
         uncle.setCustomNameVisible(true);
         uncle.setAiDisabled(true);
+        uncle.setInvulnerable(true);
         ItemStack hat = new ItemStack(Items.LEATHER_HELMET);
         DyeableItem.setColor(hat, 0x101010);
         ItemStack coat = new ItemStack(Items.LEATHER_CHESTPLATE);
