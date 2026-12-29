@@ -1,0 +1,311 @@
+package com.spilmpns.outcast;
+
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.minecraft.block.BlockState;
+import net.minecraft.block.Blocks;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.ItemEntity;
+import net.minecraft.entity.mob.MobEntity;
+import net.minecraft.item.ItemStack;
+import net.minecraft.item.Items;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.server.world.ServerWorld;
+import net.minecraft.text.Text;
+import net.minecraft.util.Formatting;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Vec3d;
+import net.minecraft.util.math.random.Random;
+import net.minecraft.world.GameMode;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+
+/**
+ * One-time, per-player public-shame event. The arena is built once near the
+ * first eligible player and is deliberately retained after the event.
+ */
+public final class ShameEventSystem {
+    private static final long DELAY = 12_000L;
+    private static final long DURATION = 1_200L;
+    private static final String DONE_TAG = "outcast_shame_done";
+    private static final Map<UUID, Long> JOIN_TICKS = new HashMap<>();
+    private static final Set<UUID> QUEUED_OR_DONE = new HashSet<>();
+    private static final List<UUID> QUEUE = new ArrayList<>();
+    private static final Map<UUID, ReturnPoint> RETURN_POINTS = new HashMap<>();
+    private static final Map<UUID, MobSnapshot> MOB_SNAPSHOTS = new HashMap<>();
+    private static final Set<UUID> FILMERS = new HashSet<>();
+    private static final Set<UUID> BULLIES = new HashSet<>();
+    private static BlockPos arenaCenter;
+    private static ServerWorld arenaWorld;
+    private static UUID activePlayer;
+    private static long activeUntil;
+    private static long nextTomatoAt;
+    private static long nextInsultAt;
+    private static int queueIndex;
+    private static boolean queuePrepared;
+
+    private ShameEventSystem() {}
+
+    public static void register() {
+        ServerTickEvents.END_SERVER_TICK.register(ShameEventSystem::tick);
+    }
+
+    public static void onJoin(ServerPlayerEntity player) {
+        JOIN_TICKS.putIfAbsent(player.getUuid(), player.getServer().getTicks());
+        if (player.getCommandTags().contains(DONE_TAG)) QUEUED_OR_DONE.add(player.getUuid());
+    }
+
+    public static void onLeave(ServerPlayerEntity player) {
+        JOIN_TICKS.remove(player.getUuid());
+        if (activePlayer != null && activePlayer.equals(player.getUuid())) {
+            restoreMobs(player.getServer());
+            activePlayer = null;
+            // A started event is one-time even if its player disconnects mid-scene.
+            player.addCommandTag(DONE_TAG);
+            QUEUED_OR_DONE.add(player.getUuid());
+        }
+    }
+
+    private static void tick(MinecraftServer server) {
+        long now = server.getTicks();
+        if (activePlayer != null) {
+            ServerPlayerEntity player = server.getPlayerManager().getPlayer(activePlayer);
+            if (player == null || !player.isAlive() || player.isCreative() || player.isSpectator()) {
+                if (player != null) finish(player, now);
+                else { restoreMobs(server); activePlayer = null; }
+            } else {
+                tickActive(player, now);
+            }
+            return;
+        }
+
+        if (!queuePrepared) {
+            List<ServerPlayerEntity> eligible = new ArrayList<>();
+            for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList()) {
+                if (player.getCommandTags().contains(DONE_TAG) || QUEUED_OR_DONE.contains(player.getUuid())) continue;
+                long joined = JOIN_TICKS.computeIfAbsent(player.getUuid(), ignored -> now);
+                if (now - joined >= DELAY) eligible.add(player);
+            }
+            if (!eligible.isEmpty()) {
+                // Pick the first player randomly; the rest of the same queue are randomized too.
+                for (int i = eligible.size() - 1; i > 0; i--) {
+                    int j = server.getOverworld().getRandom().nextInt(i + 1);
+                    ServerPlayerEntity tmp = eligible.get(i);
+                    eligible.set(i, eligible.get(j));
+                    eligible.set(j, tmp);
+                }
+                ServerPlayerEntity first = eligible.get(0);
+                if (arenaCenter == null && !createArenaNear(first)) return;
+                QUEUE.clear();
+                for (ServerPlayerEntity p : eligible) {
+                    QUEUE.add(p.getUuid());
+                    QUEUED_OR_DONE.add(p.getUuid());
+                }
+                queueIndex = 0;
+                queuePrepared = true;
+            }
+        }
+
+        while (queuePrepared && queueIndex < QUEUE.size()) {
+            UUID id = QUEUE.get(queueIndex++);
+            ServerPlayerEntity player = server.getPlayerManager().getPlayer(id);
+            if (player == null || !player.isAlive() || player.isCreative() || player.isSpectator()
+                    || player.getCommandTags().contains(DONE_TAG)) continue;
+            startFor(player, now);
+            return;
+        }
+        if (queuePrepared) {
+            queuePrepared = false;
+            QUEUE.clear();
+            queueIndex = 0;
+        }
+    }
+
+    private static boolean createArenaNear(ServerPlayerEntity player) {
+        ServerWorld world = player.getServerWorld();
+        BlockPos ground = findFlatGround(world, player.getBlockPos());
+        if (ground == null) {
+            player.sendMessage(Text.literal("Площадь позора не нашла ровную безопасную поверхность рядом. Событие будет повторено позже.")
+                .formatted(Formatting.RED), false);
+            return false;
+        }
+        arenaWorld = world;
+        arenaCenter = ground.toImmutable();
+        buildArena(world, arenaCenter);
+        return true;
+    }
+
+    private static BlockPos findFlatGround(ServerWorld world, BlockPos origin) {
+        for (int radius = 0; radius <= 12; radius++) {
+            for (int dx = -radius; dx <= radius; dx++) {
+                for (int dz = -radius; dz <= radius; dz++) {
+                    if (Math.max(Math.abs(dx), Math.abs(dz)) != radius) continue;
+                    BlockPos feet = world.getTopPosition(net.minecraft.world.Heightmap.Type.MOTION_BLOCKING_NO_LEAVES,
+                        origin.add(dx, 0, dz));
+                    BlockPos floor = feet.down();
+                    if (!world.getBlockState(floor).isSolidBlock(world, floor)
+                            || !world.getFluidState(floor).isEmpty()) continue;
+                    boolean safe = true;
+                    for (int x = -5; x <= 5 && safe; x++) for (int z = -5; z <= 5; z++) {
+                        BlockPos p = floor.add(x, 0, z);
+                        BlockState state = world.getBlockState(p);
+                        if (!state.isSolidBlock(world, p) || !world.getFluidState(p).isEmpty()
+                                || !world.getBlockState(p.up()).isAir()
+                                || !world.getBlockState(p.up(2)).isAir()) { safe = false; break; }
+                    }
+                    if (safe) return floor;
+                }
+            }
+        }
+        return null;
+    }
+
+    private static void buildArena(ServerWorld world, BlockPos c) {
+        // 25x25 plaza, raised stone-brick dais, podium and four stepped land-mob stands.
+        for (int x = -12; x <= 12; x++) for (int z = -12; z <= 12; z++) {
+            BlockPos p = c.add(x, 0, z);
+            world.setBlockState(p, Blocks.STONE_BRICKS.getDefaultState(), 3);
+            if (Math.abs(x) == 12 || Math.abs(z) == 12) world.setBlockState(p.up(), Blocks.POLISHED_ANDESITE.getDefaultState(), 3);
+        }
+        for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) {
+            world.setBlockState(c.add(x, 1, z), Blocks.POLISHED_DIORITE.getDefaultState(), 3);
+        }
+        world.setBlockState(c.up(1), Blocks.CHISELED_STONE_BRICKS.getDefaultState(), 3);
+        world.setBlockState(c.up(2), Blocks.POLISHED_BLACKSTONE.getDefaultState(), 3);
+        world.setBlockState(c.up(3), Blocks.POLISHED_BLACKSTONE.getDefaultState(), 3);
+        world.setBlockState(c.add(0, 4, 0), Blocks.POLISHED_BLACKSTONE.getDefaultState(), 3);
+        // Tribunes on four sides; stair rows form seats and keep the plaza readable.
+        for (int side = 0; side < 4; side++) {
+            for (int row = 0; row < 3; row++) for (int i = -4; i <= 4; i++) {
+                int x = side == 0 ? i : side == 1 ? 8 + row : side == 2 ? i : -8 - row;
+                int z = side == 0 ? -8 - row : side == 1 ? i : side == 2 ? 8 + row : i;
+                world.setBlockState(c.add(x, row, z), Blocks.STONE_BRICK_STAIRS.getDefaultState(), 3);
+            }
+        }
+        world.setBlockState(c.add(0, 1, -3), Blocks.POLISHED_BLACKSTONE_WALL.getDefaultState(), 3);
+        world.setBlockState(c.add(0, 2, -3), Blocks.LANTERN.getDefaultState(), 3);
+    }
+
+    private static void startFor(ServerPlayerEntity player, long now) {
+        if (arenaWorld == null || arenaCenter == null || player.getServerWorld() != arenaWorld) {
+            // Cross-dimension players are not silently teleported into an unrelated dimension.
+            player.addCommandTag(DONE_TAG);
+            return;
+        }
+        RETURN_POINTS.put(player.getUuid(), new ReturnPoint(player.getServerWorld(),
+            player.getPos(), player.getYaw(), player.getPitch()));
+        player.addCommandTag(DONE_TAG);
+        activePlayer = player.getUuid();
+        activeUntil = now + DURATION;
+        nextTomatoAt = now;
+        nextInsultAt = now;
+        ServerPlayNetworking.send(player, new ShameEventPayload(true,
+            "МИРУ ОТВРАТИТЕЛЬНО ВАШЕ ПРИСУТСТВИЕ В НЁМ", (int) DURATION));
+        player.teleport(arenaWorld, arenaCenter.getX() + 0.5, arenaCenter.getY() + 1.0,
+            arenaCenter.getZ() + 0.5, player.getYaw(), player.getPitch());
+        player.setVelocity(Vec3d.ZERO);
+        player.velocityModified = true;
+        player.sendMessage(Text.literal("Площадь позора открыта. Продлится ровно минуту.")
+            .formatted(Formatting.DARK_RED, Formatting.BOLD), false);
+        gatherMobs(player);
+    }
+
+    private static void gatherMobs(ServerPlayerEntity player) {
+        List<MobEntity> nearby = arenaWorld.getEntitiesByClass(MobEntity.class,
+            player.getBoundingBox().expand(28.0), mob -> mob.isAlive() && mob.isOnGround()
+                && !mob.isTouchingWater() && mob.getType().getSpawnGroup().isPeaceful() == false
+                || mob.isAlive() && mob.isOnGround() && !mob.isTouchingWater());
+        nearby.sort(Comparator.comparingDouble(m -> m.squaredDistanceTo(arenaCenter.toCenterPos())));
+        int slot = 0;
+        for (MobEntity mob : nearby) {
+            if (slot >= 16) break;
+            if (mob.isTouchingWater() || !mob.isOnGround()) continue;
+            MOB_SNAPSHOTS.put(mob.getUuid(), new MobSnapshot(mob.getServerWorld(), mob.getPos(),
+                mob.getYaw(), mob.getPitch(), mob.isAiDisabled()));
+            mob.setTarget(null);
+            mob.getNavigation().stop();
+            mob.setAiDisabled(true);
+            int side = slot % 4;
+            int row = slot / 4;
+            double x = arenaCenter.getX() + (side == 0 ? -8 : side == 1 ? 8 : side == 2 ? -5 : 5);
+            double z = arenaCenter.getZ() + (side == 0 ? -5 + row : side == 1 ? -5 + row : side == 2 ? 8 : -8);
+            mob.teleport(arenaWorld, x + 0.5, arenaCenter.getY() + 1.0 + (row % 3), z + 0.5,
+                mob.getYaw(), mob.getPitch());
+            if ((slot & 1) == 0) BULLIES.add(mob.getUuid()); else FILMERS.add(mob.getUuid());
+            slot++;
+        }
+    }
+
+    private static void tickActive(ServerPlayerEntity player, long now) {
+        player.setVelocity(Vec3d.ZERO);
+        player.velocityModified = true;
+        player.setSprinting(false);
+        player.setSneaking(false);
+        if (now >= nextInsultAt) {
+            if (!BULLIES.isEmpty()) {
+                String[] lines = {"Даже табуретка полезнее тебя.", "Ты — главный позор этой площади.",
+                    "Мы собрались, чтобы всем стало ясно: тебя тут не ждали.",
+                    "Твоё присутствие — единственное, что портит этот вид."};
+                String line = lines[player.getRandom().nextInt(lines.length)];
+                player.sendMessage(Text.literal("[Толпа] " + line).formatted(Formatting.RED, Formatting.BOLD), false);
+            }
+            nextInsultAt = now + 40L;
+        }
+        if (now >= nextTomatoAt) {
+            for (UUID id : BULLIES) {
+                Entity e = arenaWorld.getEntity(id);
+                if (!(e instanceof MobEntity mob) || !mob.isAlive()) continue;
+                Vec3d origin = mob.getPos().add(0, mob.getHeight() * 0.7, 0);
+                Vec3d target = player.getPos().add(0, 0.9, 0);
+                Vec3d velocity = target.subtract(origin).normalize().multiply(0.42);
+                ItemEntity tomato = new ItemEntity(arenaWorld, origin.x, origin.y, origin.z,
+                    new ItemStack(Items.RED_DYE));
+                tomato.setPickupDelay(40);
+                tomato.setVelocity(velocity);
+                arenaWorld.spawnEntity(tomato);
+            }
+            nextTomatoAt = now + 18L;
+        }
+        if (now >= activeUntil) finish(player, now);
+    }
+
+    private static void finish(ServerPlayerEntity player, long now) {
+        ServerPlayNetworking.send(player, new ShameEventPayload(false, "", 0));
+        restoreMobs(player.getServer());
+        ReturnPoint point = RETURN_POINTS.remove(player.getUuid());
+        if (point != null && point.world.getServer() != null) {
+            player.teleport(point.world, point.pos.x, point.pos.y, point.pos.z, point.yaw, point.pitch);
+            player.setVelocity(Vec3d.ZERO);
+            player.velocityModified = true;
+        }
+        player.sendMessage(Text.literal("Позор окончен. Площадь останется здесь навсегда.")
+            .formatted(Formatting.GRAY), false);
+        activePlayer = null;
+    }
+
+    private static void restoreMobs(MinecraftServer server) {
+        if (server != null) for (Map.Entry<UUID, MobSnapshot> entry : MOB_SNAPSHOTS.entrySet()) {
+            MobSnapshot snap = entry.getValue();
+            Entity entity = snap.world.getEntity(entry.getKey());
+            if (entity instanceof MobEntity mob) {
+                mob.teleport(snap.world, snap.pos.x, snap.pos.y, snap.pos.z, snap.yaw, snap.pitch);
+                mob.setAiDisabled(snap.aiDisabled);
+                mob.setTarget(null);
+                mob.getNavigation().stop();
+            }
+        }
+        MOB_SNAPSHOTS.clear();
+        FILMERS.clear();
+        BULLIES.clear();
+    }
+
+    private record ReturnPoint(ServerWorld world, Vec3d pos, float yaw, float pitch) {}
+    private record MobSnapshot(ServerWorld world, Vec3d pos, float yaw, float pitch, boolean aiDisabled) {}
+}
