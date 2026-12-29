@@ -144,7 +144,7 @@ public final class TheftSystem {
             if (owner != null && RoofEventSystem.isVanillaPlayer(owner)) {
                 ACTIVE_THIEVES.entrySet().removeIf(entry -> {
                     if (!entry.getValue().pos.equals(pos)) return false;
-                    Entity thief = world.getEntity(entry.getKey());
+                    var thief = world.getEntity(entry.getKey());
                     if (thief instanceof MobEntity mob) mob.getNavigation().stop();
                     return true;
                 });
