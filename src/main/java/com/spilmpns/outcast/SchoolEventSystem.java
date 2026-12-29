@@ -12,7 +12,7 @@ import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.entity.passive.VillagerEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
-import net.minecraft.item.DyeableItem;
+import net.minecraft.item.DyeableArmorItem;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
@@ -476,7 +476,7 @@ public final class SchoolEventSystem {
         uncle.setAiDisabled(true);
         uncle.setInvulnerable(true);
         ItemStack hat = new ItemStack(Items.LEATHER_HELMET);
-        DyeableItem.setColor(hat, 0x101010);
+        DyeableArmorItem.setColor(hat, 0x101010);
         ItemStack coat = new ItemStack(Items.LEATHER_CHESTPLATE);
         DyeableItem.setColor(coat, 0x101010);
         uncle.equipStack(EquipmentSlot.HEAD, hat);
