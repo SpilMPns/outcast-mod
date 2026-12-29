@@ -93,6 +93,8 @@ public final class SchoolEventSystem {
     private static BlockPos hiddenClass;
     private static long worldStartTick;
     private static long lessonEndsAt;
+    private static long nextBuildRetryAt;
+    private static boolean playerSeen;
     private static long shameHoldUntil;
     private static long nextLessonLineAt;
     private static int lessonLineIndex;
@@ -116,12 +118,15 @@ public final class SchoolEventSystem {
             origin = null;
             hiddenClass = null;
             shameHoldUntil = 0L;
+            nextBuildRetryAt = 0L;
+            playerSeen = false;
             NPCS.clear();
         });
     }
 
     public static void onJoin(ServerPlayerEntity player) {
         MinecraftServer server = player.getServer();
+        playerSeen = true;
         if (player.getCommandTags().contains(LESSON_MARKER)) lessonStarted = true;
         if (!schoolBuilt && !loadSchool(server)) {
             if (buildSchool(server.getOverworld())) saveSchoolTag(server);
@@ -165,6 +170,10 @@ public final class SchoolEventSystem {
 
     private static void tick(MinecraftServer server) {
         long now = server.getTicks();
+        if (playerSeen && !schoolBuilt && now >= nextBuildRetryAt) {
+            if (buildSchool(server.getOverworld())) saveSchoolTag(server);
+            else nextBuildRetryAt = now + 200L;
+        }
         if (!lessonStarted && (now - worldStartTick >= AUTO_START || playerFoundHiddenClass(server))) {
             startLesson(server, now);
         }
