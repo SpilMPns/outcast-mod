@@ -90,7 +90,7 @@ public final class RoofEventSystem {
     private static void invite(ServerPlayerEntity player) {
         player.addCommandTag(INVITE_TAG);
         String message = "Боб: «Я хочу тебе кое в чём признаться. Не подумай, что это очередная подстава. Есть одна вещь, которую я давно хотел показать. Встретимся на крыше школы».";
-        ServerPlayNetworking.send(player, new BobInvitePayload(true, message));
+        ServerPlayNetworking.send(player, new BobInvitePayload(true, false, message));
         player.sendMessage(Text.literal("На телефон пришло уведомление от Боба.")
             .formatted(Formatting.GOLD), false);
     }
@@ -120,7 +120,7 @@ public final class RoofEventSystem {
                 player.getYaw(), player.getPitch()));
             PARTICIPANTS.add(player.getUuid());
             holdPlayer(player);
-            ServerPlayNetworking.send(player, new BobInvitePayload(true,
+            ServerPlayNetworking.send(player, new BobInvitePayload(true, false,
                 "Боб: «Ха-ха, ты действительно пришёл. Подожди минуту — я кое-кого тебе покажу»."));
         }
         server.getPlayerManager().broadcast(Text.literal("Боб ждёт всех на крыше школы.")
@@ -142,7 +142,7 @@ public final class RoofEventSystem {
             for (UUID id : PARTICIPANTS) {
                 ServerPlayerEntity player = server.getPlayerManager().getPlayer(id);
                 if (player != null) {
-                    ServerPlayNetworking.send(player, new BobInvitePayload(true,
+                    ServerPlayNetworking.send(player, new BobInvitePayload(true, true,
                         "НИЧЬЯ! Боб растерян. Открой телефон и выбери, какой телефон останется с тобой."));
                     player.sendMessage(Text.literal("НИЧЬЯ! Открой телефон и сделай выбор.")
                         .formatted(Formatting.GOLD, Formatting.BOLD), false);
