@@ -6,6 +6,7 @@ import net.minecraft.block.Blocks;
 import net.minecraft.block.BlockState;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.ItemEntity;
+import net.minecraft.entity.SpawnGroup;
 import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.Hand;
@@ -74,6 +75,11 @@ public final class ShameEventSystem {
     }
 
     public static void onLeave(ServerPlayerEntity player) {
+        ReturnPoint leavingPoint = RETURN_POINTS.remove(player.getUuid());
+        if (leavingPoint != null && leavingPoint.world.getServer() != null) {
+            player.teleport(leavingPoint.world, leavingPoint.pos.x, leavingPoint.pos.y, leavingPoint.pos.z,
+                leavingPoint.yaw, leavingPoint.pitch);
+        }
         if (activePlayer != null && activePlayer.equals(player.getUuid())) {
             restoreMobs(player.getServer());
             EVENT_MOB_ENTITY_IDS.clear();
@@ -238,7 +244,11 @@ public final class ShameEventSystem {
     private static void gatherMobs(ServerPlayerEntity player) {
         List<MobEntity> nearby = arenaWorld.getEntitiesByClass(MobEntity.class,
             player.getBoundingBox().expand(28.0),
-            mob -> mob.isAlive() && mob.isOnGround() && !mob.isTouchingWater());
+            mob -> mob.isAlive() && mob.isOnGround() && !mob.isTouchingWater()
+                && mob.getType().getSpawnGroup() != SpawnGroup.WATER_CREATURE
+                && mob.getType().getSpawnGroup() != SpawnGroup.WATER_AMBIENT
+                && mob.getType().getSpawnGroup() != SpawnGroup.UNDERGROUND_WATER_CREATURE
+                && mob.getType().getSpawnGroup() != SpawnGroup.AXOLOTLS);
         nearby.sort(Comparator.comparingDouble(m -> m.squaredDistanceTo(arenaCenter.toCenterPos())));
         int slot = 0;
         for (MobEntity mob : nearby) {
