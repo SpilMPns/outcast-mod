@@ -120,7 +120,8 @@ public final class DuelCatalogModelLoader {
             float[] grow = optionalVector(cube.get(7), new float[] {0, 0, 0});
 
             ModelPartBuilder builder = ModelPartBuilder.create();
-            if (cube.get(6).getAsBoolean()) builder.mirrored();
+            // The compact source catalog stores absent mirror flags as JSON null.
+            if (!cube.get(6).isJsonNull() && cube.get(6).getAsBoolean()) builder.mirrored();
             builder.uv((int) uv[0], (int) uv[1]).cuboid(
                 box[0] * scale[0], box[1] * scale[1], box[2] * scale[2],
                 box[3] * scale[0], box[4] * scale[1], box[5] * scale[2],
