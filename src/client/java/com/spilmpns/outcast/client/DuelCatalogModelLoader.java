@@ -27,8 +27,7 @@ import java.util.zip.GZIPInputStream;
 public final class DuelCatalogModelLoader {
     private static final Identifier CATALOG = Identifier.of("outcast", "duel_models.json.gz");
     private static final Map<String, JsonArray> DEFINITIONS = new HashMap<>();
-    private static final Set<String> CHECKED_TEXTURES = new HashSet<>();
-    private static final Set<String> INCOMPATIBLE_TEXTURES = new HashSet<>();
+    private static final Map<String, Boolean> TEXTURE_COMPATIBILITY = new HashMap<>();
     private static boolean loaded;
 
     private DuelCatalogModelLoader() {}
@@ -77,7 +76,7 @@ public final class DuelCatalogModelLoader {
         loadCatalog();
         String id = entityId(translationKey);
         JsonArray definition = DEFINITIONS.get(id);
-        return definition != null && isTextureCompatible(id, definition);
+        return definition != null;
     }
 
     public static Identifier textureFor(String translationKey) {
@@ -93,13 +92,15 @@ public final class DuelCatalogModelLoader {
         loadCatalog();
         String id = entityId(translationKey);
         JsonArray definition = DEFINITIONS.get(id);
-        if (definition != null && isTextureCompatible(id, definition)) {
+        if (definition != null) {
             int width = definition.get(2).getAsInt();
             int height = definition.get(3).getAsInt();
             if (entityTexture != null && hasCompatibleTexture(entityTexture, width, height)) {
                 return entityTexture;
             }
-            return legacyTextureAlias(Identifier.of(definition.get(1).getAsString()));
+            Identifier catalogTexture =
+                legacyTextureAlias(Identifier.of(definition.get(1).getAsString()));
+            if (hasCompatibleTexture(catalogTexture, width, height)) return catalogTexture;
         }
         return NpcSkinTextures.forTranslationKey(translationKey);
     }
@@ -108,7 +109,7 @@ public final class DuelCatalogModelLoader {
         loadCatalog();
         String id = entityId(translationKey);
         JsonArray definition = DEFINITIONS.get(id);
-        if (definition == null || !isTextureCompatible(id, definition)) return null;
+        if (definition == null) return null;
 
         int textureWidth = definition.get(2).getAsInt();
         int textureHeight = definition.get(3).getAsInt();
@@ -175,36 +176,30 @@ public final class DuelCatalogModelLoader {
             .createModel(), false);
     }
 
-    private static synchronized boolean isTextureCompatible(String id, JsonArray definition) {
-        if (CHECKED_TEXTURES.contains(id)) return !INCOMPATIBLE_TEXTURES.contains(id);
-        CHECKED_TEXTURES.add(id);
-        if (hasCompatibleTexture(definition)) return true;
-        INCOMPATIBLE_TEXTURES.add(id);
-        System.err.println("[OUTCAST] Disabled duel model '" + id
-            + "' because its texture is missing or incompatible with this Minecraft version");
-        return false;
-    }
+    private static synchronized boolean hasCompatibleTexture(Identifier texture, int expectedWidth,
+                                                               int expectedHeight) {
+        String cacheKey = texture + "@" + expectedWidth + "x" + expectedHeight;
+        Boolean cached = TEXTURE_COMPATIBILITY.get(cacheKey);
+        if (cached != null) return cached;
 
-    private static boolean hasCompatibleTexture(JsonArray definition) {
-        Identifier texture = legacyTextureAlias(Identifier.of(definition.get(1).getAsString()));
-        return hasCompatibleTexture(texture, definition.get(2).getAsInt(),
-            definition.get(3).getAsInt());
-    }
-
-    private static boolean hasCompatibleTexture(Identifier texture, int expectedWidth,
-                                                int expectedHeight) {
         Resource resource = MinecraftClient.getInstance().getResourceManager()
             .getResource(texture).orElse(null);
-        if (resource == null) return false;
-
-        try (var stream = resource.getInputStream();
-             NativeImage image = NativeImage.read(stream)) {
-            return image.getWidth() == expectedWidth && image.getHeight() == expectedHeight;
-        } catch (Exception exception) {
-            System.err.println("[OUTCAST] Could not validate duel texture " + texture
-                + ": " + exception.getMessage());
-            return false;
+        boolean compatible = false;
+        if (resource != null) {
+            try (var stream = resource.getInputStream();
+                 NativeImage image = NativeImage.read(stream)) {
+                compatible = image.getWidth() == expectedWidth && image.getHeight() == expectedHeight;
+            } catch (Exception exception) {
+                System.err.println("[OUTCAST] Could not validate duel texture " + texture
+                    + ": " + exception.getMessage());
+            }
         }
+        TEXTURE_COMPATIBILITY.put(cacheKey, compatible);
+        if (!compatible) {
+            System.err.println("[OUTCAST] Texture " + texture + " is unavailable or has the wrong "
+                + "dimensions (expected " + expectedWidth + "x" + expectedHeight + ")");
+        }
+        return compatible;
     }
 
     private static Identifier legacyTextureAlias(Identifier texture) {
