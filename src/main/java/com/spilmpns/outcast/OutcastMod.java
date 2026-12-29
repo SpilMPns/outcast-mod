@@ -714,14 +714,8 @@ public final class OutcastMod implements ModInitializer {
         bully.lookAtEntity(player, 360.0F, 360.0F);
         bully.swingHand(Hand.MAIN_HAND);
         bully.setAttacking(true);
-        float availableDamage = Math.max(0.0F, player.getHealth() - 4.0F);
-        if (availableDamage > 0.0F) {
-            player.damage(bully.getDamageSources().mobAttack(bully), Math.min(1.0F, availableDamage));
-        } else {
-            player.getWorld().sendEntityStatus(player, (byte) 2);
-            player.playSound(SoundEvents.ENTITY_PLAYER_HURT, 0.65F,
-                0.88F + player.getRandom().nextFloat() * 0.18F);
-        }
+        // Bullying hits remain visible, but are non-lethal and do not change health.
+        showBullyHitWithoutDamage(player);
 
         String bullyComment = MobBehaviorSystem.bullyComment(bully, player.getRandom());
         player.sendMessage(Text.literal("[" + bully.getType().getName().getString()
@@ -742,6 +736,12 @@ public final class OutcastMod implements ModInitializer {
                 : "Им наскучило. Следующий раз будет не скоро.";
             finish(player, session, now, endMessage);
         }
+    }
+
+    private static void showBullyHitWithoutDamage(ServerPlayerEntity player) {
+        player.getServerWorld().sendEntityStatus(player, (byte) 2);
+        player.playSound(SoundEvents.ENTITY_PLAYER_HURT, 0.65F,
+            0.88F + player.getRandom().nextFloat() * 0.18F);
     }
 
     private static void spitAtPlayer(MobEntity bully, ServerPlayerEntity player) {
@@ -928,9 +928,10 @@ public final class OutcastMod implements ModInitializer {
 
             if (!inRange.isEmpty()) {
                 MobEntity attacker = MobBehaviorSystem.chooseEscalationAttacker(inRange, player.getRandom());
-                float damage = MobBehaviorSystem.isBoss(attacker) ? 3.0F : 2.0F;
-                player.damage(attacker.getDamageSources().mobAttack(attacker), damage);
-                // The crowd should damage the curled player without launching them upward or sideways.
+                // Crowd attacks use the same one-sided no-health-loss rule.
+                // Keep the hurt feedback without subtracting health.
+                showBullyHitWithoutDamage(player);
+                // The crowd should still visibly hit the curled player without launching them upward or sideways.
                 Vec3d velocityAfterHit = player.getVelocity();
                 player.setVelocity(0.0, Math.min(0.0, velocityAfterHit.y), 0.0);
                 player.velocityModified = true;
