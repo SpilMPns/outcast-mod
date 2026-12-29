@@ -9,6 +9,6 @@ import org.spongepowered.asm.mixin.gen.Invoker;
 /** Accesses the protected texture resolver declared by EntityRenderer. */
 @Mixin(EntityRenderer.class)
 public interface EntityRendererTextureInvoker {
-    @Invoker("getTexture")
+    @Invoker(value = "method_3931", remap = false)
     Identifier outcast$invokeGetTexture(Entity entity);
 }
