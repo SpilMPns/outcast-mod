@@ -303,6 +303,7 @@ public final class OutcastMod implements ModInitializer {
             NEXT_MESSAGE.put(player.getUuid(), now + MESSAGE_INTERVAL);
             NEXT_ATTEMPT.put(player.getUuid(), now + 200L);
             ShameEventSystem.onJoin(player);
+            SchoolEventSystem.onJoin(player);
             for (ServerPlayerEntity affected : player.getServer().getPlayerManager().getPlayerList()) {
                 UrineState urineState = URINE_STATES.get(affected.getUuid());
                 if (urineState != null && urineState.expiresAt > now) {
