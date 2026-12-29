@@ -219,6 +219,10 @@ public final class OutcastMod implements ModInitializer {
                     session.escalated = true;
                     session.nextEscalation = now;
                     restoreMobStates(serverPlayer.getServer(), session);
+                    // Re-reserve the original bully after restoring the pre-escalation AI state.
+                    if (target instanceof MobEntity originalBully && claimMob(serverPlayer, originalBully)) {
+                        session.escalationMobIds.add(originalBully.getUuid());
+                    }
                     // The crowd escalation is a forced surrender: curl up and stay still until death.
                     setCurlState(serverPlayer, true);
                     ServerPlayNetworking.send(serverPlayer, new HarassmentStatePayload(false, false, true));
