@@ -125,7 +125,8 @@ public final class OutcastMod implements ModInitializer {
 
         UseBlockCallback.EVENT.register((player, world, hand, hitResult) -> {
             if (!world.isClient() && world instanceof ServerWorld schoolWorld
-                    && SchoolEventSystem.isProtected(schoolWorld, hitResult.getBlockPos())) return ActionResult.FAIL;
+                    && SchoolEventSystem.isProtected(schoolWorld, hitResult.getBlockPos())
+                    && !(world.getBlockState(hitResult.getBlockPos()).getBlock() instanceof net.minecraft.block.DoorBlock)) return ActionResult.FAIL;
             if (player.isCreative() || player.isSpectator()) return ActionResult.PASS;
             if (!world.isClient() && player instanceof ServerPlayerEntity serverPlayer
                     && (isCurled(serverPlayer) || isSessionLocked(serverPlayer) || ShameEventSystem.isActiveFor(serverPlayer) || SchoolEventSystem.isLocked(serverPlayer) || (world instanceof ServerWorld sw && SchoolEventSystem.isProtected(sw, hitResult.getBlockPos())))) return ActionResult.FAIL;
@@ -189,7 +190,7 @@ public final class OutcastMod implements ModInitializer {
             if (player.isCreative() || player.isSpectator()) return ActionResult.PASS;
             if (!world.isClient() && world instanceof ServerWorld serverWorld
                     && player instanceof ServerPlayerEntity serverPlayer) {
-                if (isCurled(serverPlayer) || ShameEventSystem.isActiveFor(serverPlayer)) return ActionResult.FAIL;
+                if (isCurled(serverPlayer) || ShameEventSystem.isActiveFor(serverPlayer) || SchoolEventSystem.isLocked(serverPlayer)) return ActionResult.FAIL;
                 if (target instanceof VillagerEntity villager) {
                     VillageOutrageSystem.onVillagerAttacked(serverWorld, serverPlayer, villager);
                 }
