@@ -81,7 +81,17 @@ public final class PhoneHistory {
         addPost(author, message, photoFile);
     }
 
+    private static void ensureStorageLoaded() {
+        var client = net.minecraft.client.MinecraftClient.getInstance();
+        if (client.world == null || client.player == null) return;
+        Path expectedDirectory = WorldPhoneStorage.directoryFor(client);
+        if (file == null || !expectedDirectory.equals(file.getParent())) {
+            load(expectedDirectory);
+        }
+    }
+
     private static void addPost(String author, String message, String photoFile) {
+        ensureStorageLoaded();
         POSTS.add(new Post(author, message, System.currentTimeMillis(), photoFile));
         while (POSTS.size() > MAX_POSTS) POSTS.remove(0);
         save();
