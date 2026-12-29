@@ -77,7 +77,7 @@ public final class DuelCatalogModelLoader {
         loadCatalog();
         JsonArray definition = DEFINITIONS.get(entityId(translationKey));
         if (definition != null && !definition.get(1).isJsonNull()) {
-            return Identifier.of(definition.get(1).getAsString());
+            return legacyTextureAlias(Identifier.of(definition.get(1).getAsString()));
         }
         return NpcSkinTextures.forTranslationKey(translationKey);
     }
@@ -114,7 +114,15 @@ public final class DuelCatalogModelLoader {
             if (bone == null) continue;
             float[] box = vector6(cube.get(1));
             float[] uv = vector2(cube.get(2));
-            float[] pivot = optionalVector(cube.get(3), new float[] {0, 0, 0});
+            float[] sourcePivot = optionalVector(cube.get(3), new float[] {0, 0, 0});
+            float[] joint = joints.get(cube.get(0).getAsString());
+            // Catalog pivots are expressed in model space, while a ModelPart child
+            // pivot is relative to its parent bone. Convert between those spaces.
+            float[] pivot = new float[] {
+                sourcePivot[0] - joint[0],
+                sourcePivot[1] - joint[1],
+                sourcePivot[2] - joint[2]
+            };
             float[] rotation = optionalVector(cube.get(4), new float[] {0, 0, 0});
             float[] scale = optionalVector(cube.get(5), new float[] {1, 1, 1});
             float[] grow = optionalVector(cube.get(7), new float[] {0, 0, 0});
@@ -141,6 +149,21 @@ public final class DuelCatalogModelLoader {
 
         return new PlayerEntityModel<>(TexturedModelData.of(modelData, textureWidth, textureHeight)
             .createModel(), false);
+    }
+
+    private static Identifier legacyTextureAlias(Identifier texture) {
+        String path = texture.getPath();
+        // These three models come from a newer Minecraft asset layout. OUTCAST
+        // targets 1.21.1, where the corresponding vanilla textures use legacy paths.
+        return switch (path) {
+            case "textures/entity/chicken/chicken_temperate.png" ->
+                Identifier.of(texture.getNamespace(), "textures/entity/chicken.png");
+            case "textures/entity/cow/cow_temperate.png" ->
+                Identifier.of(texture.getNamespace(), "textures/entity/cow/cow.png");
+            case "textures/entity/pig/pig_temperate.png" ->
+                Identifier.of(texture.getNamespace(), "textures/entity/pig/pig.png");
+            default -> texture;
+        };
     }
 
     private static float[] vector(JsonElement element) {
