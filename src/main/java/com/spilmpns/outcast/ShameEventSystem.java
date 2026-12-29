@@ -76,7 +76,8 @@ public final class ShameEventSystem {
     }
 
     public static boolean isActiveFor(ServerPlayerEntity player) {
-        return activePlayer != null && activePlayer.equals(player.getUuid());
+        return !RoofEventSystem.isVanillaPlayer(player)
+            && activePlayer != null && activePlayer.equals(player.getUuid());
     }
 
     public static void onJoin(ServerPlayerEntity player) {
@@ -129,7 +130,7 @@ public final class ShameEventSystem {
             List<ServerPlayerEntity> eligible = new ArrayList<>();
             for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList()) {
                 if (player.getCommandTags().contains(DONE_TAG) || QUEUED_OR_DONE.contains(player.getUuid())
-                        || OutcastMod.hasActiveSession(player)) continue;
+                        || RoofEventSystem.isVanillaPlayer(player) || OutcastMod.hasActiveSession(player)) continue;
                 eligible.add(player);
             }
             if (!eligible.isEmpty()) {
@@ -155,7 +156,8 @@ public final class ShameEventSystem {
         while (queuePrepared && queueIndex < QUEUE.size()) {
             UUID id = QUEUE.get(queueIndex++);
             ServerPlayerEntity player = server.getPlayerManager().getPlayer(id);
-            if (player == null || !player.isAlive() || player.isCreative() || player.isSpectator()) {
+            if (player == null || !player.isAlive() || player.isCreative() || player.isSpectator()
+                    || RoofEventSystem.isVanillaPlayer(player)) {
                 QUEUED_OR_DONE.remove(id);
                 continue;
             }
