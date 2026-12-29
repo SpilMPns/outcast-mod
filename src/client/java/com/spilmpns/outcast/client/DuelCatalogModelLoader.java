@@ -107,7 +107,13 @@ public final class DuelCatalogModelLoader {
         for (JsonElement element : cubes) {
             JsonArray cube = element.getAsJsonArray();
             String bone = cube.get(0).getAsString();
-            if (!joints.containsKey(bone)) joints.put(bone, vector(cube.get(8)));
+            if (!joints.containsKey(bone)) {
+                JsonElement joint = cube.get(8);
+                // Match the source renderer: vanilla humanoid pivots are defaults,
+                // and a catalog joint overrides them only when it is actually present.
+                joints.put(bone, joint == null || joint.isJsonNull()
+                    ? defaultJoint(bone) : vector(joint));
+            }
         }
         for (Map.Entry<String, float[]> entry : joints.entrySet()) {
             float[] joint = entry.getValue();
@@ -193,6 +199,16 @@ public final class DuelCatalogModelLoader {
             case "textures/entity/pig/pig_temperate.png" ->
                 Identifier.of(texture.getNamespace(), "textures/entity/pig/pig.png");
             default -> texture;
+        };
+    }
+
+    private static float[] defaultJoint(String bone) {
+        return switch (bone) {
+            case "right_arm" -> new float[] {-5, 2, 0};
+            case "left_arm" -> new float[] {5, 2, 0};
+            case "right_leg" -> new float[] {-1.9f, 12, 0};
+            case "left_leg" -> new float[] {1.9f, 12, 0};
+            default -> new float[] {0, 0, 0};
         };
     }
 
