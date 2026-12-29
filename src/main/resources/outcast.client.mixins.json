@@ -10,7 +10,8 @@
     "PlayerCurlWorldRollMixin",
     "KeyboardInputLockMixin",
     "HumiliationAuraLayerMixin",
-    "MobNpcRendererMixin"
+    "MobNpcRendererMixin",
+    "PhotoPlayerVisibilityMixin"
   ],
   "injectors": {
     "defaultRequire": 1
