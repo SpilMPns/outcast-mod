@@ -56,7 +56,7 @@ public final class PhoneScreen extends Screen {
         drawWrapped(c,"ИЗГОЙСКАЯ ЛЕНТА",x+29,y+39,w-40,10,0xFFFFFFFF,2);
         c.drawText(textRenderer,"ПОСТЫ И ФОТОГРАФИИ",x+12,y+60,0xFF8C9AAA,false);
         c.fill(x+12,y+72,x+w-12,y+73,0xFF35404D);
-        int top=y+80, bottom=y+h-24, cardW=w-24, cardH=76, gap=7;
+        int top=y+80, bottom=y+h-24, cardW=w-24, cardH=124, gap=7;
         List<PhoneHistory.Post> posts=PhoneHistory.getPosts();
         int photos=PhonePhotoCapture.getPhotos().size();
         int count=posts.size();
@@ -80,7 +80,17 @@ public final class PhoneScreen extends Screen {
             c.drawText(textRenderer,author,x+44,cy+8,0xFFFFD34D,false);
             c.drawText(textRenderer,"@"+author.toLowerCase().replace(" ","_"),x+44,cy+19,0xFF7F8C9B,false);
             drawWrapped(c,post.message(),x+18,cy+34,cardW-12,10,0xFFE6EAF0,3);
-            if(!post.photoFile().isBlank()) c.drawText(textRenderer,"▣ ФОТО",x+cardW-35,cy+8,0xFF7ED6A0,false);
+            if(!post.photoFile().isBlank()) {
+                PhonePhotoCapture.Photo photo = PhonePhotoCapture.getPhoto(post.photoFile());
+                if (photo != null) {
+                    int imageW = cardW - 20;
+                    int imageH = Math.min(42, Math.max(26, imageW * photo.height() / Math.max(1, photo.width())));
+                    c.drawTexture(photo.texture(), x+18, cy+75, imageW, imageH,
+                        0.0F, 0.0F, photo.width(), photo.height(), photo.width(), photo.height());
+                } else {
+                    c.drawText(textRenderer,"▧ ФОТО НЕ НАЙДЕНО",x+18,cy+82,0xFFE6A56D,false);
+                }
+            }
             row++;
         }
         c.drawText(textRenderer,"ЛИСТАЙ КОЛЁСИКОМ • ФОТО: "+photos,x+13,y+h-19,0xFF687687,false);
@@ -112,7 +122,7 @@ public final class PhoneScreen extends Screen {
 
     @Override
     public boolean mouseScrolled(double mx,double my,double horizontal,double vertical) {
-        if(showingNews){int visible=Math.max(1,(phoneHeight()-104)/83);int max=Math.max(0,PhoneHistory.getPosts().size()-visible);scrollOffset=MathHelper.clamp(scrollOffset+(vertical<0?1:-1),0,max);return true;}
+        if(showingNews){int visible=Math.max(1,(phoneHeight()-104)/131);int max=Math.max(0,PhoneHistory.getPosts().size()-visible);scrollOffset=MathHelper.clamp(scrollOffset+(vertical<0?1:-1),0,max);return true;}
         return super.mouseScrolled(mx,my,horizontal,vertical);
     }
     @Override public boolean shouldPause(){return false;}
