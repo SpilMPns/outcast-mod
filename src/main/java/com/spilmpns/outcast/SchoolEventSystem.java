@@ -161,7 +161,7 @@ public final class SchoolEventSystem {
         return schoolBuilt && schoolWorld == world
             && pos.getX() >= origin.getX() - 18 && pos.getX() <= origin.getX() + 18
             && pos.getZ() >= origin.getZ() - 15 && pos.getZ() <= origin.getZ() + 15
-            && pos.getY() >= origin.getY() && pos.getY() <= origin.getY() + 18;
+            && pos.getY() >= origin.getY() && pos.getY() <= origin.getY() + 20;
     }
 
     public static boolean shouldHoldShame(long now) {
@@ -398,6 +398,21 @@ public final class SchoolEventSystem {
             w.setBlockState(o.add(x, 1, -13), Blocks.SMOOTH_QUARTZ.getDefaultState(), 3);
             w.setBlockState(o.add(x, 2, -13), Blocks.SMOOTH_QUARTZ.getDefaultState(), 3);
         }
+
+        // Accessible flat roof: the final stair flight reaches a guarded roof hatch.
+        // The hatch is kept clear so players can step out of the stairwell onto the roof.
+        for (int x = -1; x <= 1; x++) for (int z = 7; z <= 10; z++) {
+            w.setBlockState(o.add(x, 18, z), Blocks.AIR.getDefaultState(), 3);
+        }
+        for (int x = -16; x <= 16; x++) {
+            w.setBlockState(o.add(x, 19, -13), Blocks.STONE_BRICK_WALL.getDefaultState(), 3);
+            w.setBlockState(o.add(x, 19, 13), Blocks.STONE_BRICK_WALL.getDefaultState(), 3);
+        }
+        for (int z = -12; z <= 12; z++) {
+            w.setBlockState(o.add(-16, 19, z), Blocks.STONE_BRICK_WALL.getDefaultState(), 3);
+            w.setBlockState(o.add(16, 19, z), Blocks.STONE_BRICK_WALL.getDefaultState(), 3);
+        }
+        w.setBlockState(o.add(0, 19, 8), Blocks.LANTERN.getDefaultState(), 3);
     }
 
     private static void chooseHiddenClass(ServerWorld w, BlockPos o) {
