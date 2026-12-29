@@ -96,6 +96,19 @@ public final class RoofEventSystem {
         }
     }
 
+    public static void onLeave(ServerPlayerEntity player) {
+        UUID id = player.getUuid();
+        PARTICIPANTS.remove(id);
+        CHOICES.remove(id);
+        RETURNS.remove(id);
+        if (performanceActive && PARTICIPANTS.isEmpty()) {
+            performanceActive = false;
+        }
+        if (choicePhase && CHOICES.keySet().containsAll(PARTICIPANTS)) {
+            finishChoice(player.getServer());
+        }
+    }
+
     private static void invite(ServerPlayerEntity player) {
         player.addCommandTag(INVITE_TAG);
         String message = "Боб: «Я хочу тебе кое в чём признаться. Не подумай, что это очередная подстава. Есть одна вещь, которую я давно хотел показать. Встретимся на крыше школы».";
