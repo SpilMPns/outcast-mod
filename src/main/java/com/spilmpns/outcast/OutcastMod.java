@@ -125,7 +125,7 @@ public final class OutcastMod implements ModInitializer {
         UseBlockCallback.EVENT.register((player, world, hand, hitResult) -> {
             if (player.isCreative() || player.isSpectator()) return ActionResult.PASS;
             if (!world.isClient() && player instanceof ServerPlayerEntity serverPlayer
-                    && (isCurled(serverPlayer) || isSessionLocked(serverPlayer))) return ActionResult.FAIL;
+                    && (isCurled(serverPlayer) || isSessionLocked(serverPlayer) || ShameEventSystem.isActiveFor(serverPlayer))) return ActionResult.FAIL;
             ActionResult theftResult = TheftSystem.onUseBlock(player, world, hand, hitResult);
             if (theftResult != ActionResult.PASS) return theftResult;
 
@@ -140,7 +140,7 @@ public final class OutcastMod implements ModInitializer {
 
         UseEntityCallback.EVENT.register((player, world, hand, entity, hitResult) -> {
             if (player.isCreative() || player.isSpectator()) return ActionResult.PASS;
-            if (!world.isClient() && player instanceof ServerPlayerEntity serverPlayer && isSessionLocked(serverPlayer)) return ActionResult.FAIL;
+            if (!world.isClient() && player instanceof ServerPlayerEntity serverPlayer && (isSessionLocked(serverPlayer) || ShameEventSystem.isActiveFor(serverPlayer))) return ActionResult.FAIL;
             if (entity instanceof MobEntity mob && isTamingAttempt(player, mob, hand)
                     && !isMobAlreadyTamed(mob)) {
                 if (!world.isClient() && player instanceof ServerPlayerEntity serverPlayer
@@ -163,7 +163,7 @@ public final class OutcastMod implements ModInitializer {
             if (player.isCreative() || player.isSpectator()) return true;
             if (!world.isClient() && world instanceof ServerWorld serverWorld
                     && player instanceof ServerPlayerEntity serverPlayer) {
-                if (isCurled(serverPlayer) || isSessionLocked(serverPlayer)) return false;
+                if (isCurled(serverPlayer) || isSessionLocked(serverPlayer) || ShameEventSystem.isActiveFor(serverPlayer)) return false;
                 return VillageOutrageSystem.allowBlockBreak(serverWorld, serverPlayer, pos, state);
             }
             return true;
@@ -184,7 +184,7 @@ public final class OutcastMod implements ModInitializer {
             if (player.isCreative() || player.isSpectator()) return ActionResult.PASS;
             if (!world.isClient() && world instanceof ServerWorld serverWorld
                     && player instanceof ServerPlayerEntity serverPlayer) {
-                if (isCurled(serverPlayer)) return ActionResult.FAIL;
+                if (isCurled(serverPlayer) || ShameEventSystem.isActiveFor(serverPlayer)) return ActionResult.FAIL;
                 if (target instanceof VillagerEntity villager) {
                     VillageOutrageSystem.onVillagerAttacked(serverWorld, serverPlayer, villager);
                 }
