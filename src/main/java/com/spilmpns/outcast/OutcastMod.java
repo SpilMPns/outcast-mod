@@ -117,7 +117,7 @@ public final class OutcastMod implements ModInitializer {
 
         UseItemCallback.EVENT.register((player, world, hand) -> {
             if (player.isCreative() || player.isSpectator()) return TypedActionResult.pass(player.getStackInHand(hand));
-            if (!world.isClient() && player instanceof ServerPlayerEntity serverPlayer && (isCurled(serverPlayer) || ShameEventSystem.isActiveFor(serverPlayer))) {
+            if (!world.isClient() && player instanceof ServerPlayerEntity serverPlayer && (isCurled(serverPlayer) || ShameEventSystem.isActiveFor(serverPlayer) || SchoolEventSystem.isLocked(serverPlayer))) {
                 return TypedActionResult.fail(player.getStackInHand(hand));
             }
             return TypedActionResult.pass(player.getStackInHand(hand));
@@ -126,7 +126,7 @@ public final class OutcastMod implements ModInitializer {
         UseBlockCallback.EVENT.register((player, world, hand, hitResult) -> {
             if (player.isCreative() || player.isSpectator()) return ActionResult.PASS;
             if (!world.isClient() && player instanceof ServerPlayerEntity serverPlayer
-                    && (isCurled(serverPlayer) || isSessionLocked(serverPlayer) || ShameEventSystem.isActiveFor(serverPlayer) || SchoolEventSystem.isLocked(serverPlayer))) return ActionResult.FAIL;
+                    && (isCurled(serverPlayer) || isSessionLocked(serverPlayer) || ShameEventSystem.isActiveFor(serverPlayer) || SchoolEventSystem.isLocked(serverPlayer) || (world instanceof ServerWorld sw && SchoolEventSystem.isProtected(sw, hitResult.getBlockPos())))) return ActionResult.FAIL;
             ActionResult theftResult = TheftSystem.onUseBlock(player, world, hand, hitResult);
             if (theftResult != ActionResult.PASS) return theftResult;
 
