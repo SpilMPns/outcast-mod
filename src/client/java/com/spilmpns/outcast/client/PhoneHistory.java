@@ -25,7 +25,10 @@ public final class PhoneHistory {
             Files.createDirectories(worldDirectory);
             if (!Files.exists(file)) return;
             for (String line : Files.readAllLines(file, StandardCharsets.UTF_8)) {
-                String[] parts = line.split("\\t", -1);
+                String[] parts = line.split("\t", -1);
+                // Read files created by the previous buggy writer, which stored the two
+                // characters backslash+t instead of an actual tab separator.
+                if (parts.length != 4) parts = line.split("\\\\t", -1);
                 if (parts.length == 1) {
                     addLoaded("Житель", line, System.currentTimeMillis(), "");
                 } else if (parts.length == 4) {
@@ -100,8 +103,8 @@ public final class PhoneHistory {
             Files.createDirectories(file.getParent());
             List<String> lines = new ArrayList<>();
             for (Post post : POSTS) {
-                lines.add(encode(post.author()) + "\\t" + encode(post.message()) + "\\t"
-                    + post.createdAt() + "\\t" + encode(post.photoFile()));
+                lines.add(encode(post.author()) + "\t" + encode(post.message()) + "\t"
+                    + post.createdAt() + "\t" + encode(post.photoFile()));
             }
             Files.write(file, lines, StandardCharsets.UTF_8);
         } catch (IOException exception) {
