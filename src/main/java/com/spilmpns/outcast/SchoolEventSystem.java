@@ -449,7 +449,7 @@ public final class SchoolEventSystem {
         }
         VillagerEntity bob = EntityType.VILLAGER.create(world);
         if (bob != null) {
-            bob.refreshPositionAndAngles(hiddenClass.getX() + 1.5, hiddenClass.getY() + 1, hiddenClass.getZ() + 1.5, 180, 0);
+            bob.refreshPositionAndAngles(hiddenClass.getX() + 2.5, hiddenClass.getY() + 1, hiddenClass.getZ() + 0.5, 180, 0);
             bob.setCustomName(Text.literal("Задира Боб"));
             bob.setCustomNameVisible(true);
             bob.setAiDisabled(true);
