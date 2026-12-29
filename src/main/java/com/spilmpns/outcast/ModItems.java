@@ -31,6 +31,9 @@ public final class ModItems {
     private ModItems() {}
 
     public static void initialize() {
-        ItemGroupEvents.modifyEntriesEvent(ItemGroups.TOOLS).register(entries -> entries.add(PHONE); entries.add(TOMATO));
+        ItemGroupEvents.modifyEntriesEvent(ItemGroups.TOOLS).register(entries -> {
+            entries.add(PHONE);
+            entries.add(TOMATO);
+        });
     }
 }
