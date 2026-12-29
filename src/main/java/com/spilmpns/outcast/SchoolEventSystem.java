@@ -13,6 +13,8 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.sound.SoundEvents;
 import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
 import net.minecraft.util.math.BlockPos;
@@ -141,7 +143,10 @@ public final class SchoolEventSystem {
                 hiddenClass.getZ() + 0.5, player.getYaw(), player.getPitch());
             player.setVelocity(Vec3d.ZERO);
             player.velocityModified = true;
-            player.sendMessage(Text.literal("ЗВОНОК! УРОК: КАК РАСПОЗНАТЬ ТРАВЛЮ И НЕ СТАТЬ ЕЁ ЧАСТЬЮ")
+            ServerPlayNetworking.send(player, new ShameEventPayload(true,
+                "УРОК: КАК НЕ СТАТЬ ЧАСТЬЮ ТРАВЛИ", (int) LESSON_LENGTH));
+            player.playSound(SoundEvents.BLOCK_BELL_USE, 1.0F, 1.0F);
+            player.sendMessage(Text.literal("ЗВОНОК! Все ученики заняли места.")
                 .formatted(Formatting.DARK_RED, Formatting.BOLD), false);
         }
         closeClassDoors();
@@ -151,6 +156,10 @@ public final class SchoolEventSystem {
 
     private static void finishLesson(MinecraftServer server, long now) {
         lessonActive = false;
+        for (UUID id : new HashSet<>(PARTICIPANTS)) {
+            ServerPlayerEntity player = server.getPlayerManager().getPlayer(id);
+            if (player != null) ServerPlayNetworking.send(player, new ShameEventPayload(false, "", 0));
+        }
         restoreParticipants(server);
         openClassDoors();
         shameHoldUntil = now + SHAME_DELAY_AFTER_LESSON;
