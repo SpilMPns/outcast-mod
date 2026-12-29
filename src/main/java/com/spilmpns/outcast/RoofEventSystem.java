@@ -1,0 +1,229 @@
+package com.spilmpns.outcast;
+
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.passive.VillagerEntity;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.server.world.ServerWorld;
+import net.minecraft.text.Text;
+import net.minecraft.util.Formatting;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Box;
+import net.minecraft.util.math.Vec3d;
+
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+
+/**
+ * Server-authoritative rooftop invitation and conversation. Every player's
+ * invitation and choice is addressed independently; the event never lets Bob
+ * initiate combat.
+ */
+public final class RoofEventSystem {
+    private static final long INVITE_AT_WORLD_AGE = 35L * 60L * 20L;
+    private static final long PERFORMANCE_LENGTH = 60L * 20L;
+    private static final String INVITE_TAG = "outcast_bob_invite_seen";
+    private static final String CHOICE_TAG = "outcast_roof_choice_done";
+    private static final String[] BOB_LINES = {
+        "Ха-ха! Ты и правда пришёл. Я думал, ты хотя бы сообщение проигнорируешь.",
+        "Не спеши отвечать. Я позвал тебя не ради очередной драки.",
+        "Знаешь, у меня есть одна вещь, которой я обычно никому не показываю.",
+        "Все думают, что я всегда должен быть главным. Надоело это доказывать.",
+        "Но сегодня я привёл кое-кого, кто, по-моему, справится лучше меня.",
+        "Не волнуйся, первым я не нападаю. Это вообще не мой стиль.",
+        "Сейчас увидишь, почему я так уверен в своём телефоне."
+    };
+    private static final Set<UUID> PARTICIPANTS = new HashSet<>();
+    private static final Map<UUID, Boolean> CHOICES = new HashMap<>();
+    private static final Map<UUID, ReturnPoint> RETURNS = new HashMap<>();
+    private static boolean inviteSent;
+    private static boolean performanceActive;
+    private static boolean choicePhase;
+    private static long performanceEndsAt;
+    private static long nextLineAt;
+    private static int lineIndex;
+
+    private RoofEventSystem() {}
+
+    public static void register() {
+        ServerTickEvents.END_SERVER_TICK.register(RoofEventSystem::tick);
+        ServerLifecycleEvents.SERVER_STOPPING.register(server -> reset());
+    }
+
+    private static void tick(MinecraftServer server) {
+        ServerWorld world = server.getOverworld();
+        if (!inviteSent && world.getTime() >= INVITE_AT_WORLD_AGE) {
+            inviteSent = true;
+            for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList()) {
+                invite(player);
+            }
+        }
+
+        if (!inviteSent || performanceActive || choicePhase) {
+            if (performanceActive) tickPerformance(server);
+            return;
+        }
+
+        BlockPos roof = SchoolEventSystem.getRoofCenter();
+        ServerWorld schoolWorld = SchoolEventSystem.getSchoolWorld();
+        if (roof == null || schoolWorld == null) return;
+        for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList()) {
+            if (player.getServerWorld() == schoolWorld
+                    && player.getBlockPos().isWithinDistance(roof, 7.0)) {
+                beginPerformance(server, schoolWorld, roof);
+                return;
+            }
+        }
+    }
+
+    public static void onJoin(ServerPlayerEntity player) {
+        if (inviteSent && !player.getCommandTags().contains(INVITE_TAG)) invite(player);
+        if (performanceActive && PARTICIPANTS.contains(player.getUuid())) holdPlayer(player);
+    }
+
+    private static void invite(ServerPlayerEntity player) {
+        player.addCommandTag(INVITE_TAG);
+        String message = "Боб: «Я хочу тебе кое в чём признаться. Не подумай, что это очередная подстава. Есть одна вещь, которую я давно хотел показать. Встретимся на крыше школы».";
+        ServerPlayNetworking.send(player, new BobInvitePayload(true, message));
+        player.sendMessage(Text.literal("На телефон пришло уведомление от Боба.")
+            .formatted(Formatting.GOLD), false);
+    }
+
+    private static void beginPerformance(MinecraftServer server, ServerWorld world, BlockPos roof) {
+        if (performanceActive) return;
+        performanceActive = true;
+        choicePhase = false;
+        performanceEndsAt = server.getTicks() + PERFORMANCE_LENGTH;
+        nextLineAt = server.getTicks();
+        lineIndex = 0;
+        PARTICIPANTS.clear();
+        CHOICES.clear();
+        RETURNS.clear();
+
+        VillagerEntity bob = findBob(world);
+        if (bob != null) {
+            bob.teleport(world, roof.getX() + 0.5, roof.getY(), roof.getZ() + 2.5,
+                bob.getYaw(), bob.getPitch());
+            bob.setTarget(null);
+            bob.setAttacking(false);
+            bob.setAiDisabled(true);
+        }
+
+        for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList()) {
+            RETURNS.put(player.getUuid(), new ReturnPoint(player.getServerWorld(), player.getPos(),
+                player.getYaw(), player.getPitch()));
+            PARTICIPANTS.add(player.getUuid());
+            holdPlayer(player);
+            ServerPlayNetworking.send(player, new BobInvitePayload(true,
+                "Боб: «Ха-ха, ты действительно пришёл. Подожди минуту — я кое-кого тебе покажу»."));
+        }
+        server.getPlayerManager().broadcast(Text.literal("Боб ждёт всех на крыше школы.")
+            .formatted(Formatting.DARK_RED, Formatting.BOLD), false);
+    }
+
+    private static VillagerEntity findBob(ServerWorld world) {
+        return world.getEntitiesByClass(VillagerEntity.class,
+            new Box(SchoolEventSystem.getRoofCenter()).expand(160.0),
+            entity -> entity.hasCustomName()
+                && entity.getCustomName().getString().equals("Задира Боб"))
+            .stream().findFirst().orElse(null);
+    }
+
+    private static void tickPerformance(MinecraftServer server) {
+        if (server.getTicks() >= performanceEndsAt) {
+            performanceActive = false;
+            choicePhase = true;
+            for (UUID id : PARTICIPANTS) {
+                ServerPlayerEntity player = server.getPlayerManager().getPlayer(id);
+                if (player != null) {
+                    ServerPlayNetworking.send(player, new BobInvitePayload(true,
+                        "НИЧЬЯ! Боб растерян. Открой телефон и выбери, какой телефон останется с тобой."));
+                    player.sendMessage(Text.literal("НИЧЬЯ! Открой телефон и сделай выбор.")
+                        .formatted(Formatting.GOLD, Formatting.BOLD), false);
+                }
+            }
+            return;
+        }
+
+        if (server.getTicks() >= nextLineAt && lineIndex < BOB_LINES.length) {
+            Text line = Text.literal("[Задира Боб] " + BOB_LINES[lineIndex])
+                .formatted(Formatting.RED);
+            for (UUID id : PARTICIPANTS) {
+                ServerPlayerEntity player = server.getPlayerManager().getPlayer(id);
+                if (player != null) {
+                    holdPlayer(player);
+                    player.sendMessage(line, false);
+                }
+            }
+            lineIndex++;
+            nextLineAt = server.getTicks() + 8L * 20L;
+        }
+        for (UUID id : PARTICIPANTS) {
+            ServerPlayerEntity player = server.getPlayerManager().getPlayer(id);
+            if (player != null) holdPlayer(player);
+        }
+    }
+
+    private static void holdPlayer(ServerPlayerEntity player) {
+        BlockPos roof = SchoolEventSystem.getRoofCenter();
+        ServerWorld schoolWorld = SchoolEventSystem.getSchoolWorld();
+        if (roof == null || schoolWorld == null) return;
+        if (player.getServerWorld() != schoolWorld
+                || !player.getBlockPos().isWithinDistance(roof, 6.0)) {
+            player.teleport(schoolWorld, roof.getX() + 0.5, roof.getY(), roof.getZ() + 0.5,
+                player.getYaw(), player.getPitch());
+        }
+        player.setVelocity(Vec3d.ZERO);
+        player.velocityModified = true;
+        player.setSprinting(false);
+    }
+
+    public static void choosePhone(ServerPlayerEntity player, boolean chooseBobPhone) {
+        if (!choicePhase || !PARTICIPANTS.contains(player.getUuid())
+                || CHOICES.containsKey(player.getUuid())) return;
+        CHOICES.put(player.getUuid(), chooseBobPhone);
+        player.addCommandTag(CHOICE_TAG);
+        player.sendMessage(Text.literal(chooseBobPhone
+            ? "Ты выбрал телефон Боба. Решение сохранено."
+            : "Ты оставил свой телефон. Решение сохранено.")
+            .formatted(Formatting.AQUA), false);
+        if (CHOICES.keySet().containsAll(PARTICIPANTS)) finishChoice(player.getServer());
+    }
+
+    private static void finishChoice(MinecraftServer server) {
+        choicePhase = false;
+        for (UUID id : new HashSet<>(PARTICIPANTS)) {
+            ServerPlayerEntity player = server.getPlayerManager().getPlayer(id);
+            ReturnPoint point = RETURNS.get(id);
+            if (player != null && point != null) {
+                player.teleport(point.world, point.pos.x, point.pos.y, point.pos.z,
+                    point.yaw, point.pitch);
+                player.setVelocity(Vec3d.ZERO);
+                player.velocityModified = true;
+                player.sendMessage(Text.literal("Событие на крыше завершено.")
+                    .formatted(Formatting.GRAY), false);
+            }
+        }
+        reset();
+    }
+
+    private static void reset() {
+        PARTICIPANTS.clear();
+        CHOICES.clear();
+        RETURNS.clear();
+        inviteSent = false;
+        performanceActive = false;
+        choicePhase = false;
+        performanceEndsAt = 0L;
+        nextLineAt = 0L;
+        lineIndex = 0;
+    }
+
+    private record ReturnPoint(ServerWorld world, Vec3d pos, float yaw, float pitch) {}
+}
