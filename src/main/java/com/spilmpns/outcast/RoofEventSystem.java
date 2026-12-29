@@ -191,11 +191,16 @@ public final class RoofEventSystem {
         player.setSprinting(false);
     }
 
+    public static boolean isVanillaPlayer(ServerPlayerEntity player) {
+        return player.getCommandTags().contains("outcast_vanilla_choice");
+    }
+
     public static void choosePhone(ServerPlayerEntity player, boolean chooseBobPhone) {
         if (!choicePhase || !PARTICIPANTS.contains(player.getUuid())
                 || CHOICES.containsKey(player.getUuid())) return;
         CHOICES.put(player.getUuid(), chooseBobPhone);
         player.addCommandTag(CHOICE_TAG);
+        if (chooseBobPhone) player.addCommandTag("outcast_vanilla_choice");
         player.sendMessage(Text.literal(chooseBobPhone
             ? "Ты выбрал телефон Боба. Решение сохранено."
             : "Ты оставил свой телефон. Решение сохранено.")
