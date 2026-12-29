@@ -2,44 +2,51 @@ package com.spilmpns.outcast.client;
 
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.texture.NativeImageBackedTexture;
 import net.minecraft.client.util.ScreenshotRecorder;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.util.Identifier;
+import net.minecraft.util.math.MathHelper;
+import net.minecraft.client.texture.NativeImage;
 
-/** Captures a frame from an observer mob, aiming the camera at the local player. */
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.stream.Stream;
+
+/** Persistent photo gallery captured from a visible observer mob. */
 public final class PhonePhotoCapture {
     private static int requestedObserverEntityId = -1;
     private static Entity cameraToRestore;
     private static MobEntity observerBeingAimed;
     private static float oldYaw, oldPitch, oldHeadYaw, oldBodyYaw;
-    private static Identifier photoTexture;
-    private static int photoWidth;
-    private static int photoHeight;
+    private static final List<Photo> PHOTOS = new ArrayList<>();
+    private static final Path PHOTO_DIR = FabricLoader.getInstance().getConfigDir().resolve("outcast-photos");
+    private static int photoSequence;
 
+    public record Photo(Identifier texture, int width, int height, String fileName) {}
     private PhonePhotoCapture() {}
 
     public static void initialize() {
+        loadSavedPhotos();
         ClientTickEvents.END_CLIENT_TICK.register(PhonePhotoCapture::beginCaptureWhenReady);
         WorldRenderEvents.END.register(context -> finishCapture());
     }
 
-    public static void request(int observerEntityId) {
-        requestedObserverEntityId = observerEntityId;
-    }
+    public static void request(int observerEntityId) { requestedObserverEntityId = observerEntityId; }
 
     private static void beginCaptureWhenReady(MinecraftClient client) {
         if (client.player == null || client.world == null) {
             requestedObserverEntityId = -1;
-            cameraToRestore = null;
-            observerBeingAimed = null;
             return;
         }
-        if (cameraToRestore != null || requestedObserverEntityId < 0) return;
-        if (client.getCameraEntity() != client.player) return;
-
+        if (cameraToRestore != null || requestedObserverEntityId < 0 || client.getCameraEntity() != client.player) return;
         Entity entity = client.world.getEntityById(requestedObserverEntityId);
         requestedObserverEntityId = -1;
         if (!(entity instanceof MobEntity observer) || !observer.isAlive()) return;
@@ -51,7 +58,6 @@ public final class PhonePhotoCapture {
         oldHeadYaw = observer.getHeadYaw();
         oldBodyYaw = observer.bodyYaw;
 
-        // Aim the observer camera at the player's full body, not at a stale/random heading.
         var target = client.player.getBoundingBox().getCenter();
         var delta = target.subtract(observer.getCameraPosVec(1.0F));
         double horizontal = Math.sqrt(delta.x * delta.x + delta.z * delta.z);
@@ -68,17 +74,18 @@ public final class PhonePhotoCapture {
         if (cameraToRestore == null) return;
         MinecraftClient client = MinecraftClient.getInstance();
         try {
-            if (client.world != null && client.player != null && observerBeingAimed != null
-                    && observerBeingAimed.isAlive()) {
-                var image = ScreenshotRecorder.takeScreenshot(client.getFramebuffer());
-                photoWidth = image.getWidth();
-                photoHeight = image.getHeight();
-
-                if (photoTexture != null) client.getTextureManager().destroyTexture(photoTexture);
-                photoTexture = client.getTextureManager().registerDynamicTexture(
-                    "outcast_mob_photo", new NativeImageBackedTexture(image)
-                );
-                PhoneHistory.add("[Снимок] Мобы сделали фотографию с точки наблюдателя.");
+            if (client.world != null && client.player != null && observerBeingAimed != null && observerBeingAimed.isAlive()) {
+                NativeImage image = ScreenshotRecorder.takeScreenshot(client.getFramebuffer());
+                Files.createDirectories(PHOTO_DIR);
+                String fileName = "mob-photo-" + System.currentTimeMillis() + "-" + (++photoSequence) + ".png";
+                Path file = PHOTO_DIR.resolve(fileName);
+                image.writeTo(file);
+                int width = image.getWidth(), height = image.getHeight();
+                Identifier textureId = client.getTextureManager().registerDynamicTexture(
+                    "outcast_mob_photo_" + photoSequence, new NativeImageBackedTexture(image));
+                PHOTOS.add(new Photo(textureId, width, height, fileName));
+                PhoneHistory.addPhoto(observerBeingAimed.getType().getName().getString(),
+                    "Сделал(а) снимок изгойской хроники.", fileName);
             }
         } catch (Exception exception) {
             System.err.println("[OUTCAST] Could not capture mob POV photo: " + exception.getMessage());
@@ -95,7 +102,29 @@ public final class PhonePhotoCapture {
         }
     }
 
-    public static Identifier getPhotoTexture() { return photoTexture; }
-    public static int getPhotoWidth() { return photoWidth; }
-    public static int getPhotoHeight() { return photoHeight; }
+    private static void loadSavedPhotos() {
+        MinecraftClient client = MinecraftClient.getInstance();
+        try {
+            Files.createDirectories(PHOTO_DIR);
+            try (Stream<Path> paths = Files.list(PHOTO_DIR)) {
+                paths.filter(path -> path.getFileName().toString().endsWith(".png"))
+                    .sorted(Comparator.comparingLong(path -> path.toFile().lastModified()))
+                    .forEach(path -> {
+                        try {
+                            NativeImage image = NativeImage.read(path);
+                            int width = image.getWidth(), height = image.getHeight();
+                            Identifier id = client.getTextureManager().registerDynamicTexture(
+                                "outcast_saved_photo_" + (++photoSequence), new NativeImageBackedTexture(image));
+                            PHOTOS.add(new Photo(id, width, height, path.getFileName().toString()));
+                        } catch (IOException exception) {
+                            System.err.println("[OUTCAST] Could not load saved photo: " + exception.getMessage());
+                        }
+                    });
+            }
+        } catch (IOException exception) {
+            System.err.println("[OUTCAST] Could not scan photo folder: " + exception.getMessage());
+        }
+    }
+
+    public static List<Photo> getPhotos() { return List.copyOf(PHOTOS); }
 }
