@@ -1,6 +1,7 @@
 package com.spilmpns.outcast.client.mixin;
 
 import com.spilmpns.outcast.ModItems;
+import com.spilmpns.outcast.client.NpcSkinTextures;
 import com.spilmpns.outcast.client.OutcastClient;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.render.entity.LivingEntityRenderer;
@@ -15,6 +16,7 @@ import net.minecraft.client.render.VertexConsumerProvider;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.util.Identifier;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -22,21 +24,17 @@ import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Converts only mobs visibly participating in the current OUTCAST scene.
- * A participant must be the marked bully or an observer holding the bully iPhone 17,
- * and must remain within the local player's scene radius.
- */
 @Mixin(LivingEntityRenderer.class)
 public abstract class MobNpcRendererMixin<T extends LivingEntity, M extends EntityModel<T>> {
     @Shadow protected M model;
     @Shadow @Final protected List<FeatureRenderer<T, M>> features;
 
-    @Unique private static final double OUTCAST_SCENE_RADIUS_SQUARED = 256.0D; // 16 blocks
+    @Unique private static final double OUTCAST_SCENE_RADIUS_SQUARED = 256.0D;
     @Unique private M outcast$originalModel;
     @Unique private PlayerEntityModel<T> outcast$npcModel;
     @Unique private List<FeatureRenderer<T, M>> outcast$cachedFeatures;
@@ -49,10 +47,15 @@ public abstract class MobNpcRendererMixin<T extends LivingEntity, M extends Enti
         PlayerEntity player = client.player;
         if (player == null || client.world == null || mob.getWorld() != player.getWorld()) return false;
         if (mob.squaredDistanceTo(player) > OUTCAST_SCENE_RADIUS_SQUARED) return false;
+        return OutcastClient.getMobAnimationPose(mob) > 0
+            || mob.getMainHandStack().isOf(ModItems.BULLY_PHONE);
+    }
 
-        boolean markedBully = OutcastClient.getMobAnimationPose(mob) > 0;
-        boolean filmingObserver = mob.getMainHandStack().isOf(ModItems.BULLY_PHONE);
-        return markedBully || filmingObserver;
+    @Inject(method = "getTexture", at = @At("RETURN"), cancellable = true)
+    private void outcast$usePurposeMadeNpcSkin(T entity, CallbackInfoReturnable<Identifier> cir) {
+        if (entity instanceof MobEntity mob && outcast$isSceneParticipant(mob)) {
+            cir.setReturnValue(NpcSkinTextures.forTranslationKey(mob.getType().getTranslationKey()));
+        }
     }
 
     @Inject(method = "method_4054", remap = false, at = @At("HEAD"))
@@ -61,26 +64,17 @@ public abstract class MobNpcRendererMixin<T extends LivingEntity, M extends Enti
                                      VertexConsumerProvider vertices,
                                      int light, CallbackInfo ci) {
         if (!(entity instanceof MobEntity mob) || !outcast$isSceneParticipant(mob)) return;
-
         if (outcast$npcModel == null) {
             var root = MinecraftClient.getInstance().getEntityModelLoader()
                 .getModelPart(EntityModelLayers.PLAYER);
             outcast$npcModel = new PlayerEntityModel<>(root, false);
         }
-
         this.outcast$originalModel = this.model;
         @SuppressWarnings("unchecked")
         M npcModel = (M) (EntityModel<T>) (Object) outcast$npcModel;
         this.model = npcModel;
-
-        // Cache the renderer's feature list once; avoid allocating a new list every frame.
-        if (outcast$cachedFeatures == null) {
-            outcast$cachedFeatures = new ArrayList<>(this.features);
-        }
+        if (outcast$cachedFeatures == null) outcast$cachedFeatures = new ArrayList<>(this.features);
         this.features.clear();
-
-        // Generic mob renderers do not all have a held-item layer. Add one that
-        // uses the temporary player model so the mob's iPhone is visible in-hand.
         if (outcast$heldItemFeature == null) {
             @SuppressWarnings("unchecked")
             FeatureRendererContext<T, PlayerEntityModel<T>> context =
@@ -89,7 +83,8 @@ public abstract class MobNpcRendererMixin<T extends LivingEntity, M extends Enti
                 context, MinecraftClient.getInstance().getEntityRenderDispatcher().getHeldItemRenderer());
         }
         @SuppressWarnings("unchecked")
-        FeatureRenderer<T, M> heldItemFeature = (FeatureRenderer<T, M>) (FeatureRenderer<?, ?>) outcast$heldItemFeature;
+        FeatureRenderer<T, M> heldItemFeature =
+            (FeatureRenderer<T, M>) (FeatureRenderer<?, ?>) outcast$heldItemFeature;
         this.features.add(heldItemFeature);
         this.outcast$npcRenderActive = true;
     }
@@ -100,9 +95,8 @@ public abstract class MobNpcRendererMixin<T extends LivingEntity, M extends Enti
                                               VertexConsumerProvider vertices,
                                               int light, CallbackInfo ci) {
         if (!outcast$npcRenderActive) return;
-
         if (outcast$originalModel != null) {
-            this.model = this.outcast$originalModel;
+            this.model = outcast$originalModel;
             this.outcast$originalModel = null;
         }
         if (outcast$cachedFeatures != null) {
