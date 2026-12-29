@@ -800,6 +800,12 @@ public final class OutcastMod implements ModInitializer {
             Entity entity = world.getEntity(mobId);
             if (!(entity instanceof MobEntity mob) || !mob.isAlive()) continue;
 
+            // Mark only actual members of this escalation crowd for the client-side NPC renderer.
+            if (mob.squaredDistanceTo(player) <= 256.0D
+                    && session.npcParticipantEntityIds.add(mob.getId())) {
+                ServerPlayNetworking.send(player, new MobAnimationPayload(mob.getId(), 1));
+            }
+
             mob.setTarget(player);
             mob.getNavigation().startMovingTo(player, 1.15);
             mob.lookAtEntity(player, 30.0F, 30.0F);
@@ -854,6 +860,9 @@ public final class OutcastMod implements ModInitializer {
         SESSIONS.remove(player.getUuid());
         if (session.bullyEntityId >= 0) {
             ServerPlayNetworking.send(player, new MobAnimationPayload(session.bullyEntityId, 0));
+        }
+        for (int entityId : session.npcParticipantEntityIds) {
+            ServerPlayNetworking.send(player, new MobAnimationPayload(entityId, 0));
         }
         if (!isCurled(player) && !player.isTouchingWater() && !player.isInLava()) player.setPose(session.originalPose);
         restoreMobStates(player.getServer(), session);
@@ -965,6 +974,7 @@ public final class OutcastMod implements ModInitializer {
         private long lastBullyProgressAt;
         private long nextEscalation;
         private final Set<UUID> escalationMobIds = new HashSet<>();
+        private final Set<Integer> npcParticipantEntityIds = new HashSet<>();
         private final Map<UUID, ItemStack> originalObserverHands = new HashMap<>();
         private final Map<UUID, Boolean> originalMobAiDisabled = new HashMap<>();
 
