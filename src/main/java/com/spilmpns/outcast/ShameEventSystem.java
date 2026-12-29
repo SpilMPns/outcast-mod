@@ -10,6 +10,7 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ServerPlayerEntity;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
@@ -219,9 +220,8 @@ public final class ShameEventSystem {
 
     private static void gatherMobs(ServerPlayerEntity player) {
         List<MobEntity> nearby = arenaWorld.getEntitiesByClass(MobEntity.class,
-            player.getBoundingBox().expand(28.0), mob -> mob.isAlive() && mob.isOnGround()
-                && !mob.isTouchingWater() && mob.getType().getSpawnGroup().isPeaceful() == false
-                || mob.isAlive() && mob.isOnGround() && !mob.isTouchingWater());
+            player.getBoundingBox().expand(28.0),
+            mob -> mob.isAlive() && mob.isOnGround() && !mob.isTouchingWater());
         nearby.sort(Comparator.comparingDouble(m -> m.squaredDistanceTo(arenaCenter.toCenterPos())));
         int slot = 0;
         for (MobEntity mob : nearby) {
@@ -247,7 +247,6 @@ public final class ShameEventSystem {
         player.setVelocity(Vec3d.ZERO);
         player.velocityModified = true;
         player.setSprinting(false);
-        player.setSneaking(false);
         if (now >= nextInsultAt) {
             if (!BULLIES.isEmpty()) {
                 String[] lines = {"Даже табуретка полезнее тебя.", "Ты — главный позор этой площади.",
