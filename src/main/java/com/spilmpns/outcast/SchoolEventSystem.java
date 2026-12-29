@@ -325,6 +325,20 @@ public final class SchoolEventSystem {
             world.spawnEntity(npc);
             NPCS.add(npc.getUuid());
         }
+        String[] classmates = {"Кирилл Егоров", "Алиса Павлова", "Никита Жуков", "Вера Смирнова"};
+        int[][] seats = {{-1,-1},{1,-1},{-1,1},{1,1}};
+        for (int i = 0; i < classmates.length; i++) {
+            VillagerEntity student = EntityType.VILLAGER.create(world);
+            if (student == null) continue;
+            student.refreshPositionAndAngles(hiddenClass.getX() + seats[i][0] + 0.5,
+                hiddenClass.getY() + 1, hiddenClass.getZ() + seats[i][1] + 0.5, 180, 0);
+            student.setCustomName(Text.literal(classmates[i]));
+            student.setCustomNameVisible(true);
+            student.setAiDisabled(true);
+            student.setStackInHand(net.minecraft.util.Hand.MAIN_HAND, new ItemStack(ModItems.BULLY_PHONE));
+            world.spawnEntity(student);
+            NPCS.add(student.getUuid());
+        }
         VillagerEntity bob = EntityType.VILLAGER.create(world);
         if (bob != null) {
             bob.refreshPositionAndAngles(hiddenClass.getX() + 1.5, hiddenClass.getY() + 1, hiddenClass.getZ() + 1.5, 180, 0);
