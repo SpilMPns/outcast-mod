@@ -203,12 +203,21 @@ public final class RoofEventSystem {
         return player.getCommandTags().contains("outcast_vanilla_choice");
     }
 
+    public static boolean isSamsungPlayer(ServerPlayerEntity player) {
+        return player.getCommandTags().contains("outcast_samsung_choice")
+            && !isVanillaPlayer(player);
+    }
+
     public static void choosePhone(ServerPlayerEntity player, boolean chooseBobPhone) {
         if (!choicePhase || !PARTICIPANTS.contains(player.getUuid())
                 || CHOICES.containsKey(player.getUuid())) return;
         CHOICES.put(player.getUuid(), chooseBobPhone);
         player.addCommandTag(CHOICE_TAG);
-        if (chooseBobPhone) player.addCommandTag("outcast_vanilla_choice");
+        if (chooseBobPhone) {
+            player.addCommandTag("outcast_vanilla_choice");
+        } else {
+            player.addCommandTag("outcast_samsung_choice");
+        }
         player.sendMessage(Text.literal(chooseBobPhone
             ? "Ты выбрал телефон Боба. Решение сохранено."
             : "Ты оставил свой телефон. Решение сохранено.")
