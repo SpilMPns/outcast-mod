@@ -663,6 +663,7 @@ public final class OutcastMod implements ModInitializer {
             mob -> mob.isAlive() && !mob.getUuid().equals(bully.getUuid())
                 && isMobAvailableTo(player, mob) && mob.canSee(player)
         );
+        observers.removeIf(observer -> !claimMob(player, observer));
         setRecordingActive(player, session, !observers.isEmpty() && !session.recordingSuppressed);
         if (!observers.isEmpty() && !session.photoRequested) {
             // Prefer a more distant observer so the whole player fits inside the camera's field of view.
@@ -1086,6 +1087,19 @@ public final class OutcastMod implements ModInitializer {
             }
         }
         session.originalMobAiDisabled.clear();
+        for (Map.Entry<UUID, UUID> entry : new HashMap<>(MOB_SESSION_OWNERS).entrySet()) {
+            if (!owner.equals(entry.getValue())) continue;
+            for (ServerWorld world : server.getWorlds()) {
+                Entity entity = world.getEntity(entry.getKey());
+                if (entity instanceof MobEntity mob
+                        && mob.getTarget() instanceof ServerPlayerEntity target
+                        && target.getUuid().equals(owner)) {
+                    mob.setTarget(null);
+                    mob.setAttacking(false);
+                    mob.getNavigation().stop();
+                }
+            }
+        }
         MOB_SESSION_OWNERS.entrySet().removeIf(entry -> entry.getValue().equals(owner));
     }
 
