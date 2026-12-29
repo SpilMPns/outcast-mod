@@ -58,7 +58,17 @@ public final class SchoolEventSystem {
             worldStartTick = server.getTicks();
         });
         ServerTickEvents.END_SERVER_TICK.register(SchoolEventSystem::tick);
-        ServerLifecycleEvents.SERVER_STOPPING.register(server -> restoreParticipants(server));
+        ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
+            restoreParticipants(server);
+            lessonActive = false;
+            lessonStarted = false;
+            schoolBuilt = false;
+            schoolWorld = null;
+            origin = null;
+            hiddenClass = null;
+            shameHoldUntil = 0L;
+            NPCS.clear();
+        });
     }
 
     public static void onJoin(ServerPlayerEntity player) {
