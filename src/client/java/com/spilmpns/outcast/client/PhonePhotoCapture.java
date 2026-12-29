@@ -95,7 +95,7 @@ public final class PhonePhotoCapture {
         oldHeadYaw = observer.getHeadYaw();
         oldBodyYaw = observer.bodyYaw;
 
-        var target = client.player.getEyePos();
+        var target = client.player.getBoundingBox().getCenter();
         var delta = target.subtract(observer.getCameraPosVec(1.0F));
         double horizontal = Math.sqrt(delta.x * delta.x + delta.z * delta.z);
         float yaw = (float)(Math.toDegrees(Math.atan2(delta.z, delta.x)) - 90.0);
