@@ -34,6 +34,7 @@ import java.util.List;
 @Mixin(LivingEntityRenderer.class)
 public abstract class MobNpcRendererMixin<T extends LivingEntity, M extends EntityModel<T>> {
     @Shadow protected M model;
+    @Shadow protected abstract Identifier getTexture(T entity);
     @Shadow @Final protected List<FeatureRenderer<T, M>> features;
 
     @Unique private static final double OUTCAST_SCENE_RADIUS_SQUARED = 256.0D;
@@ -62,7 +63,7 @@ public abstract class MobNpcRendererMixin<T extends LivingEntity, M extends Enti
         if (entity instanceof MobEntity mob && outcast$isSceneParticipant(mob)) {
             String key = mob.getType().getTranslationKey();
             Identifier texture = DuelCatalogModelLoader.hasDefinition(key)
-                ? DuelCatalogModelLoader.textureFor(key)
+                ? DuelCatalogModelLoader.textureFor(key, this.getTexture(entity))
                 : NpcHumanoidAvatars.textureFor(NpcHumanoidAvatars.kindForTranslationKey(key), key);
             cir.setReturnValue(RenderLayer.getEntityCutoutNoCull(texture));
         }
