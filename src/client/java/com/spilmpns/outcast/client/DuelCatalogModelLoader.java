@@ -4,6 +4,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonParser;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.texture.NativeImage;
 import net.minecraft.client.model.Dilation;
 import net.minecraft.client.model.ModelData;
 import net.minecraft.client.model.ModelPartBuilder;
@@ -42,6 +43,7 @@ public final class DuelCatalogModelLoader {
                  var reader = new InputStreamReader(input)) {
                 JsonArray entries = JsonParser.parseReader(reader).getAsJsonArray();
                 int skippedWithoutTexture = 0;
+                int skippedIncompatibleTexture = 0;
                 for (JsonElement element : entries) {
                     JsonArray definition = element.getAsJsonArray();
                     // Custom-texture models are intentionally deferred until their source
@@ -50,10 +52,17 @@ public final class DuelCatalogModelLoader {
                         skippedWithoutTexture++;
                         continue;
                     }
+                    // Never bind a model to a missing texture or to a differently-sized
+                    // legacy texture: both cases produce invisible or badly mapped parts.
+                    if (!hasCompatibleTexture(definition)) {
+                        skippedIncompatibleTexture++;
+                        continue;
+                    }
                     DEFINITIONS.put(definition.get(0).getAsString(), definition);
                 }
                 System.out.println("[OUTCAST] Deferred " + skippedWithoutTexture
-                    + " duel avatar definitions without ported textures");
+                    + " duel avatar definitions without ported textures and "
+                    + skippedIncompatibleTexture + " with incompatible target-version textures");
             }
             System.out.println("[OUTCAST] Loaded " + DEFINITIONS.size() + " duel avatar definitions");
         } catch (Exception exception) {
@@ -149,6 +158,23 @@ public final class DuelCatalogModelLoader {
 
         return new PlayerEntityModel<>(TexturedModelData.of(modelData, textureWidth, textureHeight)
             .createModel(), false);
+    }
+
+    private static boolean hasCompatibleTexture(JsonArray definition) {
+        Identifier texture = legacyTextureAlias(Identifier.of(definition.get(1).getAsString()));
+        Resource resource = MinecraftClient.getInstance().getResourceManager()
+            .getResource(texture).orElse(null);
+        if (resource == null) return false;
+
+        try (var stream = resource.getInputStream();
+             NativeImage image = NativeImage.read(stream)) {
+            return image.getWidth() == definition.get(2).getAsInt()
+                && image.getHeight() == definition.get(3).getAsInt();
+        } catch (Exception exception) {
+            System.err.println("[OUTCAST] Could not validate duel texture " + texture
+                + ": " + exception.getMessage());
+            return false;
+        }
     }
 
     private static Identifier legacyTextureAlias(Identifier texture) {
