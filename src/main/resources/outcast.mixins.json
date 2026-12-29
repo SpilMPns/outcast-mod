@@ -3,7 +3,10 @@
   "package": "com.spilmpns.outcast.mixin",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
-    "DamageTrackerDeathMessageMixin"
+    "DamageTrackerDeathMessageMixin",
+    "PhoneDropProtectionMixin",
+    "PhoneInventoryDeathMixin",
+    "PhoneSlotProtectionMixin"
   ],
   "injectors": {
     "defaultRequire": 1
