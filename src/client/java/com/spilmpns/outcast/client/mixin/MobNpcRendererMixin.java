@@ -75,6 +75,9 @@ public abstract class MobNpcRendererMixin<T extends LivingEntity, M extends Enti
                                      VertexConsumerProvider vertices,
                                      int light, CallbackInfo ci) {
         if (!(entity instanceof MobEntity mob) || !outcast$isSceneParticipant(mob)) return;
+        if (mob.hasCustomName() && "Задира Боб".equals(mob.getCustomName().getString())) {
+            matrices.scale(1.35F, 1.35F, 1.35F);
+        }
         String translationKey = mob.getType().getTranslationKey();
         PlayerEntityModel<T> npcModel = outcast$npcModels.computeIfAbsent(translationKey, key -> {
             PlayerEntityModel<T> imported = DuelCatalogModelLoader.createModel(key);
