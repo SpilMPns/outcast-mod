@@ -62,6 +62,7 @@ public final class ShameEventSystem {
     private ShameEventSystem() {}
 
     public static void register() {
+        ServerLifecycleEvents.SERVER_STARTED.register(server -> WORLD_START_TICK = (long) server.getTicks());
         ServerTickEvents.END_SERVER_TICK.register(ShameEventSystem::tick);
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
             if (activePlayer != null) {
