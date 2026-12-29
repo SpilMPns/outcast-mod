@@ -187,6 +187,15 @@ public final class SchoolEventSystem {
         BlockPos candidate = base.add(34, 0, 0);
         BlockPos level = findLevelGround(world, candidate);
         if (level == null) return false;
+        long dx = (long) level.getX() - spawn.getX();
+        long dz = (long) level.getZ() - spawn.getZ();
+        if (dx * dx + dz * dz < 28L * 28L) {
+            level = findLevelGround(world, spawn.add(80, 0, 0));
+            if (level == null) return false;
+            dx = (long) level.getX() - spawn.getX();
+            dz = (long) level.getZ() - spawn.getZ();
+            if (dx * dx + dz * dz < 28L * 28L) return false;
+        }
         origin = level.toImmutable();
         schoolWorld = world;
         buildShellAndFloors(world, origin);
@@ -209,7 +218,7 @@ public final class SchoolEventSystem {
                 for (int x = -17; x <= 17 && flat; x += 2) for (int z = -14; z <= 14; z += 2) {
                     BlockPos p = world.getTopPosition(net.minecraft.world.Heightmap.Type.MOTION_BLOCKING_NO_LEAVES,
                         floor.add(x, 0, z)).down();
-                    if (Math.abs(p.getY() - floor.getY()) > 1 || !world.getFluidState(p).isEmpty()) {
+                    if (p.getY() != floor.getY() || !world.getFluidState(p).isEmpty()) {
                         flat = false; break;
                     }
                 }
@@ -367,6 +376,7 @@ public final class SchoolEventSystem {
             teacher.setCustomName(Text.literal("Учитель Виктор"));
             teacher.setCustomNameVisible(true);
             teacher.setAiDisabled(true);
+            teacher.setStackInHand(net.minecraft.util.Hand.MAIN_HAND, new ItemStack(ModItems.BULLY_PHONE));
             world.spawnEntity(teacher);
             NPCS.add(teacher.getUuid());
         }
