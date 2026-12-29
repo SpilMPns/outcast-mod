@@ -23,7 +23,7 @@ public final class PhonePhotoCapture {
     private static int requestedObserverEntityId = -1;
     private static Entity cameraToRestore;
     private static MobEntity observerBeingAimed;
-    private static float oldYaw, oldPitch, oldHeadYaw, oldBodyYaw;
+    private static float oldYaw, oldPitch, oldPrevYaw, oldPrevPitch, oldHeadYaw, oldBodyYaw;
     private static final List<Photo> PHOTOS = new ArrayList<>();
     private static Path photoDirectory;
     private static int photoSequence;
@@ -90,6 +90,8 @@ public final class PhonePhotoCapture {
         observerBeingAimed = observer;
         oldYaw = observer.getYaw();
         oldPitch = observer.getPitch();
+        oldPrevYaw = observer.prevYaw;
+        oldPrevPitch = observer.prevPitch;
         oldHeadYaw = observer.getHeadYaw();
         oldBodyYaw = observer.bodyYaw;
 
@@ -100,6 +102,9 @@ public final class PhonePhotoCapture {
         float pitch = (float)-Math.toDegrees(Math.atan2(delta.y, horizontal));
         observer.setYaw(yaw);
         observer.setPitch(pitch);
+        // Camera rotation is interpolated; synchronize previous angles to avoid a half-turn screenshot.
+        observer.prevYaw = yaw;
+        observer.prevPitch = pitch;
         observer.setHeadYaw(yaw);
         observer.bodyYaw = yaw;
         client.setCameraEntity(observer);
