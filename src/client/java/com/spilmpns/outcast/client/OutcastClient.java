@@ -20,6 +20,7 @@ import com.spilmpns.outcast.HumiliationStatusPayload;
 import com.spilmpns.outcast.RecordingStatePayload;
 import com.spilmpns.outcast.PhonePhotoPayload;
 import com.spilmpns.outcast.MobAnimationPayload;
+import com.spilmpns.outcast.ShameEventPayload;
 import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.sound.AbstractSoundInstance;
@@ -39,6 +40,8 @@ public final class OutcastClient implements ClientModInitializer {
     private static boolean curling;
     private static boolean forcedCurl;
     private static boolean harassmentActive;
+    private static boolean shameEventActive;
+    private static String shameEventTitle = "";
     private static final Map<UUID, UrineEffect> urineEffects = new HashMap<>();
     private static final Map<Integer, Integer> mobAnimationPoses = new HashMap<>();
     private static RecordingLoopSound recordingLoopSound;
@@ -78,7 +81,7 @@ public final class OutcastClient implements ClientModInitializer {
     public static int getMobAnimationPose(MobEntity mob) {
         return mobAnimationPoses.getOrDefault(mob.getId(), 0);
     }
-    public static boolean isMovementLocked() { return harassmentActive || curling; }
+    public static boolean isMovementLocked() { return harassmentActive || curling || shameEventActive; }
     public static boolean hasUrineEffect(UUID playerId) { return urineEffects.containsKey(playerId); }
     public static int getUrineStage(UUID playerId) {
         UrineEffect effect = urineEffects.get(playerId);
@@ -115,6 +118,12 @@ public final class OutcastClient implements ClientModInitializer {
             }
         });
         PhonePhotoCapture.initialize();
+        ClientPlayNetworking.registerGlobalReceiver(ShameEventPayload.ID, (payload, context) ->
+            context.client().execute(() -> {
+                shameEventActive = payload.active();
+                shameEventTitle = payload.title();
+            })
+        );
         ClientPlayNetworking.registerGlobalReceiver(RecordingStatePayload.ID, (payload, context) ->
             context.client().execute(() -> setRecordingLoop(payload.active()))
         );
@@ -169,7 +178,16 @@ public final class OutcastClient implements ClientModInitializer {
 
         HudRenderCallback.EVENT.register((drawContext, tickCounter) -> {
             MinecraftClient client = MinecraftClient.getInstance();
-            if (!harassmentActive || client.player == null || client.world == null) return;
+            if (client.player == null || client.world == null) return;
+            if (shameEventActive && !shameEventTitle.isBlank()) {
+                int width = client.textRenderer.getWidth(shameEventTitle);
+                int x = (drawContext.getScaledWindowWidth() - width) / 2;
+                int y = drawContext.getScaledWindowHeight() / 2 - 44;
+                drawContext.fill(x - 18, y - 10, x + width + 18, y + 22, 0xD9000000);
+                drawContext.fill(x - 18, y - 10, x + width + 18, y - 7, 0xFF9E1717);
+                drawContext.drawTextWithShadow(client.textRenderer, shameEventTitle, x, y, 0xFFFF5555);
+            }
+            if (!harassmentActive) return;
 
             String hint = "Не бейте, лучше обоссыте! Z";
             int textWidth = client.textRenderer.getWidth(hint);
@@ -216,6 +234,8 @@ public final class OutcastClient implements ClientModInitializer {
                 curling = false;
                 forcedCurl = false;
                 harassmentActive = false;
+                shameEventActive = false;
+                shameEventTitle = "";
                 return;
             }
             if (client.player.isDead()) {
