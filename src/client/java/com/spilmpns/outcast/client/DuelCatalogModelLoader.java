@@ -169,13 +169,13 @@ public final class DuelCatalogModelLoader {
                     rotation[0], rotation[1], rotation[2]));
         }
 
-        // Keep the vanilla overlay parts attached to the animated bones.
-        bones.get("head").addChild("hat", ModelPartBuilder.create(), ModelTransform.NONE);
-        bones.get("body").addChild("jacket", ModelPartBuilder.create(), ModelTransform.NONE);
-        bones.get("right_arm").addChild("right_sleeve", ModelPartBuilder.create(), ModelTransform.NONE);
-        bones.get("left_arm").addChild("left_sleeve", ModelPartBuilder.create(), ModelTransform.NONE);
-        bones.get("right_leg").addChild("right_pants", ModelPartBuilder.create(), ModelTransform.NONE);
-        bones.get("left_leg").addChild("left_pants", ModelPartBuilder.create(), ModelTransform.NONE);
+        // In Minecraft 1.21.1 BipedEntityModel and PlayerEntityModel
+        // resolve these named parts directly from the root ModelPart.
+        // They must remain root-level siblings of head/body/limbs.
+        for (String requiredPart : new String[] {"hat", "jacket", "right_sleeve",
+                "left_sleeve", "right_pants", "left_pants", "ear", "cloak"}) {
+            root.addChild(requiredPart, ModelPartBuilder.create(), ModelTransform.NONE);
+        }
 
         return new PlayerEntityModel<>(TexturedModelData.of(modelData, textureWidth, textureHeight)
             .createModel(), false);
