@@ -22,8 +22,9 @@ public final class NpcHumanoidAvatars {
     public static Kind kindForTranslationKey(String key) {
         if (key.contains("enderman")) return Kind.ENDERMAN;
         if (key.contains("skeleton") || key.contains("stray") || key.contains("bogged")) return Kind.SKELETON;
+        // Test piglins before zombies: "zombified_piglin" contains both words.
+        if (key.contains("piglin")) return Kind.PIGLIN;
         if (key.contains("zombie") || key.contains("husk") || key.contains("drowned")) return Kind.ZOMBIE;
-        if (key.contains("piglin") || key.contains("zombified_piglin")) return Kind.PIGLIN;
         if (key.contains("villager") || key.contains("wandering_trader")) return Kind.VILLAGER;
         if (key.contains("creeper")) return Kind.CREEPER;
         return Kind.FALLBACK;
@@ -31,7 +32,8 @@ public final class NpcHumanoidAvatars {
 
     public static Identifier textureFor(Kind kind, String key) {
         String path = switch (kind) {
-            case ZOMBIE -> key.contains("husk") ? "textures/entity/zombie/husk.png"
+            case ZOMBIE -> key.contains("zombie_villager") ? "textures/entity/zombie_villager/zombie_villager.png"
+                : key.contains("husk") ? "textures/entity/zombie/husk.png"
                 : key.contains("drowned") ? "textures/entity/zombie/drowned.png"
                 : "textures/entity/zombie/zombie.png";
             case SKELETON -> key.contains("stray") ? "textures/entity/skeleton/stray.png"
