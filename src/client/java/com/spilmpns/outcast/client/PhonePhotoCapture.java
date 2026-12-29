@@ -127,4 +127,8 @@ public final class PhonePhotoCapture {
     }
 
     public static List<Photo> getPhotos() { return List.copyOf(PHOTOS); }
+    public static Photo getPhoto(String fileName) {
+        for (Photo photo : PHOTOS) if (photo.fileName().equals(fileName)) return photo;
+        return null;
+    }
 }
