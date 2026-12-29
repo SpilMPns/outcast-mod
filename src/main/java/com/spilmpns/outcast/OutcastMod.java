@@ -545,7 +545,7 @@ public final class OutcastMod implements ModInitializer {
 
         List<MobEntity> nearbyMobs = player.getWorld().getEntitiesByClass(
             MobEntity.class, player.getBoundingBox().expand(10.0),
-            mob -> mob.isAlive() && !mob.getUuid().equals(bully.getUuid())
+            mob -> mob.isAlive() && !mob.getUuid().equals(bully.getUuid()) && mob.canSee(player)
         );
         for (MobEntity nearby : nearbyMobs) {
             if (isCurled(player)) {
@@ -643,8 +643,8 @@ public final class OutcastMod implements ModInitializer {
         if (!observers.isEmpty() && now >= session.nextCrowdComment) {
             MobEntity observer = observers.get(player.getRandom().nextInt(observers.size()));
             String comment = MobBehaviorSystem.crowdComment(observer, player.getRandom());
-            player.sendMessage(Text.literal("[Снимает / " + observer.getType().getName().getString() + "] " + comment)
-                .formatted(Formatting.GRAY, Formatting.ITALIC), false);
+            ServerPlayNetworking.send(player, new PhoneNewsPayload(
+                observer.getType().getName().getString(), comment));
             session.nextCrowdComment = now + 60L;
         }
 
