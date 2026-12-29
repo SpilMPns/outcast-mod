@@ -4,6 +4,8 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
+import net.minecraft.block.DoorBlock;
+import net.minecraft.block.enums.DoubleBlockHalf;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.entity.passive.VillagerEntity;
@@ -250,9 +252,9 @@ public final class SchoolEventSystem {
             w.setBlockState(o.add(x, 2, -15), Blocks.SMOOTH_QUARTZ_SLAB.getDefaultState(), 3);
         }
         w.setBlockState(o.add(-1, 1, -14), Blocks.OAK_DOOR.getDefaultState(), 3);
-        w.setBlockState(o.add(-1, 2, -14), Blocks.OAK_DOOR.getDefaultState(), 3);
+        w.setBlockState(o.add(-1, 2, -14), Blocks.OAK_DOOR.getDefaultState().with(DoorBlock.HALF, DoubleBlockHalf.UPPER), 3);
         w.setBlockState(o.add(0, 1, -14), Blocks.OAK_DOOR.getDefaultState(), 3);
-        w.setBlockState(o.add(0, 2, -14), Blocks.OAK_DOOR.getDefaultState(), 3);
+        w.setBlockState(o.add(0, 2, -14), Blocks.OAK_DOOR.getDefaultState().with(DoorBlock.HALF, DoubleBlockHalf.UPPER), 3);
         for (int step = 1; step <= 3; step++) for (int x = -3; x <= 3; x++)
             w.setBlockState(o.add(x, 0, -14 - step), Blocks.STONE_BRICK_STAIRS.getDefaultState(), 3);
     }
@@ -297,7 +299,7 @@ public final class SchoolEventSystem {
             if ((x + z) % 2 == 0) w.setBlockState(hiddenClass.add(x, 1, z), Blocks.OAK_PLANKS.getDefaultState(), 3);
         }
         w.setBlockState(hiddenClass.add(0, 1, -3), Blocks.OAK_DOOR.getDefaultState(), 3);
-        w.setBlockState(hiddenClass.add(0, 2, -3), Blocks.OAK_DOOR.getDefaultState(), 3);
+        w.setBlockState(hiddenClass.add(0, 2, -3), Blocks.OAK_DOOR.getDefaultState().with(DoorBlock.HALF, DoubleBlockHalf.UPPER), 3);
         for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++)
             w.setBlockState(hiddenClass.add(x, 1, z), Blocks.AIR.getDefaultState(), 3);
     }
@@ -344,7 +346,7 @@ public final class SchoolEventSystem {
     private static void closeClassDoors() {
         if (schoolWorld == null || hiddenClass == null) return;
         schoolWorld.setBlockState(hiddenClass.add(0, 1, -3), Blocks.IRON_DOOR.getDefaultState(), 3);
-        schoolWorld.setBlockState(hiddenClass.add(0, 2, -3), Blocks.IRON_DOOR.getDefaultState(), 3);
+        schoolWorld.setBlockState(hiddenClass.add(0, 2, -3), Blocks.IRON_DOOR.getDefaultState().with(DoorBlock.HALF, DoubleBlockHalf.UPPER), 3);
     }
 
     private static void openClassDoors() {
