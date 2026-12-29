@@ -134,6 +134,9 @@ public final class SchoolEventSystem {
         lessonActive = true;
         lessonEndsAt = now + LESSON_LENGTH;
         for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList()) {
+            ServerPlayNetworking.send(player, new ShameEventPayload(true,
+                "УРОК: КАК НЕ СТАТЬ ЧАСТЬЮ ТРАВЛИ", (int) LESSON_LENGTH));
+            player.playSound(SoundEvents.BLOCK_BELL_USE, 1.0F, 1.0F);
             if (player.isCreative() || player.isSpectator() || !player.isAlive()) continue;
             RETURNS.put(player.getUuid(), new ReturnPoint(player.getServerWorld(), player.getPos(),
                 player.getYaw(), player.getPitch()));
@@ -143,9 +146,6 @@ public final class SchoolEventSystem {
                 hiddenClass.getZ() + 0.5, player.getYaw(), player.getPitch());
             player.setVelocity(Vec3d.ZERO);
             player.velocityModified = true;
-            ServerPlayNetworking.send(player, new ShameEventPayload(true,
-                "УРОК: КАК НЕ СТАТЬ ЧАСТЬЮ ТРАВЛИ", (int) LESSON_LENGTH));
-            player.playSound(SoundEvents.BLOCK_BELL_USE, 1.0F, 1.0F);
             player.sendMessage(Text.literal("ЗВОНОК! Все ученики заняли места.")
                 .formatted(Formatting.DARK_RED, Formatting.BOLD), false);
         }
@@ -156,9 +156,8 @@ public final class SchoolEventSystem {
 
     private static void finishLesson(MinecraftServer server, long now) {
         lessonActive = false;
-        for (UUID id : new HashSet<>(PARTICIPANTS)) {
-            ServerPlayerEntity player = server.getPlayerManager().getPlayer(id);
-            if (player != null) ServerPlayNetworking.send(player, new ShameEventPayload(false, "", 0));
+        for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList()) {
+            ServerPlayNetworking.send(player, new ShameEventPayload(false, "", 0));
         }
         restoreParticipants(server);
         openClassDoors();
