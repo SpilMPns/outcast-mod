@@ -230,7 +230,7 @@ public final class OutcastMod implements ModInitializer {
                     for (MobEntity mob : joining) {
                         if (claimMob(serverPlayer, mob)) session.escalationMobIds.add(mob.getUuid());
                     }
-                    if (claimMob(serverPlayer, bully)) session.escalationMobIds.add(session.bullyId);
+                    // The original bully is already reserved by this player's session.
                     serverPlayer.sendMessage(Text.literal("Фу он возомнил что может дать сдачи, А ТЕПЕРЬ ТО ЧТО?")
                         .formatted(Formatting.DARK_RED, Formatting.BOLD), false);
                 }
