@@ -5,6 +5,8 @@ import com.spilmpns.outcast.client.NpcSkinTextures;
 import com.spilmpns.outcast.client.OutcastClient;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.render.entity.LivingEntityRenderer;
+import net.minecraft.client.render.entity.EntityRenderer;
+import org.spongepowered.asm.mixin.injection.Redirect;
 import net.minecraft.client.render.entity.feature.FeatureRenderer;
 import net.minecraft.client.render.entity.feature.FeatureRendererContext;
 import net.minecraft.client.render.entity.feature.HeldItemFeatureRenderer;
@@ -24,7 +26,6 @@ import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -51,11 +52,22 @@ public abstract class MobNpcRendererMixin<T extends LivingEntity, M extends Enti
             || mob.getMainHandStack().isOf(ModItems.BULLY_PHONE);
     }
 
-    @Inject(method = "getTexture", at = @At("RETURN"), cancellable = true)
-    private void outcast$usePurposeMadeNpcSkin(T entity, CallbackInfoReturnable<Identifier> cir) {
+    // In 1.21.1 getTexture is declared on EntityRenderer, not LivingEntityRenderer.
+    // Redirect the virtual texture lookup used to build the living entity render layer.
+    @Redirect(
+        method = "method_24302",
+        at = @At(
+            value = "INVOKE",
+            target = "Lnet/minecraft/class_897;method_3931(Lnet/minecraft/class_1297;)Lnet/minecraft/class_2960;",
+            remap = false
+        ),
+        remap = false
+    )
+    private Identifier outcast$usePurposeMadeNpcSkin(EntityRenderer<T> renderer, T entity) {
         if (entity instanceof MobEntity mob && outcast$isSceneParticipant(mob)) {
-            cir.setReturnValue(NpcSkinTextures.forTranslationKey(mob.getType().getTranslationKey()));
+            return NpcSkinTextures.forTranslationKey(mob.getType().getTranslationKey());
         }
+        return renderer.getTexture(entity);
     }
 
     @Inject(method = "method_4054", remap = false, at = @At("HEAD"))
