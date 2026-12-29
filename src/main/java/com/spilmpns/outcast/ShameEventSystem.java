@@ -17,6 +17,9 @@ import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
+import net.minecraft.registry.RegistryKey;
+import net.minecraft.registry.RegistryKeys;
+import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Vec3d;
 
@@ -37,6 +40,7 @@ public final class ShameEventSystem {
     private static final long DELAY = 12_000L;
     private static final long DURATION = 1_200L;
     private static final String DONE_TAG = "outcast_shame_done";
+    private static final String ARENA_TAG_PREFIX = "outcast_shame_arena;";
     private static Long WORLD_START_TICK;
     private static final Set<UUID> QUEUED_OR_DONE = new HashSet<>();
     private static final List<UUID> QUEUE = new ArrayList<>();
@@ -75,6 +79,7 @@ public final class ShameEventSystem {
     }
 
     public static void onJoin(ServerPlayerEntity player) {
+        if (arenaCenter == null) loadArenaFromPlayerTags(player);
         if (WORLD_START_TICK == null) WORLD_START_TICK = (long) player.getServer().getTicks();
         if (player.getCommandTags().contains(DONE_TAG)) QUEUED_OR_DONE.add(player.getUuid());
     }
@@ -169,7 +174,39 @@ public final class ShameEventSystem {
         arenaWorld = world;
         arenaCenter = ground.toImmutable();
         buildArena(world, arenaCenter);
+        saveArenaForOnlinePlayers(player.getServer());
         return true;
+    }
+
+    private static void saveArenaForOnlinePlayers(MinecraftServer server) {
+        String tag = ARENA_TAG_PREFIX + arenaWorld.getRegistryKey().getValue() + ";"
+            + arenaCenter.getX() + ";" + arenaCenter.getY() + ";" + arenaCenter.getZ();
+        for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList()) {
+            for (String existing : new HashSet<>(player.getCommandTags())) {
+                if (existing.startsWith(ARENA_TAG_PREFIX)) player.removeCommandTag(existing);
+            }
+            player.addCommandTag(tag);
+        }
+    }
+
+    private static void loadArenaFromPlayerTags(ServerPlayerEntity player) {
+        for (String tag : player.getCommandTags()) {
+            if (!tag.startsWith(ARENA_TAG_PREFIX)) continue;
+            String[] parts = tag.substring(ARENA_TAG_PREFIX.length()).split(";");
+            if (parts.length != 4) continue;
+            try {
+                RegistryKey<net.minecraft.world.World> key =
+                    RegistryKey.of(RegistryKeys.WORLD, Identifier.of(parts[0]));
+                ServerWorld savedWorld = player.getServer().getWorld(key);
+                if (savedWorld == null) continue;
+                arenaWorld = savedWorld;
+                arenaCenter = new BlockPos(Integer.parseInt(parts[1]),
+                    Integer.parseInt(parts[2]), Integer.parseInt(parts[3]));
+                return;
+            } catch (RuntimeException ignored) {
+                // Ignore malformed player tags and let the next valid player restore the arena.
+            }
+        }
     }
 
     private static BlockPos findFlatGround(ServerWorld world, BlockPos origin) {
