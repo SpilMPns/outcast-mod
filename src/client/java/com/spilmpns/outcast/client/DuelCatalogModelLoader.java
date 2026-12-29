@@ -172,7 +172,7 @@ public final class DuelCatalogModelLoader {
         // In Minecraft 1.21.1 BipedEntityModel resolves "hat" directly
         // from the root ModelPart (unlike the newer source mod's hierarchy).
         for (String requiredPart : new String[] {"hat", "jacket", "right_sleeve",
-                "left_sleeve", "right_pants", "left_pants"}) {
+                "left_sleeve", "right_pants", "left_pants", "ear", "cloak"}) {
             root.addChild(requiredPart, ModelPartBuilder.create(), ModelTransform.NONE);
         }
 
