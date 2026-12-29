@@ -62,7 +62,7 @@ public final class RoofEventSystem {
         if (!inviteSent && world.getTime() >= INVITE_AT_WORLD_AGE) {
             inviteSent = true;
             for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList()) {
-                invite(player);
+                if (!player.getCommandTags().contains(INVITE_TAG)) invite(player);
             }
         }
 
@@ -84,6 +84,10 @@ public final class RoofEventSystem {
 
     public static void onJoin(ServerPlayerEntity player) {
         if (inviteSent && !player.getCommandTags().contains(INVITE_TAG)) invite(player);
+        if (choicePhase && PARTICIPANTS.contains(player.getUuid())) {
+            ServerPlayNetworking.send(player, new BobInvitePayload(true, true,
+                "НИЧЬЯ! Открой телефон и выбери, какой телефон останется с тобой."));
+        }
         if ((performanceActive || choicePhase) && PARTICIPANTS.contains(player.getUuid())) holdPlayer(player);
     }
 
