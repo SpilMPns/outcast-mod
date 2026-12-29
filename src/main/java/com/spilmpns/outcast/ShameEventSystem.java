@@ -265,7 +265,7 @@ public final class ShameEventSystem {
                 Vec3d target = player.getPos().add(0, 0.9, 0);
                 Vec3d velocity = target.subtract(origin).normalize().multiply(0.42);
                 ItemEntity tomato = new ItemEntity(arenaWorld, origin.x, origin.y, origin.z,
-                    new ItemStack(Items.RED_DYE));
+                    new ItemStack(ModItems.TOMATO));
                 tomato.setPickupDelay(40);
                 tomato.setVelocity(velocity);
                 arenaWorld.spawnEntity(tomato);
