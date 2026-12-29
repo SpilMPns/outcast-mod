@@ -8,7 +8,8 @@
     "PhoneSelectedDropMixin",
     "PhoneInventoryDeathMixin",
     "PhoneRespawnMixin",
-    "PhoneSlotProtectionMixin"
+    "PhoneSlotProtectionMixin",
+    "PlayerMobDamageImmunityMixin"
   ],
   "injectors": {
     "defaultRequire": 1
