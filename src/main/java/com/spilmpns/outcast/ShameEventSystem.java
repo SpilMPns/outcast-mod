@@ -183,6 +183,11 @@ public final class ShameEventSystem {
             return;
         }
 
+        // Never start the next plaza participant while the rooftop scene is
+        // active. An already-running plaza participant is allowed to finish;
+        // the rooftop event will add them afterward.
+        if (RoofEventSystem.isEventActive()) return;
+
         // Use persistent world age, not server uptime: restarts must not reset the ten-minute trigger.
         // Keep the lesson and plaza scenes mutually exclusive, without coupling their start timers.
         if (SchoolEventSystem.isLessonActive()) return;
