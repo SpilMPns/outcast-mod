@@ -35,7 +35,7 @@ import java.util.UUID;
  * All event state is server-owned; each participant has an independent return point.
  */
 public final class SchoolEventSystem {
-    private static final long AUTO_START = 10L * 60L * 20L;
+    private static final long AUTO_START = 20L * 60L * 20L;
     private static final long LESSON_LENGTH = 3_600L;
     private static final long SHAME_DELAY_AFTER_LESSON = 2_400L;
     private static final String SCHOOL_TAG = "outcast_school;";
