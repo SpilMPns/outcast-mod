@@ -95,7 +95,7 @@ public final class RoofEventSystem {
         if (choicePhase && PARTICIPANTS.contains(player.getUuid())
                 && !CHOICES.containsKey(player.getUuid())) {
             ServerPlayNetworking.send(player, new BobInvitePayload(true, true,
-                "НИЧЬЯ! Открой телефон и выбери, какой телефон останется с тобой."));
+                "НИЧЬЯ! Выбери iPhone 17 или свой Samsung Galaxy S7 Edge Olympic Games Limited Edition."));
         }
         if (PARTICIPANTS.contains(player.getUuid())
                 && (performanceActive || (choicePhase && !CHOICES.containsKey(player.getUuid())))) {
@@ -180,7 +180,7 @@ public final class RoofEventSystem {
                 ServerPlayerEntity player = server.getPlayerManager().getPlayer(id);
                 if (player != null) {
                     ServerPlayNetworking.send(player, new BobInvitePayload(true, true,
-                        "НИЧЬЯ! Боб растерян. Открой телефон и выбери, какой телефон останется с тобой."));
+                        "НИЧЬЯ! Боб растерян. Выбери iPhone 17 или свой Samsung Galaxy S7 Edge Olympic Games Limited Edition."));
                     player.sendMessage(Text.literal("НИЧЬЯ! Открой телефон и сделай выбор.")
                         .formatted(Formatting.GOLD, Formatting.BOLD), false);
                 }
@@ -249,8 +249,8 @@ public final class RoofEventSystem {
             player.addCommandTag("outcast_samsung_choice");
         }
         player.sendMessage(Text.literal(chooseBobPhone
-            ? "Ты выбрал телефон Боба. Решение сохранено."
-            : "Ты оставил свой телефон. Решение сохранено.")
+            ? "Ты выбрал iPhone 17. Решение сохранено."
+            : "Ты оставил Samsung Galaxy S7 Edge Olympic Games Limited Edition. Решение сохранено.")
             .formatted(Formatting.AQUA), false);
         if (CHOICES.keySet().containsAll(PARTICIPANTS)) finishChoice(player.getServer());
     }
