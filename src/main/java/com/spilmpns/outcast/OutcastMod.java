@@ -122,6 +122,11 @@ public final class OutcastMod implements ModInitializer {
         );
 
         UseItemCallback.EVENT.register((player, world, hand) -> {
+            if (!world.isClient() && world instanceof ServerWorld plazaWorld
+                    && player instanceof ServerPlayerEntity serverPlayer
+                    && ShameEventSystem.blocksNonParticipantInteraction(serverPlayer, plazaWorld, player.getBlockPos())) {
+                return TypedActionResult.fail(player.getStackInHand(hand));
+            }
             if (player.isCreative() || player.isSpectator()) return TypedActionResult.pass(player.getStackInHand(hand));
             if (player instanceof ServerPlayerEntity chosen && RoofEventSystem.isVanillaPlayer(chosen)) return TypedActionResult.pass(player.getStackInHand(hand));
             if (!world.isClient() && player instanceof ServerPlayerEntity serverPlayer && (isCurled(serverPlayer) || ShameEventSystem.isActiveFor(serverPlayer) || SchoolEventSystem.isLocked(serverPlayer))) {
