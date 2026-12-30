@@ -288,6 +288,13 @@ public final class RoofEventSystem {
      * a draw when either actor is defeated or unexpectedly disappears.
      */
     private static void startPhoneBattle(MinecraftServer server) {
+        // Every participant's personal phone disappears as the shared phone
+        // fighters enter the scene. This is deliberately per-player inventory
+        // cleanup; it does not create one Samsung entity per participant.
+        for (UUID id : PARTICIPANTS) {
+            ServerPlayerEntity player = server.getPlayerManager().getPlayer(id);
+            if (player != null) removePersonalPhone(player);
+        }
         performanceActive = false;
         battleActive = true;
         drawPhase = false;
@@ -337,6 +344,15 @@ public final class RoofEventSystem {
         }
     }
 
+    private static void removePersonalPhone(ServerPlayerEntity player) {
+        for (int slot = 0; slot < player.getInventory().size(); slot++) {
+            if (player.getInventory().getStack(slot).isOf(ModItems.PHONE)) {
+                player.getInventory().setStack(slot, net.minecraft.item.ItemStack.EMPTY);
+            }
+        }
+        player.getInventory().markDirty();
+    }
+
     private static void tickPhoneBattle(MinecraftServer server) {
         // Players who finish another private event during the duel are enrolled
         // before the next update, so the global scene remains consistent.
@@ -347,6 +363,7 @@ public final class RoofEventSystem {
             RETURNS.putIfAbsent(id, new ReturnPoint(player.getServerWorld(), player.getPos(),
                 player.getYaw(), player.getPitch()));
             PARTICIPANTS.add(id);
+            removePersonalPhone(player);
             holdPlayer(player);
             if (iphoneBossBar != null) iphoneBossBar.addPlayer(player);
             if (samsungBossBar != null) samsungBossBar.addPlayer(player);
