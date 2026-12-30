@@ -50,7 +50,7 @@ grep -Fq 'setBobPhone(player.getServer(), chooseBobPhone);' src/main/java/com/sp
   echo "Bob does not receive the phone opposite to the global choice" >&2
   exit 1
 }
-grep -Fq 'private static void setBobPhone' src/main/java/com/spilmpns/outcast/RoofEventSystem.java || {
+grep -Fq 'private static void setBobPhone(MinecraftServer server, boolean bobGetsSamsung)' src/main/java/com/spilmpns/outcast/RoofEventSystem.java || {
   echo "Bob's final phone assignment is missing" >&2
   exit 1
 }
