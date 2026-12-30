@@ -6,6 +6,14 @@ ARCHIVE="$(sed -n 's/^archives_base_name=//p' gradle.properties)"
 JAR="${1:-build/libs/${ARCHIVE}-${VERSION}.jar}"
 
 test -f "$JAR"
+
+# The rooftop trigger must validate the player's actual dimension, not reuse
+# the school world with arbitrary coordinates from another dimension.
+grep -Fq 'SchoolEventSystem.isOnRoof(player.getServerWorld(), player.getBlockPos())' \
+  src/main/java/com/spilmpns/outcast/RoofEventSystem.java || {
+    echo "Rooftop trigger is not checking the player's actual dimension" >&2
+    exit 1
+  }
 jar tf "$JAR" > /tmp/outcast-jar-contents.txt
 
 required_entries=(
