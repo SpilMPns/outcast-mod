@@ -429,15 +429,15 @@ public final class SchoolEventSystem {
         int[][] rooms = {{-13,-10},{-13,10},{13,-10},{13,10},{-7,10},{7,-10},{7,10}};
         int[] chosen = rooms[Math.floorMod(w.getSeed(), rooms.length)];
         hiddenClass = o.add(chosen[0], 6, chosen[1]);
-        // A deliberately ordinary-looking classroom: no sign, marker or special block.
+        // Build a clear, walkable classroom first; place the complete door after
+        // clearing the interior so its lower half is not accidentally erased.
         for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) {
             w.setBlockState(hiddenClass.add(x, 0, z), Blocks.SMOOTH_STONE.getDefaultState(), 3);
-            if ((x + z) % 2 == 0) w.setBlockState(hiddenClass.add(x, 1, z), Blocks.OAK_PLANKS.getDefaultState(), 3);
+            w.setBlockState(hiddenClass.add(x, 1, z), Blocks.AIR.getDefaultState(), 3);
         }
         w.setBlockState(hiddenClass.add(-2, 1, 0), Blocks.OAK_DOOR.getDefaultState(), 3);
-        w.setBlockState(hiddenClass.add(-2, 2, 0), Blocks.OAK_DOOR.getDefaultState().with(DoorBlock.HALF, DoubleBlockHalf.UPPER), 3);
-        for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++)
-            w.setBlockState(hiddenClass.add(x, 1, z), Blocks.AIR.getDefaultState(), 3);
+        w.setBlockState(hiddenClass.add(-2, 2, 0),
+            Blocks.OAK_DOOR.getDefaultState().with(DoorBlock.HALF, DoubleBlockHalf.UPPER), 3);
     }
 
     private static void buildPlayground(ServerWorld world, BlockPos o) {
