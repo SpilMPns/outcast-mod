@@ -177,7 +177,8 @@ public final class TheftSystem {
             BlockPos pos = owned.getKey();
             ServerPlayerEntity owner = world.getServer().getPlayerManager().getPlayer(owned.getValue());
             if (owner == null || RoofEventSystem.isVanillaPlayer(owner) || RoofEventSystem.isLockedOnRoof(owner)
-                    || SchoolEventSystem.isLocked(owner)) {
+                    || SchoolEventSystem.isLocked(owner)
+                    || ShameEventSystem.isQueuedOrActive(owner.getUuid())) {
                 ACTIVE_THIEVES.entrySet().removeIf(entry -> {
                     if (!entry.getValue().pos.equals(pos)) return false;
                     var thief = world.getEntity(entry.getKey());
