@@ -485,11 +485,19 @@ public final class SchoolEventSystem {
                 for (int x = -2; x <= 1; x++) for (int dz = 0; dz <= 1; dz++)
                     w.setBlockState(o.add(x, y + 6, laneZ + dz), Blocks.AIR.getDefaultState(), 3);
             }
-            int landingX = east ? 2 : -2;
-            for (int x = Math.min(landingX, landingX + (east ? 1 : -1));
-                 x <= Math.max(landingX, landingX + (east ? 1 : -1)); x++)
-                for (int z = 8; z <= 11; z++)
+            // The landing turns the route by 180 degrees without putting a
+            // solid block directly above the final stair of the lower flight.
+            if (east) {
+                for (int z = 8; z <= 9; z++)
+                    w.setBlockState(o.add(3, y + 6, z), Blocks.SMOOTH_QUARTZ.getDefaultState(), 3);
+                for (int x = 2; x <= 3; x++) for (int z = 10; z <= 11; z++)
                     w.setBlockState(o.add(x, y + 6, z), Blocks.SMOOTH_QUARTZ.getDefaultState(), 3);
+            } else {
+                for (int z = 10; z <= 11; z++)
+                    w.setBlockState(o.add(-3, y + 6, z), Blocks.SMOOTH_QUARTZ.getDefaultState(), 3);
+                for (int x = -3; x <= -2; x++) for (int z = 8; z <= 9; z++)
+                    w.setBlockState(o.add(x, y + 6, z), Blocks.SMOOTH_QUARTZ.getDefaultState(), 3);
+            }
         }
 
         // Roof safety wall and a clear exit from the final staircase.
