@@ -24,19 +24,29 @@ public final class PhoneHistory {
         try {
             Files.createDirectories(worldDirectory);
             if (!Files.exists(file)) return;
+            int lineNumber = 0;
             for (String line : Files.readAllLines(file, StandardCharsets.UTF_8)) {
-                String[] parts = line.split("\t", -1);
-                // Read files created by the previous buggy writer, which stored the two
-                // characters backslash+t instead of an actual tab separator.
-                if (parts.length != 4) parts = line.split("\\\\t", -1);
-                if (parts.length == 1) {
-                    addLoaded("Житель", line, System.currentTimeMillis(), "");
-                } else if (parts.length == 4) {
-                    String author = decode(parts[0]);
-                    String message = decode(parts[1]);
-                    long time = Long.parseLong(parts[2]);
-                    String photo = decode(parts[3]);
-                    addLoaded(author, message, time, photo);
+                lineNumber++;
+                try {
+                    String[] parts = line.split("\t", -1);
+                    // Read files created by the previous buggy writer, which stored the two
+                    // characters backslash+t instead of an actual tab separator.
+                    if (parts.length != 4) parts = line.split("\\\\t", -1);
+                    if (parts.length == 1) {
+                        addLoaded("Житель", line, System.currentTimeMillis(), "");
+                    } else if (parts.length == 4) {
+                        String author = decode(parts[0]);
+                        String message = decode(parts[1]);
+                        long time = Long.parseLong(parts[2]);
+                        String photo = decode(parts[3]);
+                        addLoaded(author, message, time, photo);
+                    } else {
+                        System.err.println("[OUTCAST] Skipping malformed social-feed line " + lineNumber);
+                    }
+                } catch (RuntimeException exception) {
+                    // One damaged entry must not hide every later saved post.
+                    System.err.println("[OUTCAST] Skipping damaged social-feed line " + lineNumber
+                        + ": " + exception.getMessage());
                 }
             }
         } catch (Exception exception) {
