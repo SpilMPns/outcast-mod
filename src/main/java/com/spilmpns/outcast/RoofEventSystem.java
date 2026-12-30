@@ -8,6 +8,7 @@ import net.minecraft.entity.EntityType;
 import net.minecraft.entity.boss.BossBar;
 import net.minecraft.entity.boss.ServerBossBar;
 import net.minecraft.entity.passive.VillagerEntity;
+import net.minecraft.item.ItemStack;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
@@ -45,6 +46,9 @@ public final class RoofEventSystem {
     };
     private static final Set<UUID> PARTICIPANTS = new HashSet<>();
     private static final Map<UUID, Boolean> CHOICES = new HashMap<>();
+    private static final Map<UUID, ItemStack> PERSONAL_PHONES = new HashMap<>();
+    private static UUID choiceLeaderId;
+    private static Boolean globalPhoneChoice;
     private static final Map<UUID, ReturnPoint> RETURNS = new HashMap<>();
     private static boolean inviteSent;
     private static boolean performanceActive;
@@ -110,10 +114,12 @@ public final class RoofEventSystem {
             // command tag proves the invitation was already delivered.
             ServerPlayNetworking.send(player, new BobInvitePayload(true, false, invitationMessage()));
         }
-        if (choicePhase && PARTICIPANTS.contains(player.getUuid())
-                && !CHOICES.containsKey(player.getUuid())) {
-            ServerPlayNetworking.send(player, new BobInvitePayload(true, true,
-                "Боб закончил разговор. Выбери iPhone 17 или свой Samsung Galaxy S7 Edge Olympic Games Limited Edition."));
+        if (choicePhase && PARTICIPANTS.contains(player.getUuid())) {
+            boolean isLeader = player.getUuid().equals(choiceLeaderId);
+            ServerPlayNetworking.send(player, new BobInvitePayload(true, isLeader,
+                isLeader
+                    ? "Ты главный игрок. Твой выбор определит судьбу всех участников: iPhone 17 или общий Samsung."
+                    : "Ожидай решения главного игрока. Его выбор определит судьбу всех."));
         }
         if (PARTICIPANTS.contains(player.getUuid())
                 && (performanceActive || battleActive || drawPhase
@@ -188,6 +194,9 @@ public final class RoofEventSystem {
         lineIndex = 0;
         PARTICIPANTS.clear();
         CHOICES.clear();
+        PERSONAL_PHONES.clear();
+        choiceLeaderId = null;
+        globalPhoneChoice = null;
         RETURNS.clear();
 
         bob.teleport(world, roof.getX() + 0.5, roof.getY(), roof.getZ() + 2.5,
@@ -210,6 +219,7 @@ public final class RoofEventSystem {
         RETURNS.putIfAbsent(id, new ReturnPoint(player.getServerWorld(), player.getPos(),
             player.getYaw(), player.getPitch()));
         PARTICIPANTS.add(id);
+        if (choiceLeaderId == null) choiceLeaderId = id;
         holdPlayer(player);
         ServerPlayNetworking.send(player, new BobInvitePayload(true, false,
             "Боб: «Ха-ха, ты действительно пришёл. Подожди минуту — я кое-кого тебе покажу»."));
@@ -321,7 +331,7 @@ public final class RoofEventSystem {
         phoneTransformationStarted = true;
         for (UUID id : PARTICIPANTS) {
             ServerPlayerEntity player = server.getPlayerManager().getPlayer(id);
-            if (player != null) removePersonalPhone(player);
+            if (player != null) PERSONAL_PHONES.put(id, removePersonalPhone(player));
         }
         // spawnPhoneFighters clears stale actors and their previous attack timer.
         // Set the first strike only after spawning, otherwise it would fire immediately.
@@ -347,13 +357,38 @@ public final class RoofEventSystem {
         }
     }
 
-    private static void removePersonalPhone(ServerPlayerEntity player) {
+    private static ItemStack removePersonalPhone(ServerPlayerEntity player) {
+        ItemStack saved = ItemStack.EMPTY;
         for (int slot = 0; slot < player.getInventory().size(); slot++) {
-            if (player.getInventory().getStack(slot).isOf(ModItems.PHONE)) {
-                player.getInventory().setStack(slot, net.minecraft.item.ItemStack.EMPTY);
-            }
+            ItemStack stack = player.getInventory().getStack(slot);
+            if (!stack.isOf(ModItems.PHONE)) continue;
+            if (saved.isEmpty()) saved = stack.copy();
+            player.getInventory().setStack(slot, ItemStack.EMPTY);
         }
         player.getInventory().markDirty();
+        return saved.isEmpty() ? new ItemStack(ModItems.PHONE) : saved;
+    }
+
+    private static void restorePersonalPhone(ServerPlayerEntity player) {
+        ItemStack saved = PERSONAL_PHONES.get(player.getUuid());
+        player.setStackInHand(Hand.MAIN_HAND,
+            saved == null || saved.isEmpty() ? new ItemStack(ModItems.PHONE) : saved.copy());
+        player.getInventory().markDirty();
+    }
+
+    private static void giveIPhone(ServerPlayerEntity player) {
+        player.setStackInHand(Hand.MAIN_HAND, new ItemStack(ModItems.BULLY_PHONE));
+        player.getInventory().markDirty();
+    }
+
+    private static void setBobPhone(MinecraftServer server, boolean bobGetsSamsung) {
+        ServerWorld world = SchoolEventSystem.getSchoolWorld();
+        if (world == null) return;
+        VillagerEntity bob = findBob(world);
+        if (bob != null) {
+            bob.setStackInHand(Hand.MAIN_HAND,
+                new ItemStack(bobGetsSamsung ? ModItems.PHONE : ModItems.BULLY_PHONE));
+        }
     }
 
     private static void tickPhoneBattle(MinecraftServer server) {
@@ -366,7 +401,7 @@ public final class RoofEventSystem {
             RETURNS.putIfAbsent(id, new ReturnPoint(player.getServerWorld(), player.getPos(),
                 player.getYaw(), player.getPitch()));
             PARTICIPANTS.add(id);
-            removePersonalPhone(player);
+            PERSONAL_PHONES.put(id, removePersonalPhone(player));
             holdPlayer(player);
             if (iphoneBossBar != null) iphoneBossBar.addPlayer(player);
             if (samsungBossBar != null) samsungBossBar.addPlayer(player);
@@ -511,7 +546,7 @@ public final class RoofEventSystem {
             RETURNS.putIfAbsent(id, new ReturnPoint(player.getServerWorld(), player.getPos(),
                 player.getYaw(), player.getPitch()));
             PARTICIPANTS.add(id);
-            if (phoneTransformationStarted) removePersonalPhone(player);
+            if (phoneTransformationStarted) PERSONAL_PHONES.put(id, removePersonalPhone(player));
             holdPlayer(player);
             sendDuelState(player, false, true, 0, 0, "НИЧЬЯ!");
         }
@@ -523,13 +558,17 @@ public final class RoofEventSystem {
         drawPhase = false;
         removePhoneFighters(server);
         choicePhase = true;
+        if (choiceLeaderId == null && !PARTICIPANTS.isEmpty()) choiceLeaderId = PARTICIPANTS.iterator().next();
         for (UUID id : PARTICIPANTS) {
             ServerPlayerEntity player = server.getPlayerManager().getPlayer(id);
             if (player == null) continue;
             sendDuelState(player, false, false, 0, 0, "");
-            ServerPlayNetworking.send(player, new BobInvitePayload(true, true,
-                "Боб закончил разговор. Выбери iPhone 17 или свой Samsung Galaxy S7 Edge Olympic Games Limited Edition."));
-            player.sendMessage(Text.literal("Открой телефон и сделай выбор.")
+            boolean isLeader = id.equals(choiceLeaderId);
+            ServerPlayNetworking.send(player, new BobInvitePayload(true, isLeader,
+                isLeader
+                    ? "Ты главный игрок. Выбери за всех: iPhone 17 или Samsung Galaxy S7 Edge Olympic Games Limited Edition."
+                    : "Ожидай решения главного игрока. Его выбор определит судьбу всех."));
+            player.sendMessage(Text.literal(isLeader ? "Ты принимаешь решение за всех." : "Ожидай решения главного игрока.")
                 .formatted(Formatting.GOLD, Formatting.BOLD), false);
         }
     }
@@ -552,9 +591,12 @@ public final class RoofEventSystem {
             PARTICIPANTS.add(id);
             if (phoneTransformationStarted) removePersonalPhone(player);
             holdPlayer(player);
-            ServerPlayNetworking.send(player, new BobInvitePayload(true, true,
-                "Боб закончил разговор. Выбери iPhone 17 или свой Samsung Galaxy S7 Edge Olympic Games Limited Edition."));
-            player.sendMessage(Text.literal("Открой телефон и сделай выбор.")
+            boolean isLeader = id.equals(choiceLeaderId);
+            ServerPlayNetworking.send(player, new BobInvitePayload(true, isLeader,
+                isLeader
+                    ? "Ты главный игрок. Выбери за всех: iPhone 17 или Samsung Galaxy S7 Edge Olympic Games Limited Edition."
+                    : "Ожидай решения главного игрока. Его выбор определит судьбу всех."));
+            player.sendMessage(Text.literal(isLeader ? "Открой телефон и выбери за всех." : "Ожидай решения главного игрока.")
                 .formatted(Formatting.GOLD, Formatting.BOLD), false);
         }
         // A player is released as soon as they make their own choice. Other
@@ -623,7 +665,7 @@ public final class RoofEventSystem {
         UUID id = player.getUuid();
         return PARTICIPANTS.contains(id)
             && (performanceActive || battleActive || drawPhase
-                || (choicePhase && !CHOICES.containsKey(id)));
+                || (choicePhase && globalPhoneChoice == null));
     }
 
     public static boolean isSamsungPlayer(ServerPlayerEntity player) {
@@ -632,33 +674,42 @@ public final class RoofEventSystem {
     }
 
     public static void choosePhone(ServerPlayerEntity player, boolean chooseBobPhone) {
-        if (!choicePhase || !PARTICIPANTS.contains(player.getUuid())
-                || CHOICES.containsKey(player.getUuid())) return;
-        CHOICES.put(player.getUuid(), chooseBobPhone);
-        player.addCommandTag(CHOICE_TAG);
-        // The shared Samsung fighter represents the participants' phones only
-        // during the duel. Once this player makes an individual choice, return
-        // their personal Samsung to the main hand instead of leaving them
-        // permanently without the phone that the event temporarily removed.
-        player.setStackInHand(Hand.MAIN_HAND, new net.minecraft.item.ItemStack(ModItems.PHONE));
-        if (chooseBobPhone) {
-            player.addCommandTag("outcast_vanilla_choice");
-            OutcastMod.applyVanillaChoice(player);
-        } else {
-            player.addCommandTag("outcast_samsung_choice");
-            ShameEventSystem.onSamsungChoice(player);
+        UUID chooserId = player.getUuid();
+        if (!choicePhase || choiceLeaderId == null || !choiceLeaderId.equals(chooserId)
+                || globalPhoneChoice != null || !PARTICIPANTS.contains(chooserId)) return;
+
+        globalPhoneChoice = chooseBobPhone;
+        CHOICES.put(chooserId, chooseBobPhone);
+        // The single leader's decision is authoritative for every participant.
+        // Restore each player's exact saved ItemStack (including its NBT/history)
+        // for Samsung, or give everyone the iPhone item for the vanilla outcome.
+        for (UUID id : new HashSet<>(PARTICIPANTS)) {
+            ServerPlayerEntity participant = player.getServer().getPlayerManager().getPlayer(id);
+            if (participant == null) continue;
+            participant.addCommandTag(CHOICE_TAG);
+            if (chooseBobPhone) {
+                participant.addCommandTag("outcast_vanilla_choice");
+                participant.getCommandTags().remove("outcast_samsung_choice");
+                giveIPhone(participant);
+                OutcastMod.applyVanillaChoice(participant);
+            } else {
+                participant.addCommandTag("outcast_samsung_choice");
+                participant.getCommandTags().remove("outcast_vanilla_choice");
+                restorePersonalPhone(participant);
+                ShameEventSystem.onSamsungChoice(participant);
+            }
+            ServerPlayNetworking.send(participant, new BobInvitePayload(true, false,
+                chooseBobPhone
+                    ? "Главный игрок выбрал iPhone 17. Все игроки получили iPhone, а Боб — Samsung."
+                    : "Главный игрок выбрал Samsung. Каждый вернул свой личный телефон, а Боб — iPhone 17."));
+            participant.sendMessage(Text.literal(chooseBobPhone
+                ? "Решение главного игрока: iPhone 17. Мир для всех стал ванильным."
+                : "Решение главного игрока: Samsung. Все сохраняют свои личные телефоны, OUTCAST продолжается.")
+                .formatted(Formatting.AQUA), false);
         }
-        ServerPlayNetworking.send(player, new BobInvitePayload(true, false,
-            chooseBobPhone
-                ? "Ты выбрал iPhone 17. Боб больше не сможет заставить тебя участвовать в травле."
-                : "Ты оставил Samsung Galaxy S7 Edge Olympic Games Limited Edition. Теперь ты сам решаешь, как жить дальше."));
-        player.sendMessage(Text.literal(chooseBobPhone
-            ? "Ты выбрал iPhone 17. Решение сохранено."
-            : "Ты оставил Samsung Galaxy S7 Edge Olympic Games Limited Edition. Решение сохранено.")
-            .formatted(Formatting.AQUA), false);
-        if (CHOICES.keySet().containsAll(PARTICIPANTS) && !hasPendingPlayers(player.getServer())) {
-            finishChoice(player.getServer());
-        }
+        // Bob receives the opposite phone from the group.
+        setBobPhone(player.getServer(), chooseBobPhone);
+        finishChoice(player.getServer());
     }
 
     private static void finishChoice(MinecraftServer server) {
@@ -675,6 +726,9 @@ public final class RoofEventSystem {
         }
         PARTICIPANTS.clear();
         CHOICES.clear();
+        PERSONAL_PHONES.clear();
+        choiceLeaderId = null;
+        globalPhoneChoice = null;
         RETURNS.clear();
     }
 
@@ -695,6 +749,9 @@ public final class RoofEventSystem {
         removePhoneFighters(server);
         PARTICIPANTS.clear();
         CHOICES.clear();
+        PERSONAL_PHONES.clear();
+        choiceLeaderId = null;
+        globalPhoneChoice = null;
         RETURNS.clear();
         inviteSent = false;
         performanceActive = false;
