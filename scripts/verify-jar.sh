@@ -179,6 +179,8 @@ grep -Fq 'WorldPhoneSnapshotState.class' <(jar tf "$JAR") || {
 }
 grep -Fq 'BobOutcastSystem.register();' src/main/java/com/spilmpns/outcast/OutcastMod.java &&
 grep -Fq 'outcast_bob_is_outcast' src/main/java/com/spilmpns/outcast/BobOutcastSystem.java &&
+grep -Fq 'SchoolNpcEntity bob = findBob(world);' src/main/java/com/spilmpns/outcast/BobOutcastSystem.java &&
+grep -Fq 'getEntitiesByClass(SchoolNpcEntity.class' src/main/java/com/spilmpns/outcast/BobOutcastSystem.java &&
 grep -Fq 'BobOutcastSystem.class' <(jar tf "$JAR") || {
   echo "Bob does not receive the persistent outcast role" >&2
   exit 1
