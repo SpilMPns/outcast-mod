@@ -135,9 +135,12 @@ public final class RoofEventSystem {
         // complete one-minute speech, not a late choice screen. Wait until
         // already-running private plaza/classroom scenes have released their
         // participants before capturing and teleporting the full group.
-        if (SchoolEventSystem.isLessonActive()) return;
+        // Wait for the entire plaza queue, not just its currently active player.
+        // Otherwise a queued participant could be teleported to the roof and then
+        // pulled into the plaza as soon as the previous participant finishes.
+        if (SchoolEventSystem.isLessonActive() || ShameEventSystem.hasPendingOrActiveEvent()) return;
         for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList()) {
-            if (ShameEventSystem.isActiveFor(player) || SchoolEventSystem.isLocked(player)) return;
+            if (SchoolEventSystem.isLocked(player)) return;
         }
         // Never start the cutscene without its single named Bob entity.
         // If his chunk/entity is not available yet, the roof trigger retries on the next tick.
