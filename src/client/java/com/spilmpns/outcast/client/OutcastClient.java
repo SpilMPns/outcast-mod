@@ -15,6 +15,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.nio.file.Path;
 import com.spilmpns.outcast.CurlPayload;
+import com.spilmpns.outcast.CurlStatePayload;
 import com.spilmpns.outcast.HarassmentStatePayload;
 import com.spilmpns.outcast.HumiliationStatusPayload;
 import com.spilmpns.outcast.RecordingStatePayload;
@@ -55,6 +56,7 @@ public final class OutcastClient implements ClientModInitializer {
     private static int bobNotificationTicks;
     private static String shameEventTitle = "";
     private static final Map<UUID, UrineEffect> urineEffects = new HashMap<>();
+    private static final Map<UUID, Boolean> remoteCurlStates = new HashMap<>();
     private static final Map<Integer, Integer> mobAnimationPoses = new HashMap<>();
     private static RecordingLoopSound recordingLoopSound;
     private static Path activeWorldPhoneDirectory;
@@ -95,7 +97,8 @@ public final class OutcastClient implements ClientModInitializer {
     public static boolean isCurling() { return curling; }
     public static boolean isCurling(PlayerEntity entity) {
         var client = net.minecraft.client.MinecraftClient.getInstance();
-        return curling && client.player != null && client.player.getUuid().equals(entity.getUuid());
+        return client.player != null && (client.player.getUuid().equals(entity.getUuid())
+            ? curling : remoteCurlStates.getOrDefault(entity.getUuid(), false));
     }
     public static boolean isHarassmentActive() { return harassmentActive; }
     public static boolean isNpcBullyingActive() { return harassmentActive || forcedCurl; }
@@ -143,6 +146,7 @@ public final class OutcastClient implements ClientModInitializer {
                 shameEventTitle = "";
                 // Per-player visual states must not leak into another server/world.
                 urineEffects.clear();
+                remoteCurlStates.clear();
                 mobAnimationPoses.clear();
                 return;
             }
@@ -207,6 +211,12 @@ public final class OutcastClient implements ClientModInitializer {
             context.client().execute(() -> {
                 if (payload.active()) urineEffects.put(payload.playerId(), new UrineEffect(payload.durationTicks(), payload.stage()));
                 else urineEffects.remove(payload.playerId());
+            })
+        );
+        ClientPlayNetworking.registerGlobalReceiver(CurlStatePayload.ID, (payload, context) ->
+            context.client().execute(() -> {
+                if (payload.curled()) remoteCurlStates.put(payload.playerId(), true);
+                else remoteCurlStates.remove(payload.playerId());
             })
         );
         ClientPlayNetworking.registerGlobalReceiver(HarassmentStatePayload.ID, (payload, context) ->
