@@ -165,7 +165,7 @@ public final class PhoneScreen extends Screen {
             }
             return true;
         }
-        if (OutcastClient.hasBobInvite() && mx>=x+12&&mx<=x+w-12&&my>=y+150&&my<=y+212) { showingBob=true; return true; }
+        if (OutcastClient.hasBobInvite() && mx>=x+12&&mx<=x+w-12&&my>=y+150&&my<=y+216) { showingBob=true; return true; }
         if(!showingNews){
             int tx=x+12, tw=w-24, th=OutcastClient.hasBobInvite()?62:88;
             int ty=OutcastClient.hasBobInvite()?y+80:y+(h-88)/2+8;
