@@ -663,7 +663,9 @@ public final class OutcastMod implements ModInitializer {
         long now = server.getTicks();
         VillageOutrageSystem.tick(server);
         for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList()) {
-            if (ShameEventSystem.isActiveFor(player)) continue;
+            // The rooftop cutscene owns participant state until the global choice.
+            // Do not start a parallel harassment session while the player is held there.
+            if (RoofEventSystem.isLockedOnRoof(player) || ShameEventSystem.isActiveFor(player)) continue;
             if (player.isCreative() || player.isSpectator()) {
                 Session creativeSession = SESSIONS.get(player.getUuid());
                 if (creativeSession != null) finish(player, creativeSession, now, "Тебя оставили в покое.");
