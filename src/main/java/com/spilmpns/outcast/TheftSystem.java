@@ -7,7 +7,7 @@ import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.registry.tag.BlockTags;
-import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.server.MinecraftServer;\nimport net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.Hand;
@@ -33,6 +33,23 @@ public final class TheftSystem {
     private static final long KNOCKDOWN_DURATION = 30L;
 
     private TheftSystem() {}
+
+    /** Clears transient state when the owning server stops. */
+    public static void reset(MinecraftServer server) {
+        for (Map.Entry<UUID, TargetChest> entry : ACTIVE_THIEVES.entrySet()) {
+            for (ServerWorld world : server.getWorlds()) {
+                if (world.getEntity(entry.getKey()) instanceof MobEntity mob) {
+                    mob.getNavigation().stop();
+                    mob.setTarget(null);
+                    break;
+                }
+            }
+        }
+        PENDING.clear();
+        ACTIVE_THIEVES.clear();
+        NEXT_THEFT.clear();
+        KNOCKDOWN_UNTIL.clear();
+    }
 
     public static ActionResult onUseBlock(PlayerEntity player, World world, Hand hand,
                                           net.minecraft.util.hit.BlockHitResult hit) {
