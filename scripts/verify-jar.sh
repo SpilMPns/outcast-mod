@@ -43,6 +43,16 @@ grep -Fq 'samsung.damage(schoolWorld.getDamageSources().mobAttack(iphone), 1.0F)
     echo "Samsung fighter has no server-side melee damage" >&2
     exit 1
   }
+grep -Fq 'if (iphoneHealth > 0 && samsungHealth > 0) return;' \
+  src/main/java/com/spilmpns/outcast/RoofEventSystem.java || {
+    echo "Phone duel can stall when only one fighter is defeated" >&2
+    exit 1
+  }
+grep -Fq 'PARTICIPANTS.add(id);\n            holdPlayer(player);' \
+  src/main/java/com/spilmpns/outcast/RoofEventSystem.java || {
+    echo "Late rooftop choice participants are not held on the roof" >&2
+    exit 1
+  }
 jar tf "$JAR" > /tmp/outcast-jar-contents.txt
 
 required_entries=(
