@@ -340,6 +340,13 @@ public final class RoofEventSystem {
             return;
         }
 
+        ServerWorld schoolWorld = SchoolEventSystem.getSchoolWorld();
+        SchoolNpcEntity bob = schoolWorld == null ? null : findBob(schoolWorld);
+        ServerPlayerEntity conversationTarget = server.getPlayerManager().getPlayer(choiceLeaderId);
+        if (bob != null && conversationTarget != null) {
+            bob.lookAtEntity(conversationTarget, 360.0F, 360.0F);
+        }
+
         if (server.getTicks() >= nextLineAt && lineIndex < BOB_LINES.length) {
             Text line = Text.literal("[Задира Боб] " + BOB_LINES[lineIndex])
                 .formatted(Formatting.RED);
@@ -600,10 +607,20 @@ public final class RoofEventSystem {
         double distance = Math.sqrt(dx * dx + dz * dz);
         if (distance <= 2.0) {
             fighter.setVelocity(0.0, fighter.getVelocity().y, 0.0);
-        } else {
-            double speed = 0.14;
-            fighter.setVelocity(dx / distance * speed, fighter.getVelocity().y, dz / distance * speed);
+            return;
         }
+
+        // These are scripted fighters with vanilla AI disabled. Move them
+        // explicitly on the server instead of relying on MobEntity navigation.
+        double speed = 0.12;
+        double step = Math.min(speed, distance - 1.65);
+        double moveX = dx / distance * step;
+        double moveZ = dz / distance * step;
+        fighter.setPosition(fighter.getX() + moveX, fighter.getY(), fighter.getZ() + moveZ);
+        fighter.setVelocity(0.0, fighter.getVelocity().y, 0.0);
+        fighter.setYaw((float) (Math.toDegrees(Math.atan2(dz, dx)) - 90.0));
+        fighter.setBodyYaw(fighter.getYaw());
+        fighter.setHeadYaw(fighter.getYaw());
         fighter.velocityModified = true;
     }
 
