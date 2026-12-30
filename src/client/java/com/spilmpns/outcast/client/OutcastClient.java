@@ -255,6 +255,12 @@ public final class OutcastClient implements ClientModInitializer {
             context.client().execute(() -> {
                 if (payload.curled()) remoteCurlStates.put(payload.playerId(), true);
                 else remoteCurlStates.remove(payload.playerId());
+                // Recalculate even when the vanilla pose did not change (for
+                // example, a player who was already crouching before curling).
+                if (context.client().world != null) {
+                    PlayerEntity affected = context.client().world.getPlayerByUuid(payload.playerId());
+                    if (affected != null) affected.calculateDimensions();
+                }
             })
         );
         ClientPlayNetworking.registerGlobalReceiver(HarassmentStatePayload.ID, (payload, context) ->
