@@ -6,6 +6,9 @@ import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.block.DoorBlock;
 import net.minecraft.block.StairsBlock;
+import net.minecraft.block.SignBlock;
+import net.minecraft.block.entity.SignBlockEntity;
+import net.minecraft.block.entity.SignText;
 import net.minecraft.block.enums.DoubleBlockHalf;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.mob.MobEntity;
@@ -611,17 +614,24 @@ public final class SchoolEventSystem {
                 for (int dx = -1; dx <= 1; dx++)
                     w.setBlockState(o.add(doorX + dx, y + 3, doorZ),
                         Blocks.SPRUCE_PLANKS.getDefaultState(), 3);
-                ArmorStandEntity classPlaque = EntityType.ARMOR_STAND.create(w);
-                if (classPlaque != null) {
-                    classPlaque.setInvisible(true);
-                    classPlaque.setNoGravity(true);
-                    classPlaque.setInvulnerable(true);
-                    classPlaque.setCustomName(Text.literal("КЛАСС " + classNumber)
-                        .formatted(Formatting.WHITE, Formatting.BOLD));
-                    classPlaque.setCustomNameVisible(true);
-                    classPlaque.refreshPositionAndAngles(o.getX() + doorX + 0.5,
-                        o.getY() + y + 3.05, o.getZ() + doorZ + 0.5, 0.0F, 0.0F);
-                    w.spawnEntity(classPlaque);
+                // A real spruce sign sits on the wooden plaque; no invisible armor-stand labels.
+                BlockPos signPos = o.add(doorX, y + 4, doorZ);
+                BlockState signState = Blocks.SPRUCE_SIGN.getDefaultState()
+                    .with(SignBlock.ROTATION, 8);
+                w.setBlockState(signPos, signState, 3);
+                if (w.getBlockEntity(signPos) instanceof SignBlockEntity sign) {
+                    SignText frontText = sign.getText(true)
+                        .withMessage(0, Text.literal("КЛАСС").formatted(Formatting.DARK_BLUE, Formatting.BOLD))
+                        .withMessage(1, Text.literal(Integer.toString(classNumber))
+                            .formatted(Formatting.BLACK, Formatting.BOLD));
+                    SignText backText = sign.getText(false)
+                        .withMessage(0, Text.literal("КЛАСС").formatted(Formatting.DARK_BLUE, Formatting.BOLD))
+                        .withMessage(1, Text.literal(Integer.toString(classNumber))
+                            .formatted(Formatting.BLACK, Formatting.BOLD));
+                    sign.setText(frontText, true);
+                    sign.setText(backText, false);
+                    sign.markDirty();
+                    w.updateListeners(signPos, signState, signState, 3);
                 }
 
                 // Full classroom set: rows of desks and chairs, teacher desk,
@@ -655,8 +665,7 @@ public final class SchoolEventSystem {
             // Bright central corridor, lockers and ceiling lights.
             for (int z = -12; z <= 12; z += 4) {
                 if (z >= 8 && z <= 12) continue; // keep the stairwell completely clear
-                w.setBlockState(o.add(0, y + 1, z), Blocks.SMOOTH_QUARTZ.getDefaultState(), 3);
-                w.setBlockState(o.add(0, y + 2, z), Blocks.QUARTZ_SLAB.getDefaultState(), 3);
+                // Keep the central corridor completely open; no quartz pillars or slab caps.
                 w.setBlockState(o.add(-2, y + 4, z), Blocks.SEA_LANTERN.getDefaultState(), 3);
                 w.setBlockState(o.add(2, y + 4, z), Blocks.SEA_LANTERN.getDefaultState(), 3);
             }
