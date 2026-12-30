@@ -918,10 +918,6 @@ public final class RoofEventSystem {
         bringPlayerToRoof(player);
     }
 
-    public static boolean isEventActive() {
-        return performanceActive || battleActive || drawPhase || choicePhase;
-    }
-
     /** Starts the same shared rooftop cutscene as the normal roof trigger. */
     public static void startTestPerformance(ServerPlayerEntity requester) {
         MinecraftServer server = requester.getServer();
