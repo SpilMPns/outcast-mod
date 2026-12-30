@@ -89,6 +89,10 @@ public final class TheftSystem {
         return ActionResult.PASS;
     }
 
+    public static boolean isKnockedDown(ServerPlayerEntity player) {
+        return KNOCKDOWN_UNTIL.containsKey(player.getUuid());
+    }
+
     public static boolean stealInventoryItem(ServerPlayerEntity player, MobEntity bully) {
         List<Integer> occupied = new ArrayList<>();
         for (int slot = 0; slot < Math.min(36, player.getInventory().size()); slot++) {
