@@ -81,6 +81,10 @@ public final class RoofEventSystem {
         ServerLifecycleEvents.SERVER_STOPPING.register(RoofEventSystem::reset);
     }
 
+    public static boolean isEventActive() {
+        return performanceActive || battleActive || drawPhase || choicePhase;
+    }
+
     private static void tick(MinecraftServer server) {
         ServerWorld world = server.getOverworld();
         if (!orphanFightersChecked && !isEventActive()
