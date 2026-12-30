@@ -41,7 +41,6 @@ public final class ShameEventSystem {
     private static final long DURATION = 1_200L;
     private static final String DONE_TAG = "outcast_shame_done";
     private static final String ARENA_TAG_PREFIX = "outcast_shame_arena;";
-    private static Long WORLD_START_TICK;
     private static final Set<UUID> QUEUED_OR_DONE = new HashSet<>();
     private static final List<UUID> QUEUE = new ArrayList<>();
     private static final Map<UUID, ReturnPoint> RETURN_POINTS = new HashMap<>();
@@ -64,7 +63,6 @@ public final class ShameEventSystem {
     private ShameEventSystem() {}
 
     public static void register() {
-        ServerLifecycleEvents.SERVER_STARTED.register(server -> WORLD_START_TICK = (long) server.getTicks());
         ServerTickEvents.END_SERVER_TICK.register(ShameEventSystem::tick);
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
             if (activePlayer != null) {
@@ -95,7 +93,6 @@ public final class ShameEventSystem {
             player.addCommandTag(ARENA_TAG_PREFIX + arenaWorld.getRegistryKey().getValue() + ";"
                 + arenaCenter.getX() + ";" + arenaCenter.getY() + ";" + arenaCenter.getZ());
         }
-        if (WORLD_START_TICK == null) WORLD_START_TICK = (long) player.getServer().getTicks();
         if (player.getCommandTags().contains(DONE_TAG)) QUEUED_OR_DONE.add(player.getUuid());
     }
 
@@ -138,10 +135,9 @@ public final class ShameEventSystem {
             return;
         }
 
-        if (WORLD_START_TICK == null) WORLD_START_TICK = (long) now;
-        if (SchoolEventSystem.shouldHoldShame(now)) return;
-
-        if (!queuePrepared && now - WORLD_START_TICK >= DELAY) {
+        // Use persistent world age, not server uptime: restarts must not reset the ten-minute trigger.
+        // This plaza schedule is deliberately independent from the hidden-class lesson.
+        if (!queuePrepared && server.getOverworld().getTime() >= DELAY) {
             List<ServerPlayerEntity> eligible = new ArrayList<>();
             for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList()) {
                 if (player.getCommandTags().contains(DONE_TAG) || QUEUED_OR_DONE.contains(player.getUuid())
