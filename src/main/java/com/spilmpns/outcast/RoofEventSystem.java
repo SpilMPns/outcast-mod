@@ -21,6 +21,8 @@ import net.minecraft.util.math.Vec3d;
 
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -46,7 +48,7 @@ public final class RoofEventSystem {
     };
     private static final Set<UUID> PARTICIPANTS = new HashSet<>();
     private static final Map<UUID, Boolean> CHOICES = new HashMap<>();
-    private static final Map<UUID, ItemStack> PERSONAL_PHONES = new HashMap<>();
+    private static final Map<UUID, List<PhoneSlotSnapshot>> PERSONAL_PHONES = new HashMap<>();
     private static UUID choiceLeaderId;
     private static Boolean globalPhoneChoice;
     private static final Set<UUID> PENDING_RECONNECT = new HashSet<>();
@@ -154,6 +156,24 @@ public final class RoofEventSystem {
             if (id.equals(choiceLeaderId)) choiceLeaderId = null;
             CHOICES.remove(id);
             RETURNS.remove(id);
+        } else if (id.equals(choiceLeaderId)) {
+            // A disconnected leader must not softlock the global decision forever.
+            // Promote the first remaining online participant; there is still only one chooser.
+            choiceLeaderId = null;
+            if (server != null) {
+                for (ServerPlayerEntity candidate : server.getPlayerManager().getPlayerList()) {
+                    if (!candidate.getUuid().equals(id) && PARTICIPANTS.contains(candidate.getUuid())) {
+                        choiceLeaderId = candidate.getUuid();
+                        if (choicePhase) {
+                            ServerPlayNetworking.send(candidate, new BobInvitePayload(true, true,
+                                "Главный игрок отключился. Теперь ты принимаешь решение за всех: iPhone 17 или Samsung."));
+                            candidate.sendMessage(Text.literal("Главный игрок отключился. Теперь решение за тобой.")
+                                .formatted(Formatting.GOLD, Formatting.BOLD), false);
+                        }
+                        break;
+                    }
+                }
+            }
         }
         if (iphoneBossBar != null) iphoneBossBar.removePlayer(player);
         if (samsungBossBar != null) samsungBossBar.removePlayer(player);
@@ -371,22 +391,41 @@ public final class RoofEventSystem {
         }
     }
 
-    private static ItemStack removePersonalPhone(ServerPlayerEntity player) {
-        ItemStack saved = ItemStack.EMPTY;
+    private static List<PhoneSlotSnapshot> removePersonalPhone(ServerPlayerEntity player) {
+        List<PhoneSlotSnapshot> saved = new ArrayList<>();
         for (int slot = 0; slot < player.getInventory().size(); slot++) {
             ItemStack stack = player.getInventory().getStack(slot);
             if (!stack.isOf(ModItems.PHONE)) continue;
-            if (saved.isEmpty()) saved = stack.copy();
+            saved.add(new PhoneSlotSnapshot(slot, stack.copy()));
             player.getInventory().setStack(slot, ItemStack.EMPTY);
         }
+        // A missing item should not prevent the story from completing, but keep a
+        // fallback Samsung in the player's selected slot for the Samsung outcome.
+        if (saved.isEmpty()) {
+            saved.add(new PhoneSlotSnapshot(player.getInventory().getSelectedSlot(),
+                new ItemStack(ModItems.PHONE)));
+        }
         player.getInventory().markDirty();
-        return saved.isEmpty() ? new ItemStack(ModItems.PHONE) : saved;
+        return saved;
     }
 
     private static void restorePersonalPhone(ServerPlayerEntity player) {
-        ItemStack saved = PERSONAL_PHONES.get(player.getUuid());
-        player.setStackInHand(Hand.MAIN_HAND,
-            saved == null || saved.isEmpty() ? new ItemStack(ModItems.PHONE) : saved.copy());
+        List<PhoneSlotSnapshot> saved = PERSONAL_PHONES.get(player.getUuid());
+        if (saved == null || saved.isEmpty()) {
+            player.getInventory().insertStack(new ItemStack(ModItems.PHONE));
+            player.getInventory().markDirty();
+            return;
+        }
+        for (PhoneSlotSnapshot snapshot : saved) {
+            ItemStack copy = snapshot.stack().copy();
+            int slot = snapshot.slot();
+            if (slot >= 0 && slot < player.getInventory().size()
+                    && player.getInventory().getStack(slot).isEmpty()) {
+                player.getInventory().setStack(slot, copy);
+            } else if (!player.getInventory().insertStack(copy)) {
+                player.dropItem(copy, false);
+            }
+        }
         player.getInventory().markDirty();
     }
 
@@ -794,5 +833,6 @@ public final class RoofEventSystem {
         bobLocationIndex = 0;
     }
 
+    private record PhoneSlotSnapshot(int slot, ItemStack stack) {}
     private record ReturnPoint(ServerWorld world, Vec3d pos, float yaw, float pitch) {}
 }
