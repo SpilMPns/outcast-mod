@@ -348,7 +348,7 @@ public final class SchoolEventSystem {
         // Raise the entire campus above the highest terrain point in its footprint.
         // This prevents hills and trees from intersecting the floors and rooms.
         int highestGround = level.getY();
-        for (int x = -19; x <= 19; x += 2) for (int z = -17; z <= 33; z += 2) {
+        for (int x = -19; x <= 19; x++) for (int z = -17; z <= 33; z++) {
             BlockPos surface = world.getTopPosition(net.minecraft.world.Heightmap.Type.MOTION_BLOCKING_NO_LEAVES,
                 level.add(x, 0, z)).down();
             if (world.getBlockState(surface).isSolidBlock(world, surface)
@@ -356,6 +356,7 @@ public final class SchoolEventSystem {
         }
         origin = new BlockPos(level.getX(), highestGround + 1, level.getZ());
         schoolWorld = world;
+        prepareCampusTerrain(world, origin);
         buildShellAndFloors(world, origin);
         buildRoomsAndDetails(world, origin);
         chooseHiddenClass(world, origin);
@@ -383,6 +384,31 @@ public final class SchoolEventSystem {
             }
         }
         return best;
+    }
+
+    private static void prepareCampusTerrain(ServerWorld world, BlockPos o) {
+        // Make the campus a genuinely level site instead of leaving hills around or
+        // above the building. This also removes trees and terrain that would intersect
+        // the classrooms, windows, entrance and playground.
+        int targetY = o.getY() - 1;
+        for (int x = -20; x <= 20; x++) for (int z = -17; z <= 34; z++) {
+            BlockPos column = o.add(x, 0, z);
+            int surfaceY = world.getTopPosition(
+                net.minecraft.world.Heightmap.Type.MOTION_BLOCKING_NO_LEAVES, column).getY() - 1;
+            if (surfaceY > targetY) {
+                for (int y = targetY + 1; y <= surfaceY; y++)
+                    world.setBlockState(o.add(x, y - o.getY(), z), Blocks.AIR.getDefaultState(), 3);
+            } else {
+                for (int y = surfaceY + 1; y <= targetY; y++)
+                    world.setBlockState(new BlockPos(o.getX() + x, y, o.getZ() + z),
+                        Blocks.SMOOTH_QUARTZ.getDefaultState(), 3);
+            }
+            world.setBlockState(new BlockPos(o.getX() + x, targetY, o.getZ() + z),
+                Blocks.SMOOTH_QUARTZ.getDefaultState(), 3);
+            for (int y = o.getY(); y <= o.getY() + 22; y++)
+                world.setBlockState(new BlockPos(o.getX() + x, y, o.getZ() + z),
+                    Blocks.AIR.getDefaultState(), 3);
+        }
     }
 
     private static void buildShellAndFloors(ServerWorld w, BlockPos o) {
@@ -540,6 +566,7 @@ public final class SchoolEventSystem {
 
             // Bright central corridor, lockers and ceiling lights.
             for (int z = -12; z <= 12; z += 4) {
+                if (z >= 8 && z <= 12) continue; // keep the stairwell completely clear
                 w.setBlockState(o.add(0, y + 1, z), Blocks.SMOOTH_QUARTZ.getDefaultState(), 3);
                 w.setBlockState(o.add(0, y + 2, z), Blocks.QUARTZ_SLAB.getDefaultState(), 3);
                 w.setBlockState(o.add(-2, y + 4, z), Blocks.SEA_LANTERN.getDefaultState(), 3);
@@ -665,8 +692,40 @@ public final class SchoolEventSystem {
     }
 
     private static boolean loadSchool(MinecraftServer server) {
+        // Migrate worlds containing the earlier, broken school layout. Remove only
+        // the old generated campus volume and its named school NPCs, then let the
+        // current generator rebuild it at the same spawn-side location.
+        final String legacyTag = "outcast_school;";
         for (ServerPlayerEntity p : server.getPlayerManager().getPlayerList()) {
             for (String tag : p.getCommandTags()) {
+                if (tag.startsWith(legacyTag)) {
+                    String[] old = tag.substring(legacyTag.length()).split(";");
+                    if (old.length == 4) {
+                        try {
+                            var oldKey = net.minecraft.registry.RegistryKey.of(net.minecraft.registry.RegistryKeys.WORLD,
+                                net.minecraft.util.Identifier.of(old[0]));
+                            ServerWorld oldWorld = server.getWorld(oldKey);
+                            if (oldWorld != null) {
+                                int ox = Integer.parseInt(old[1]);
+                                int oy = Integer.parseInt(old[2]);
+                                int oz = Integer.parseInt(old[3]);
+                                Box oldCampus = new Box(ox - 20, oy, oz - 17, ox + 21, oy + 24, oz + 35);
+                                for (VillagerEntity npc : oldWorld.getEntitiesByClass(VillagerEntity.class, oldCampus,
+                                        entity -> entity.hasCustomName())) npc.discard();
+                                for (int x = -18; x <= 18; x++) for (int z = -15; z <= 15; z++)
+                                    for (int y = oy; y <= oy + 22; y++)
+                                        oldWorld.setBlockState(new BlockPos(ox + x, y, oz + z),
+                                            Blocks.AIR.getDefaultState(), 3);
+                                for (int x = -9; x <= 9; x++) for (int z = 17; z <= 31; z++)
+                                    for (int y = oy; y <= oy + 5; y++)
+                                        oldWorld.setBlockState(new BlockPos(ox + x, y, oz + z),
+                                            Blocks.AIR.getDefaultState(), 3);
+                            }
+                        } catch (RuntimeException ignored) { }
+                    }
+                    p.removeCommandTag(tag);
+                    continue;
+                }
                 if (!tag.startsWith(SCHOOL_TAG)) continue;
                 String[] a = tag.substring(SCHOOL_TAG.length()).split(";");
                 if (a.length != 4) continue;
