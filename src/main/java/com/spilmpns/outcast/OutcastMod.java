@@ -14,6 +14,7 @@ import net.minecraft.util.TypedActionResult;
 import net.minecraft.sound.SoundEvents;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.block.Blocks;
 import net.minecraft.registry.Registries;
 import net.minecraft.entity.Entity;
@@ -124,6 +125,12 @@ public final class OutcastMod implements ModInitializer {
         ServerPlayNetworking.registerGlobalReceiver(CurlPayload.ID, (payload, context) ->
             setCurlState(context.player(), payload.curled())
         );
+        ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
+            ServerPlayerEntity joining = handler.getPlayer();
+            for (UUID curledId : new HashSet<>(CURLED_PLAYERS)) {
+                ServerPlayNetworking.send(joining, new CurlStatePayload(curledId, true));
+            }
+        });
 
         UseItemCallback.EVENT.register((player, world, hand) -> {
             if (!world.isClient() && world instanceof ServerWorld plazaWorld
