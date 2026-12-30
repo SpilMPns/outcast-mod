@@ -211,8 +211,9 @@ public final class DuelCatalogModelLoader {
             if (cube.size() < 7 || cube.get(0).isJsonNull()
                     || !isNumericArray(cube.get(1), 6)
                     || !isNumericArray(cube.get(2), 2)
-                    || !cube.get(6).isJsonPrimitive()
-                    || !cube.get(6).getAsJsonPrimitive().isBoolean()) {
+                    || (!cube.get(6).isJsonNull()
+                        && (!cube.get(6).isJsonPrimitive()
+                            || !cube.get(6).getAsJsonPrimitive().isBoolean()))) {
                 return false;
             }
             for (int index : new int[] {3, 4, 5, 7, 8}) {
