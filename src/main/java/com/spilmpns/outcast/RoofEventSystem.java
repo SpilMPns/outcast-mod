@@ -419,6 +419,9 @@ public final class RoofEventSystem {
             samsungBossBar.addPlayer(player);
             sendDuelState(player, true, false, 100, 100,
                 "Боб: «Даже мой телефон тебя отпинает!»");
+            OutcastMod.showVanillaTitle(player,
+                Text.literal("БИТВА ТЕЛЕФОНОВ").formatted(Formatting.GOLD, Formatting.BOLD),
+                70);
             player.sendMessage(Text.literal("Боб: «Даже мой телефон тебя отпинает!»")
                 .formatted(Formatting.RED, Formatting.BOLD), false);
         }
