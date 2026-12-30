@@ -83,8 +83,8 @@ public final class NpcHumanoidAvatars {
             // Wide brim and tall crown are part of the actual head geometry.
             cube(head, "hat_brim", 0, 0, -5, -9, -4, 10, 1, 8);
             cube(head, "hat_crown", 0, 0, -3.5F, -13, -3, 7, 4, 6);
-            cube(head, "glasses_left", 0, 0, -3.5F, -5, -4.25F, 3, 2, 0.5F);
-            cube(head, "glasses_right", 0, 0, 0.5F, -5, -4.25F, 3, 2, 0.5F);
+            cube(head, "glasses_left", 8, 8, -3.5F, -5, -4.25F, 3, 2, 0.5F);
+            cube(head, "glasses_right", 13, 8, 0.5F, -5, -4.25F, 3, 2, 0.5F);
         } else if (name.equals("Задира Боб")) {
             cube(head, "hair_top", 0, 0, -4.5F, -9, -3.5F, 9, 2, 7);
             cube(head, "hair_back", 0, 0, -4.5F, -7, 3.5F, 9, 4, 1);
