@@ -19,6 +19,7 @@ import net.minecraft.block.Blocks;
 import net.minecraft.registry.Registries;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityPose;
+import net.minecraft.entity.attribute.EntityAttributes;
 import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.entity.mob.Angerable;
 import net.minecraft.entity.EntityType;
@@ -890,8 +891,8 @@ public final class OutcastMod implements ModInitializer {
         bully.lookAtEntity(player, 360.0F, 360.0F);
         bully.swingHand(Hand.MAIN_HAND);
         bully.setAttacking(true);
-        // Bullying hits remain visible, but are non-lethal and do not change health.
-        showBullyHitWithoutDamage(player);
+        // Apply the attacker's real damage attribute; keep the visible hit feedback too.
+        applyBullyHit(bully, player);
 
         String bullyComment = MobBehaviorSystem.bullyComment(bully, player.getRandom());
         player.sendMessage(Text.literal("[" + bully.getType().getName().getString()
@@ -914,7 +915,10 @@ public final class OutcastMod implements ModInitializer {
         }
     }
 
-    private static void showBullyHitWithoutDamage(ServerPlayerEntity player) {
+    private static void applyBullyHit(MobEntity attacker, ServerPlayerEntity player) {
+        double attackDamage = attacker.getAttributeValue(EntityAttributes.GENERIC_ATTACK_DAMAGE);
+        float damage = (float) Math.max(1.0D, Math.min(8.0D, attackDamage > 0.0D ? attackDamage : 2.0D));
+        player.damage(attacker.getDamageSources().mobAttack(attacker), damage);
         player.getServerWorld().sendEntityStatus(player, (byte) 2);
         player.playSound(SoundEvents.ENTITY_PLAYER_HURT, 0.65F,
             0.88F + player.getRandom().nextFloat() * 0.18F);
@@ -1105,9 +1109,8 @@ public final class OutcastMod implements ModInitializer {
 
             if (!inRange.isEmpty()) {
                 MobEntity attacker = MobBehaviorSystem.chooseEscalationAttacker(inRange, player.getRandom());
-                // Crowd attacks use the same one-sided no-health-loss rule.
-                // Keep the hurt feedback without subtracting health.
-                showBullyHitWithoutDamage(player);
+                // Crowd attacks deal damage using the selected mob's attack attribute.
+                applyBullyHit(attacker, player);
                 // The crowd should still visibly hit the curled player without launching them upward or sideways.
                 Vec3d velocityAfterHit = player.getVelocity();
                 player.setVelocity(0.0, Math.min(0.0, velocityAfterHit.y), 0.0);
