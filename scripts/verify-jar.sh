@@ -23,6 +23,20 @@ if [ "$roof_lock_count" -lt 5 ]; then
   exit 1
 fi
 
+# Each participant loses their personal phone when the one shared duel starts.
+# The shared Samsung fighter is spawned once, not once per participant.
+grep -Fq 'removePersonalPhone(player);' src/main/java/com/spilmpns/outcast/RoofEventSystem.java || {
+  echo "Participant phone is not removed for the shared duel" >&2
+  exit 1
+}
+grep -Fq 'private static void removePersonalPhone(ServerPlayerEntity player)' src/main/java/com/spilmpns/outcast/RoofEventSystem.java || {
+  echo "Personal phone removal helper is missing" >&2
+  exit 1
+}
+grep -Fq 'configurePhoneFighter(samsung,' src/main/java/com/spilmpns/outcast/RoofEventSystem.java || {
+  echo "The shared Samsung fighter is not configured" >&2
+  exit 1
+}
 grep -Fq 'spawnPhoneFighters(server, schoolWorld, roof)' \
   src/main/java/com/spilmpns/outcast/RoofEventSystem.java || {
     echo "Rooftop duel does not spawn phone fighter entities" >&2
