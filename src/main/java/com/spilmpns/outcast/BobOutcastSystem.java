@@ -1,6 +1,7 @@
 package com.spilmpns.outcast;
 
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.minecraft.entity.passive.VillagerEntity;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.world.ServerWorld;
@@ -35,6 +36,10 @@ public final class BobOutcastSystem {
 
     public static void register() {
         ServerTickEvents.END_SERVER_TICK.register(BobOutcastSystem::tick);
+        ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
+            nextSceneAt = 0L;
+            lineIndex = 0;
+        });
     }
 
     private static void tick(MinecraftServer server) {
