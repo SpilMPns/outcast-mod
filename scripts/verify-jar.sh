@@ -33,6 +33,15 @@ grep -Fq 'PhoneDuelModels.createModel' \
     echo "Phone fighter renderer is not connected to its custom model" >&2
     exit 1
   }
+
+# The narrow phone-fighter arms must touch the torso rather than float beside it.
+grep -Fq 'ModelTransform.pivot(-4.0F, 4.0F, 0.0F)' \
+  src/client/java/com/spilmpns/outcast/client/PhoneDuelModels.java &&
+grep -Fq 'ModelTransform.pivot(4.0F, 4.0F, 0.0F)' \
+  src/client/java/com/spilmpns/outcast/client/PhoneDuelModels.java || {
+    echo "Phone fighter arm pivots leave a visible gap beside the torso" >&2
+    exit 1
+  }
 grep -Fq 'iphone.damage(schoolWorld.getDamageSources().mobAttack(samsung), 1.0F)' \
   src/main/java/com/spilmpns/outcast/RoofEventSystem.java || {
     echo "iPhone fighter has no server-side melee damage" >&2
