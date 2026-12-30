@@ -59,7 +59,7 @@ public final class NpcHumanoidAvatars {
      * Dedicated geometry for named school characters. Each NPC gets its own model
      * instance with character-specific silhouette details rather than a villager mesh.
      */
-    public static <T extends LivingEntity> PlayerEntityModel<T> createSchoolModel(String name) {
+    public static <T extends LivingEntity> PlayerEntityModel<T> createSchoolModel(String name, boolean slimArms) {
         ModelData data = new ModelData();
         ModelPartData root = data.getRoot();
         ModelPartData head = root.addChild("head", ModelPartBuilder.create(), ModelTransform.NONE);
@@ -85,8 +85,10 @@ public final class NpcHumanoidAvatars {
             cube(rightArm, "uncle_cloak_right", 0, 38, -4, -2, -2, 4, 13, 4);
             cube(leftArm, "uncle_cloak_left", 0, 38, -4, -2, -2, 4, 13, 4);
         } else {
-            cube(rightArm, "school_right_arm", 40, 16, -2, -2, -2, 4, 12, 4);
-            cube(leftArm, "school_left_arm", 32, 48, -2, -2, -2, 4, 12, 4);
+            float armWidth = slimArms ? 3.0F : 4.0F;
+            float armX = slimArms ? -1.5F : -2.0F;
+            cube(rightArm, "school_right_arm", 40, 16, armX, -2, -2, armWidth, 12, 4);
+            cube(leftArm, "school_left_arm", 32, 48, armX, -2, -2, armWidth, 12, 4);
         }
         cube(rightLeg, "right_leg", 0, 16, -2, 0, -2, 4, 12, 4);
         cube(leftLeg, "left_leg", 16, 48, -2, 0, -2, 4, 12, 4);
@@ -242,7 +244,7 @@ public final class NpcHumanoidAvatars {
         root.addChild("left_pants", ModelPartBuilder.create(), ModelTransform.pivot(2, 12, 0));
         root.addChild("ear", ModelPartBuilder.create(), ModelTransform.NONE);
         root.addChild("cloak", ModelPartBuilder.create(), ModelTransform.NONE);
-        return new PlayerEntityModel<>(TexturedModelData.of(data, 64, 64).createModel(), false);
+        return new PlayerEntityModel<>(TexturedModelData.of(data, 64, 64).createModel(), slimArms);
     }
 
     public static <T extends LivingEntity> PlayerEntityModel<T> createModel(Kind kind) {
