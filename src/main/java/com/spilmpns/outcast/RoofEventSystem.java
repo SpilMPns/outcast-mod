@@ -29,8 +29,8 @@ import java.util.UUID;
 
 /**
  * Server-authoritative rooftop invitation and conversation. Every player's
- * invitation and choice is addressed independently; the event never lets Bob
- * initiate combat.
+ * invitation is player-scoped, while the rooftop phone decision is made once
+ * by the first player to reach the roof. Bob never initiates combat.
  */
 public final class RoofEventSystem {
     private static final long INVITE_AT_WORLD_AGE = 35L * 60L * 20L;
@@ -467,30 +467,30 @@ public final class RoofEventSystem {
         VillagerEntity iphone = getPhoneFighter(schoolWorld, iphoneFighterId);
         VillagerEntity samsung = getPhoneFighter(schoolWorld, samsungFighterId);
 
-        if (server.getTicks() >= nextDuelAttackAt && iphone != null && samsung != null
-                && iphone.isAlive() && samsung.isAlive()) {
-            // Each fighter lands one real server-side hit per exchange. Their
-            // health is read from the actual entities, not from a countdown.
-            iphone.swingHand(Hand.MAIN_HAND);
-            samsung.swingHand(Hand.MAIN_HAND);
-            iphone.setInvulnerable(false);
-            iphone.damage(schoolWorld.getDamageSources().mobAttack(samsung), 1.0F);
-            iphone.setInvulnerable(true);
-            samsung.setInvulnerable(false);
-            samsung.damage(schoolWorld.getDamageSources().mobAttack(iphone), 1.0F);
-            samsung.setInvulnerable(true);
-            nextDuelAttackAt += 30L;
+        if (iphone != null && samsung != null && iphone.isAlive() && samsung.isAlive()) {
+            // The fighters close the distance themselves. Damage is only applied
+            // when the two entities actually reach melee range, not on a timer
+            // from opposite ends of the roof.
+            movePhoneFighterToward(iphone, samsung);
+            movePhoneFighterToward(samsung, iphone);
 
-            int iphoneHealth = phoneHealthPercent(iphone);
-            int samsungHealth = phoneHealthPercent(samsung);
-            if (iphoneBossBar != null) iphoneBossBar.setPercent(iphoneHealth / 100.0F);
-            if (samsungBossBar != null) samsungBossBar.setPercent(samsungHealth / 100.0F);
-            for (UUID id : PARTICIPANTS) {
-                ServerPlayerEntity player = server.getPlayerManager().getPlayer(id);
-                if (player != null) {
-                    holdPlayer(player);
-                    sendDuelState(player, true, false, iphoneHealth, samsungHealth,
-                        "Телефоны обмениваются ударами!");
+            if (server.getTicks() >= nextDuelAttackAt) {
+                boolean iphoneHit = strikePhoneFighter(iphone, samsung, schoolWorld);
+                boolean samsungHit = strikePhoneFighter(samsung, iphone, schoolWorld);
+                nextDuelAttackAt = server.getTicks() + 20L;
+                if (iphoneHit || samsungHit) {
+                    int iphoneHealth = phoneHealthPercent(iphone);
+                    int samsungHealth = phoneHealthPercent(samsung);
+                    if (iphoneBossBar != null) iphoneBossBar.setPercent(iphoneHealth / 100.0F);
+                    if (samsungBossBar != null) samsungBossBar.setPercent(samsungHealth / 100.0F);
+                    for (UUID id : PARTICIPANTS) {
+                        ServerPlayerEntity player = server.getPlayerManager().getPlayer(id);
+                        if (player != null) {
+                            holdPlayer(player);
+                            sendDuelState(player, true, false, iphoneHealth, samsungHealth,
+                                "Телефоны обмениваются ударами!");
+                        }
+                    }
                 }
             }
         }
@@ -524,6 +524,32 @@ public final class RoofEventSystem {
         }
     }
 
+    private static void movePhoneFighterToward(VillagerEntity fighter, VillagerEntity target) {
+        double dx = target.getX() - fighter.getX();
+        double dz = target.getZ() - fighter.getZ();
+        double distance = Math.sqrt(dx * dx + dz * dz);
+        if (distance <= 2.0) {
+            fighter.setVelocity(0.0, fighter.getVelocity().y, 0.0);
+        } else {
+            double speed = 0.14;
+            fighter.setVelocity(dx / distance * speed, fighter.getVelocity().y, dz / distance * speed);
+        }
+        fighter.velocityModified = true;
+    }
+
+    private static boolean strikePhoneFighter(VillagerEntity attacker, VillagerEntity target,
+                                               ServerWorld world) {
+        if (!attacker.isAlive() || !target.isAlive()) return false;
+        double dx = target.getX() - attacker.getX();
+        double dz = target.getZ() - attacker.getZ();
+        if (dx * dx + dz * dz > 4.0) return false;
+        attacker.swingHand(Hand.MAIN_HAND);
+        target.setInvulnerable(false);
+        boolean hit = target.damage(world.getDamageSources().mobAttack(attacker), 1.0F);
+        target.setInvulnerable(true);
+        return hit;
+    }
+
     private static boolean spawnPhoneFighters(MinecraftServer server, ServerWorld world, BlockPos roof) {
         removePhoneFighters(server);
         VillagerEntity iphone = EntityType.VILLAGER.create(world);
@@ -535,9 +561,9 @@ public final class RoofEventSystem {
         }
 
         configurePhoneFighter(iphone, "iPhone 17",
-            roof.getX() - 0.8, roof.getY() + 0.2, roof.getZ() + 0.5, -90.0F);
+            roof.getX() - 3.5, roof.getY() + 0.2, roof.getZ() + 0.5, -90.0F);
         configurePhoneFighter(samsung, "Samsung Galaxy S7 Edge Olympic Games Limited Edition",
-            roof.getX() + 0.8, roof.getY() + 0.2, roof.getZ() + 0.5, 90.0F);
+            roof.getX() + 3.5, roof.getY() + 0.2, roof.getZ() + 0.5, 90.0F);
         if (!world.spawnEntity(iphone) || !world.spawnEntity(samsung)) {
             iphone.discard();
             samsung.discard();
