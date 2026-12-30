@@ -2,10 +2,18 @@
   "required": true,
   "package": "com.spilmpns.outcast.client.mixin",
   "compatibilityLevel": "JAVA_21",
+  "refmap": "client-outcast-refmap.json",
   "client": [
     "BipedCurlPoseMixin",
     "PlayerCurlPoseMixin",
-    "KeyboardInputLockMixin"
+    "PlayerCurlCameraMixin",
+    "PlayerCurlSidewaysMixin",
+    "PlayerCurlWorldRollMixin",
+    "KeyboardInputLockMixin",
+    "HumiliationAuraLayerMixin",
+    "MobNpcRendererMixin",
+    "EntityRendererTextureInvoker",
+    "PhotoPlayerVisibilityMixin"
   ],
   "injectors": {
     "defaultRequire": 1

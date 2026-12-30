@@ -1,0 +1,19 @@
+{
+  "required": true,
+  "package": "com.spilmpns.outcast.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "DamageTrackerDeathMessageMixin",
+    "PhoneDropProtectionMixin",
+    "PhoneSelectedDropMixin",
+    "PhoneInventoryDeathMixin",
+    "PhoneRespawnMixin",
+    "PhoneSlotProtectionMixin",
+    "PlayerMobDamageImmunityMixin",
+    "PlayerComfortRestrictionMixin",
+    "PlayerSleepRestrictionMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

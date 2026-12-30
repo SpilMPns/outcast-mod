@@ -7,6 +7,7 @@ import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.registry.tag.BlockTags;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.ActionResult;
@@ -33,6 +34,29 @@ public final class TheftSystem {
     private static final long KNOCKDOWN_DURATION = 30L;
 
     private TheftSystem() {}
+
+    /** Clears transient state when the owning server stops. */
+    public static void reset(MinecraftServer server) {
+        for (Map.Entry<UUID, TargetChest> entry : ACTIVE_THIEVES.entrySet()) {
+            for (ServerWorld world : server.getWorlds()) {
+                if (world.getEntity(entry.getKey()) instanceof MobEntity mob) {
+                    mob.getNavigation().stop();
+                    mob.setTarget(null);
+                    break;
+                }
+            }
+        }
+        for (Map.Entry<UUID, KnockdownState> entry : KNOCKDOWN_UNTIL.entrySet()) {
+            ServerPlayerEntity player = server.getPlayerManager().getPlayer(entry.getKey());
+            if (player != null) {
+                player.setSwimming(entry.getValue().wasSwimming() && player.isTouchingWater());
+            }
+        }
+        PENDING.clear();
+        ACTIVE_THIEVES.clear();
+        NEXT_THEFT.clear();
+        KNOCKDOWN_UNTIL.clear();
+    }
 
     public static ActionResult onUseBlock(PlayerEntity player, World world, Hand hand,
                                           net.minecraft.util.hit.BlockHitResult hit) {
@@ -65,10 +89,15 @@ public final class TheftSystem {
         return ActionResult.PASS;
     }
 
+    public static boolean isKnockedDown(ServerPlayerEntity player) {
+        return KNOCKDOWN_UNTIL.containsKey(player.getUuid());
+    }
+
     public static boolean stealInventoryItem(ServerPlayerEntity player, MobEntity bully) {
         List<Integer> occupied = new ArrayList<>();
         for (int slot = 0; slot < Math.min(36, player.getInventory().size()); slot++) {
-            if (!player.getInventory().getStack(slot).isEmpty()) occupied.add(slot);
+            ItemStack candidate = player.getInventory().getStack(slot);
+            if (!candidate.isEmpty() && !candidate.isOf(ModItems.PHONE)) occupied.add(slot);
         }
         if (occupied.isEmpty()) return false;
 
@@ -98,6 +127,13 @@ public final class TheftSystem {
             "Тебя сбили с ног и стащили предмет из инвентаря!"
         ).formatted(net.minecraft.util.Formatting.DARK_RED, net.minecraft.util.Formatting.BOLD), false);
         return true;
+    }
+
+    public static void clearPlayerEffects(ServerPlayerEntity player) {
+        KnockdownState state = KNOCKDOWN_UNTIL.remove(player.getUuid());
+        if (state != null) {
+            player.setSwimming(state.wasSwimming() && player.isTouchingWater());
+        }
     }
 
     public static void onBlockBroken(ServerWorld world, BlockPos pos) {
@@ -137,7 +173,18 @@ public final class TheftSystem {
         if (now % 20L != 0L) return;
 
         ChestOwnershipState ownership = ChestOwnershipState.get(world);
-        for (BlockPos pos : ownership.getOwnedChests().keySet()) {
+        for (Map.Entry<BlockPos, UUID> owned : ownership.getOwnedChests().entrySet()) {
+            BlockPos pos = owned.getKey();
+            ServerPlayerEntity owner = world.getServer().getPlayerManager().getPlayer(owned.getValue());
+            if (owner == null || RoofEventSystem.isVanillaPlayer(owner) || RoofEventSystem.isLockedOnRoof(owner)) {
+                ACTIVE_THIEVES.entrySet().removeIf(entry -> {
+                    if (!entry.getValue().pos.equals(pos)) return false;
+                    var thief = world.getEntity(entry.getKey());
+                    if (thief instanceof MobEntity mob) mob.getNavigation().stop();
+                    return true;
+                });
+                continue;
+            }
             if (!isChest(world, pos)) {
                 ownership.remove(pos);
                 continue;

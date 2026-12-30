@@ -33,6 +33,21 @@ public final class VillageOutrageSystem {
 
     private VillageOutrageSystem() {}
 
+    /** Drops server-scoped pursuit state before another world is loaded. */
+    public static void reset(MinecraftServer server) {
+        for (Punishment punishment : ACTIVE.values()) {
+            for (ServerWorld world : server.getWorlds()) {
+                for (UUID villagerId : punishment.residents) {
+                    if (world.getEntity(villagerId) instanceof VillagerEntity villager) {
+                        villager.getNavigation().stop();
+                        villager.setTarget(null);
+                    }
+                }
+            }
+        }
+        ACTIVE.clear();
+    }
+
     public static boolean isVillageArea(ServerWorld world, BlockPos pos) {
         return !findResidents(world, pos).isEmpty();
     }
@@ -116,8 +131,35 @@ public final class VillageOutrageSystem {
         return ACTIVE.containsKey(playerId);
     }
 
-    public static void clear(UUID playerId) {
-        ACTIVE.remove(playerId);
+    public static void clear(ServerPlayerEntity player) {
+        Punishment punishment = ACTIVE.remove(player.getUuid());
+        if (punishment == null || player.getServer() == null) return;
+
+        releaseResidents(player.getServer(), punishment, player.getUuid());
+    }
+
+    private static void releaseResidents(MinecraftServer server, Punishment punishment, UUID playerId) {
+        // A resident may be referenced by another player's active punishment.
+        // Release only villagers no longer owned by any remaining session, and
+        // only clear a target that still points at the player being released.
+        for (ServerWorld world : server.getWorlds()) {
+            for (UUID villagerId : punishment.residents) {
+                if (isResidentInUse(villagerId)) continue;
+                if (world.getEntity(villagerId) instanceof VillagerEntity villager
+                        && villager.getTarget() != null
+                        && villager.getTarget().getUuid().equals(playerId)) {
+                    villager.getNavigation().stop();
+                    villager.setTarget(null);
+                }
+            }
+        }
+    }
+
+    private static boolean isResidentInUse(UUID villagerId) {
+        for (Punishment active : ACTIVE.values()) {
+            if (active.residents.contains(villagerId)) return true;
+        }
+        return false;
     }
 
     public static void tick(MinecraftServer server) {
@@ -136,6 +178,7 @@ public final class VillageOutrageSystem {
                     ), false);
                 }
                 iterator.remove();
+                releaseResidents(server, punishment, entry.getKey());
                 continue;
             }
 
@@ -175,16 +218,29 @@ public final class VillageOutrageSystem {
 
         if (ACTIVE.containsKey(playerId)) return;
 
+        // A villager can only belong to one active punishment at a time.
+        // Otherwise two players in the same village compete for the same NPC
+        // navigation target and one player's cleanup can break the other's event.
+        List<VillagerEntity> availableResidents = residents.stream()
+            .filter(villager -> !isResidentInUse(villager.getUuid()))
+            .toList();
+        if (availableResidents.isEmpty()) {
+            player.sendMessage(net.minecraft.text.Text.literal(
+                "Жители уже заняты другим разбирательством. Попробуй позже."
+            ), false);
+            return;
+        }
+
         double centerX = 0.0;
         double centerZ = 0.0;
         List<UUID> residentIds = new ArrayList<>();
-        for (VillagerEntity villager : residents) {
+        for (VillagerEntity villager : availableResidents) {
             centerX += villager.getX();
             centerZ += villager.getZ();
             residentIds.add(villager.getUuid());
         }
-        centerX /= residents.size();
-        centerZ /= residents.size();
+        centerX /= availableResidents.size();
+        centerZ /= availableResidents.size();
 
         BlockPos safePos = findOpenVillagePosition(world, centerX, centerZ);
         player.requestTeleport(safePos.getX() + 0.5, safePos.getY(), safePos.getZ() + 0.5);
