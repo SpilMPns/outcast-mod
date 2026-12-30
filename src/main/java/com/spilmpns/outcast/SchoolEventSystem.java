@@ -5,6 +5,7 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.block.DoorBlock;
+import net.minecraft.block.StairsBlock;
 import net.minecraft.block.enums.DoubleBlockHalf;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.mob.MobEntity;
@@ -19,6 +20,7 @@ import net.minecraft.sound.SoundCategory;
 import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Vec3d;
 
@@ -37,7 +39,7 @@ import java.util.UUID;
 public final class SchoolEventSystem {
     private static final long AUTO_START = 20L * 60L * 20L;
     private static final long LESSON_LENGTH = 3_600L;
-    private static final String SCHOOL_TAG = "outcast_school;";
+    private static final String SCHOOL_TAG = "outcast_school_v2;";
     private static final String LESSON_MARKER = "outcast_school_lesson_done";
     private static final String[] LESSON_LINES = {
         "Сегодня разбираем, как толпа превращает обычную ошибку в повод для травли.",
@@ -343,7 +345,16 @@ public final class SchoolEventSystem {
             dz = (long) level.getZ() - spawn.getZ();
             if (dx * dx + dz * dz < 28L * 28L) return false;
         }
-        origin = level.toImmutable();
+        // Raise the entire campus above the highest terrain point in its footprint.
+        // This prevents hills and trees from intersecting the floors and rooms.
+        int highestGround = level.getY();
+        for (int x = -19; x <= 19; x += 2) for (int z = -17; z <= 33; z += 2) {
+            BlockPos surface = world.getTopPosition(net.minecraft.world.Heightmap.Type.MOTION_BLOCKING_NO_LEAVES,
+                level.add(x, 0, z)).down();
+            if (world.getBlockState(surface).isSolidBlock(world, surface)
+                    && world.getFluidState(surface).isEmpty()) highestGround = Math.max(highestGround, surface.getY());
+        }
+        origin = new BlockPos(level.getX(), highestGround + 1, level.getZ());
         schoolWorld = world;
         buildShellAndFloors(world, origin);
         buildRoomsAndDetails(world, origin);
@@ -356,131 +367,185 @@ public final class SchoolEventSystem {
     }
 
     private static BlockPos findLevelGround(ServerWorld world, BlockPos around) {
-        // Prefer a naturally flat site, but remember the nearest dry solid surface as
-        // a fallback. The school builds its own continuous floor/platform, so requiring
-        // a naturally flat 35x29 clearing can otherwise prevent the school from ever
-        // appearing in forests, hills, and most normal survival terrain.
-        BlockPos fallback = null;
-        for (int r = 0; r <= 48; r += 4) {
-            for (int dx = -r; dx <= r; dx += 4) for (int dz = -r; dz <= r; dz += 4) {
+        // Select a dry location near spawn. The final school platform is levelled by
+        // the generator, so natural terrain does not need to be perfectly flat.
+        BlockPos best = null;
+        int bestScore = Integer.MAX_VALUE;
+        for (int r = 0; r <= 48; r += 8) {
+            for (int dx = -r; dx <= r; dx += 8) for (int dz = -r; dz <= r; dz += 8) {
                 BlockPos top = world.getTopPosition(net.minecraft.world.Heightmap.Type.MOTION_BLOCKING_NO_LEAVES,
                     around.add(dx, 0, dz));
                 BlockPos floor = top.down();
                 if (!world.getBlockState(floor).isSolidBlock(world, floor)
                         || !world.getFluidState(floor).isEmpty()) continue;
-                if (fallback == null) fallback = floor.toImmutable();
-                boolean flat = true;
-                for (int x = -17; x <= 17 && flat; x += 2) for (int z = -14; z <= 14; z += 2) {
-                    BlockPos p = world.getTopPosition(net.minecraft.world.Heightmap.Type.MOTION_BLOCKING_NO_LEAVES,
-                        floor.add(x, 0, z)).down();
-                    if (p.getY() != floor.getY() || !world.getFluidState(p).isEmpty()) {
-                        flat = false; break;
-                    }
-                }
-                if (flat) return floor;
+                int score = Math.abs(dx) + Math.abs(dz);
+                if (score < bestScore) { best = floor.toImmutable(); bestScore = score; }
             }
         }
-        return fallback;
+        return best;
     }
 
     private static void buildShellAndFloors(ServerWorld w, BlockPos o) {
-        // Clear the interior volume first so the rooms are not obstructed by trees or terrain.
-        for (int x = -17; x <= 17; x++) for (int z = -14; z <= 14; z++)
-            for (int y = 1; y <= 19; y++) w.setBlockState(o.add(x, y, z), Blocks.AIR.getDefaultState(), 3);
-        // Footprint 35x29, three storeys, five blocks clear height per storey.
-        for (int y : new int[]{0, 6, 12, 18}) {
-            for (int x = -17; x <= 17; x++) for (int z = -14; z <= 14; z++)
-                w.setBlockState(o.add(x, y, z), y == 0 ? Blocks.POLISHED_ANDESITE.getDefaultState()
-                    : Blocks.SMOOTH_STONE.getDefaultState(), 3);
+        // Clear the complete building volume so no terrain or trees remain inside it.
+        for (int x = -19; x <= 19; x++) for (int z = -16; z <= 16; z++)
+            for (int y = 1; y <= 21; y++) w.setBlockState(o.add(x, y, z), Blocks.AIR.getDefaultState(), 3);
+
+        // Raised, level foundation with light-coloured floors on all three storeys.
+        for (int x = -18; x <= 18; x++) for (int z = -15; z <= 15; z++) {
+            w.setBlockState(o.add(x, 0, z), Blocks.SMOOTH_QUARTZ.getDefaultState(), 3);
+            w.setBlockState(o.add(x, -1, z), Blocks.QUARTZ_BLOCK.getDefaultState(), 3);
         }
+        for (int y : new int[]{6, 12, 18}) {
+            for (int x = -17; x <= 17; x++) for (int z = -14; z <= 14; z++)
+                w.setBlockState(o.add(x, y, z), Blocks.SMOOTH_QUARTZ.getDefaultState(), 3);
+        }
+
+        // Bright exterior: white concrete, smooth quartz and broad glass windows.
         for (int floor = 0; floor < 3; floor++) {
             int y = floor * 6;
             for (int x = -17; x <= 17; x++) for (int z : new int[]{-14, 14}) {
-                w.setBlockState(o.add(x, y + 1, z), Blocks.BRICKS.getDefaultState(), 3);
-                w.setBlockState(o.add(x, y + 2, z), Blocks.BRICKS.getDefaultState(), 3);
-                w.setBlockState(o.add(x, y + 3, z), Blocks.GLASS_PANE.getDefaultState(), 3);
-                w.setBlockState(o.add(x, y + 4, z), Blocks.GLASS_PANE.getDefaultState(), 3);
-                w.setBlockState(o.add(x, y + 5, z), Blocks.BRICKS.getDefaultState(), 3);
+                for (int h = 1; h <= 5; h++) {
+                    boolean window = h == 2 || h == 3 || h == 4;
+                    w.setBlockState(o.add(x, y + h, z),
+                        window ? Blocks.GLASS_PANE.getDefaultState() : Blocks.WHITE_CONCRETE.getDefaultState(), 3);
+                }
             }
             for (int z = -14; z <= 14; z++) for (int x : new int[]{-17, 17}) {
-                w.setBlockState(o.add(x, y + 1, z), Blocks.BRICKS.getDefaultState(), 3);
-                w.setBlockState(o.add(x, y + 2, z), Blocks.GLASS_PANE.getDefaultState(), 3);
-                w.setBlockState(o.add(x, y + 3, z), Blocks.GLASS_PANE.getDefaultState(), 3);
-                w.setBlockState(o.add(x, y + 4, z), Blocks.BRICKS.getDefaultState(), 3);
-                w.setBlockState(o.add(x, y + 5, z), Blocks.BRICKS.getDefaultState(), 3);
-            }
-            // Corridor partitions and classroom doors.
-            for (int z = -12; z <= 12; z++) {
-                if (Math.abs(z) == 5) continue;
-                w.setBlockState(o.add(0, y + 1, z), Blocks.WHITE_CONCRETE.getDefaultState(), 3);
-                w.setBlockState(o.add(0, y + 2, z), Blocks.WHITE_CONCRETE.getDefaultState(), 3);
-                w.setBlockState(o.add(0, y + 3, z), Blocks.WHITE_CONCRETE.getDefaultState(), 3);
-            }
-            for (int x : new int[]{-11, -5, 5, 11}) {
-                for (int z = -12; z <= 12; z++) {
-                    if (z >= -2 && z <= 2) continue;
-                    w.setBlockState(o.add(x, y + 1, z), Blocks.WHITE_CONCRETE.getDefaultState(), 3);
-                    w.setBlockState(o.add(x, y + 2, z), Blocks.WHITE_CONCRETE.getDefaultState(), 3);
-                    w.setBlockState(o.add(x, y + 3, z), Blocks.WHITE_CONCRETE.getDefaultState(), 3);
+                for (int h = 1; h <= 5; h++) {
+                    boolean window = h == 2 || h == 3 || h == 4;
+                    w.setBlockState(o.add(x, y + h, z),
+                        window ? Blocks.GLASS_PANE.getDefaultState() : Blocks.WHITE_CONCRETE.getDefaultState(), 3);
                 }
             }
         }
-        // Grand entrance, double doors, canopy and front steps.
+
+        // Main entrance: keep a two-block-wide, unobstructed passage through the wall.
         for (int x = -4; x <= 4; x++) {
-            w.setBlockState(o.add(x, 1, -14), Blocks.SMOOTH_QUARTZ.getDefaultState(), 3);
-            w.setBlockState(o.add(x, 2, -15), Blocks.SMOOTH_QUARTZ_SLAB.getDefaultState(), 3);
+            if (x != -1 && x != 0) {
+                w.setBlockState(o.add(x, 1, -14), Blocks.SMOOTH_QUARTZ.getDefaultState(), 3);
+                w.setBlockState(o.add(x, 2, -14), Blocks.SMOOTH_QUARTZ.getDefaultState(), 3);
+            }
         }
         w.setBlockState(o.add(-1, 1, -14), Blocks.OAK_DOOR.getDefaultState(), 3);
-        w.setBlockState(o.add(-1, 2, -14), Blocks.OAK_DOOR.getDefaultState().with(DoorBlock.HALF, DoubleBlockHalf.UPPER), 3);
+        w.setBlockState(o.add(-1, 2, -14),
+            Blocks.OAK_DOOR.getDefaultState().with(DoorBlock.HALF, DoubleBlockHalf.UPPER), 3);
         w.setBlockState(o.add(0, 1, -14), Blocks.OAK_DOOR.getDefaultState(), 3);
-        w.setBlockState(o.add(0, 2, -14), Blocks.OAK_DOOR.getDefaultState().with(DoorBlock.HALF, DoubleBlockHalf.UPPER), 3);
-        for (int step = 1; step <= 3; step++) for (int x = -3; x <= 3; x++)
-            w.setBlockState(o.add(x, 0, -14 - step), Blocks.STONE_BRICK_STAIRS.getDefaultState(), 3);
+        w.setBlockState(o.add(0, 2, -14),
+            Blocks.OAK_DOOR.getDefaultState().with(DoorBlock.HALF, DoubleBlockHalf.UPPER), 3);
+        // Canopy is three blocks above the doorway and does not obstruct the entrance.
+        for (int x = -3; x <= 2; x++)
+            w.setBlockState(o.add(x, 4, -15), Blocks.QUARTZ_SLAB.getDefaultState(), 3);
+        for (int step = 1; step <= 3; step++) for (int x = -3; x <= 3; x++) {
+            w.setBlockState(o.add(x, 0, -14 - step),
+                Blocks.QUARTZ_STAIRS.getDefaultState().with(StairsBlock.FACING, Direction.SOUTH), 3);
+        }
+
+        // Continuous U-shaped staircase: five walkable steps per storey, alternating
+        // direction at each landing, all the way from floor one to the roof.
+        for (int floor = 0; floor < 3; floor++) {
+            int y = floor * 6;
+            boolean east = floor % 2 == 0;
+            int laneZ = east ? 8 : 10;
+            for (int step = 0; step < 5; step++) {
+                int x = east ? -2 + step : 2 - step;
+                Direction facing = east ? Direction.EAST : Direction.WEST;
+                for (int dz = 0; dz <= 1; dz++) {
+                    w.setBlockState(o.add(x, y + step + 1, laneZ + dz),
+                        Blocks.QUARTZ_STAIRS.getDefaultState().with(StairsBlock.FACING, facing), 3);
+                }
+            }
+            // Clear headroom above the lower flight; the landing stays solid.
+            if (floor < 2) {
+                for (int x = -2; x <= 1; x++) for (int dz = 0; dz <= 1; dz++)
+                    w.setBlockState(o.add(x, y + 6, laneZ + dz), Blocks.AIR.getDefaultState(), 3);
+            }
+            int landingX = east ? 2 : -2;
+            for (int x = Math.min(landingX, landingX + (east ? 1 : -1));
+                 x <= Math.max(landingX, landingX + (east ? 1 : -1)); x++)
+                for (int z = 8; z <= 11; z++)
+                    w.setBlockState(o.add(x, y + 6, z), Blocks.SMOOTH_QUARTZ.getDefaultState(), 3);
+        }
+
+        // Roof safety wall and a clear exit from the final staircase.
+        for (int x = -16; x <= 16; x++) for (int z : new int[]{-13, 13})
+            w.setBlockState(o.add(x, 19, z), Blocks.GLASS_PANE.getDefaultState(), 3);
+        for (int z = -12; z <= 12; z++) for (int x : new int[]{-16, 16})
+            w.setBlockState(o.add(x, 19, z), Blocks.GLASS_PANE.getDefaultState(), 3);
+
+        // Invisible perimeter boundary around the campus.
+        for (int y = 0; y <= 4; y++) {
+            for (int x = -19; x <= 19; x++) {
+                w.setBlockState(o.add(x, y, -16), Blocks.BARRIER.getDefaultState(), 3);
+                w.setBlockState(o.add(x, y, 33), Blocks.BARRIER.getDefaultState(), 3);
+            }
+            for (int z = -16; z <= 33; z++) {
+                w.setBlockState(o.add(-19, y, z), Blocks.BARRIER.getDefaultState(), 3);
+                w.setBlockState(o.add(19, y, z), Blocks.BARRIER.getDefaultState(), 3);
+            }
+        }
     }
 
     private static void buildRoomsAndDetails(ServerWorld w, BlockPos o) {
+        // Four independent classrooms per floor, each a complete room with walls,
+        // a doorway to the central corridor, ceiling lights and classroom furniture.
         for (int floor = 0; floor < 3; floor++) {
             int y = floor * 6;
-            // Lockers, classroom desks, blackboards, lights and corridor benches.
-            for (int x : new int[]{-15, -14, 14, 15}) for (int z = -10; z <= 10; z += 2)
-                w.setBlockState(o.add(x, y + 1, z), Blocks.IRON_BLOCK.getDefaultState(), 3);
-            for (int x : new int[]{-13, -9, 7, 13}) for (int z : new int[]{-10, -6, 7, 11}) {
-                w.setBlockState(o.add(x, y + 1, z), Blocks.OAK_PLANKS.getDefaultState(), 3);
-                w.setBlockState(o.add(x, y + 2, z), Blocks.OAK_STAIRS.getDefaultState(), 3);
-            }
-            for (int x : new int[]{-15, -14, -13}) w.setBlockState(o.add(x, y + 3, -11), Blocks.BLACK_CONCRETE.getDefaultState(), 3);
-            // Bathrooms on the rear corner: stalls, sinks and water-free fixtures.
-            for (int x = 12; x <= 15; x++) for (int z = 9; z <= 12; z++) {
-                if (x == 12 || z == 9) w.setBlockState(o.add(x, y + 1, z), Blocks.WHITE_CONCRETE.getDefaultState(), 3);
-                if (x == 13 && z == 10) w.setBlockState(o.add(x, y + 1, z), Blocks.CAULDRON.getDefaultState(), 3);
-                if (x == 14 && z == 10) w.setBlockState(o.add(x, y + 1, z), Blocks.IRON_TRAPDOOR.getDefaultState(), 3);
-            }
-            // Stairwell with alternating landings.
-            for (int i = 0; i < 5; i++) {
-                w.setBlockState(o.add(-2 + i, y + 1 + i, 8), Blocks.STONE_BRICK_STAIRS.getDefaultState(), 3);
-                w.setBlockState(o.add(2 - i, y + 1 + i, 9), Blocks.STONE_BRICK_STAIRS.getDefaultState(), 3);
-            }
-            w.setBlockState(o.add(0, y + 4, 8), Blocks.LANTERN.getDefaultState(), 3);
-        }
-        for (int x = -5; x <= 5; x++) {
-            w.setBlockState(o.add(x, 1, -13), Blocks.SMOOTH_QUARTZ.getDefaultState(), 3);
-            w.setBlockState(o.add(x, 2, -13), Blocks.SMOOTH_QUARTZ.getDefaultState(), 3);
-        }
+            int[][] rooms = {
+                {-15, -3, -12, -1, -3, -2},
+                {3, 15, -12, -1, 3, -2},
+                {-15, -3, 1, 12, -3, 2},
+                {3, 15, 1, 12, 3, 2}
+            };
+            for (int[] room : rooms) {
+                int minX = room[0], maxX = room[1], minZ = room[2], maxZ = room[3];
+                int doorX = room[4], doorZ = room[5];
+                for (int x = minX; x <= maxX; x++) for (int z = minZ; z <= maxZ; z++) {
+                    boolean perimeter = x == minX || x == maxX || z == minZ || z == maxZ;
+                    if (perimeter) {
+                        for (int h = 1; h <= 4; h++) {
+                            boolean doorGap = x == doorX && z == doorZ && (h == 1 || h == 2);
+                            if (doorGap) continue;
+                            boolean window = (z == minZ || z == maxZ) && (h == 2 || h == 3);
+                            w.setBlockState(o.add(x, y + h, z),
+                                window ? Blocks.GLASS_PANE.getDefaultState() : Blocks.WHITE_CONCRETE.getDefaultState(), 3);
+                        }
+                    }
+                }
+                // Place a real two-block-high door facing into the room.
+                Direction doorFacing = doorX < 0 ? Direction.EAST : Direction.WEST;
+                BlockState lowerDoor = Blocks.OAK_DOOR.getDefaultState().with(DoorBlock.FACING, doorFacing);
+                w.setBlockState(o.add(doorX, y + 1, doorZ), lowerDoor, 3);
+                w.setBlockState(o.add(doorX, y + 2, doorZ),
+                    lowerDoor.with(DoorBlock.HALF, DoubleBlockHalf.UPPER), 3);
 
-        // Accessible flat roof: the final stair flight reaches a guarded roof hatch.
-        // The hatch is kept clear so players can step out of the stairwell onto the roof.
-        for (int x = -1; x <= 1; x++) for (int z = 7; z <= 10; z++) {
-            w.setBlockState(o.add(x, 18, z), Blocks.AIR.getDefaultState(), 3);
+                // Desks, chairs and blackboard, kept clear of the doorway.
+                for (int z = minZ + 3; z <= maxZ - 2; z += 3) {
+                    int deskX = doorX < 0 ? minX + 3 : maxX - 3;
+                    w.setBlockState(o.add(deskX, y + 1, z), Blocks.SMOOTH_QUARTZ.getDefaultState(), 3);
+                    w.setBlockState(o.add(deskX, y + 2, z), Blocks.OAK_TRAPDOOR.getDefaultState(), 3);
+                    w.setBlockState(o.add(deskX + (doorX < 0 ? 1 : -1), y + 1, z),
+                        Blocks.QUARTZ_STAIRS.getDefaultState(), 3);
+                }
+                for (int x = minX + 2; x <= maxX - 2; x++)
+                    w.setBlockState(o.add(x, y + 3, minZ + 1), Blocks.BLACK_CONCRETE.getDefaultState(), 3);
+
+                // Ceiling and bright lighting in every classroom.
+                for (int x = minX + 1; x < maxX; x++) for (int z = minZ + 1; z < maxZ; z++)
+                    w.setBlockState(o.add(x, y + 5, z), Blocks.SMOOTH_QUARTZ.getDefaultState(), 3);
+                w.setBlockState(o.add((minX + maxX) / 2, y + 4, (minZ + maxZ) / 2),
+                    Blocks.SEA_LANTERN.getDefaultState(), 3);
+                w.setBlockState(o.add(minX + 2, y + 4, minZ + 2), Blocks.SEA_LANTERN.getDefaultState(), 3);
+                w.setBlockState(o.add(maxX - 2, y + 4, maxZ - 2), Blocks.SEA_LANTERN.getDefaultState(), 3);
+            }
+
+            // Bright central corridor, lockers and ceiling lights.
+            for (int z = -12; z <= 12; z += 4) {
+                w.setBlockState(o.add(0, y + 1, z), Blocks.SMOOTH_QUARTZ.getDefaultState(), 3);
+                w.setBlockState(o.add(0, y + 2, z), Blocks.QUARTZ_SLAB.getDefaultState(), 3);
+                w.setBlockState(o.add(-2, y + 4, z), Blocks.SEA_LANTERN.getDefaultState(), 3);
+                w.setBlockState(o.add(2, y + 4, z), Blocks.SEA_LANTERN.getDefaultState(), 3);
+            }
         }
-        for (int x = -16; x <= 16; x++) {
-            w.setBlockState(o.add(x, 19, -13), Blocks.STONE_BRICK_WALL.getDefaultState(), 3);
-            w.setBlockState(o.add(x, 19, 13), Blocks.STONE_BRICK_WALL.getDefaultState(), 3);
-        }
-        for (int z = -12; z <= 12; z++) {
-            w.setBlockState(o.add(-16, 19, z), Blocks.STONE_BRICK_WALL.getDefaultState(), 3);
-            w.setBlockState(o.add(16, 19, z), Blocks.STONE_BRICK_WALL.getDefaultState(), 3);
-        }
-        w.setBlockState(o.add(0, 19, 8), Blocks.LANTERN.getDefaultState(), 3);
     }
 
     private static void chooseHiddenClass(ServerWorld w, BlockPos o) {
@@ -499,29 +564,22 @@ public final class SchoolEventSystem {
     }
 
     private static void buildPlayground(ServerWorld world, BlockPos o) {
-        // A small schoolyard playground behind the school, inside the protected campus.
+        // Level, light-coloured playground behind the school.
         for (int x = -8; x <= 8; x++) for (int z = 18; z <= 30; z++) {
-            world.setBlockState(o.add(x, 0, z), Blocks.GRASS_BLOCK.getDefaultState(), 3);
+            world.setBlockState(o.add(x, 0, z), Blocks.SMOOTH_QUARTZ.getDefaultState(), 3);
         }
         for (int x : new int[]{-6, 6}) {
-            world.setBlockState(o.add(x, 1, 21), Blocks.OAK_FENCE.getDefaultState(), 3);
-            world.setBlockState(o.add(x, 2, 21), Blocks.OAK_FENCE.getDefaultState(), 3);
-            world.setBlockState(o.add(x, 3, 21), Blocks.OAK_FENCE.getDefaultState(), 3);
-            world.setBlockState(o.add(x, 1, 27), Blocks.OAK_FENCE.getDefaultState(), 3);
-            world.setBlockState(o.add(x, 2, 27), Blocks.OAK_FENCE.getDefaultState(), 3);
-            world.setBlockState(o.add(x, 3, 27), Blocks.OAK_FENCE.getDefaultState(), 3);
+            world.setBlockState(o.add(x, 1, 21), Blocks.QUARTZ_PILLAR.getDefaultState(), 3);
+            world.setBlockState(o.add(x, 1, 27), Blocks.QUARTZ_PILLAR.getDefaultState(), 3);
         }
-        for (int z = 21; z <= 27; z++) {
-            world.setBlockState(o.add(-6, 4, z), Blocks.OAK_FENCE.getDefaultState(), 3);
-            world.setBlockState(o.add(6, 4, z), Blocks.OAK_FENCE.getDefaultState(), 3);
-        }
-        for (int x = -4; x <= 4; x++) {
-            world.setBlockState(o.add(x, 1, 24), Blocks.OAK_SLAB.getDefaultState(), 3);
-        }
-        world.setBlockState(o.add(-3, 1, 20), Blocks.OAK_FENCE.getDefaultState(), 3);
-        world.setBlockState(o.add(3, 1, 20), Blocks.OAK_FENCE.getDefaultState(), 3);
+        for (int x = -4; x <= 4; x++)
+            world.setBlockState(o.add(x, 1, 24), Blocks.QUARTZ_SLAB.getDefaultState(), 3);
+        world.setBlockState(o.add(-3, 1, 20), Blocks.QUARTZ_PILLAR.getDefaultState(), 3);
+        world.setBlockState(o.add(3, 1, 20), Blocks.QUARTZ_PILLAR.getDefaultState(), 3);
         world.setBlockState(o.add(-3, 2, 20), Blocks.CHAIN.getDefaultState(), 3);
         world.setBlockState(o.add(3, 2, 20), Blocks.CHAIN.getDefaultState(), 3);
+        for (int x = -7; x <= 7; x += 7) for (int z = 19; z <= 29; z += 5)
+            world.setBlockState(o.add(x, 4, z), Blocks.SEA_LANTERN.getDefaultState(), 3);
     }
 
     private static void spawnUncle(ServerWorld world, BlockPos o) {
