@@ -73,6 +73,21 @@ public final class NpcHumanoidAvatars {
         float headHeight = name.equals("Дядька") ? 9.0F : 8.0F;
         float bodyHeight = name.equals("Дядька") ? 13.0F : name.equals("Учительница Елена") ? 12.0F : 11.0F;
         cube(head, "head", 0, 0, -headWidth / 2, -8, -4, headWidth, headHeight, 8);
+
+        // The previous school model declared these parts but left them empty.
+        // Populate the complete player mesh so NPCs never render as detached heads.
+        if (name.equals("Дядька")) {
+            cube(body, "uncle_cloak_body", 0, 38, -5, 0, -3, 10, 13, 6);
+            cube(rightArm, "uncle_cloak_right", 0, 38, -4, -2, -2, 4, 13, 4);
+            cube(leftArm, "uncle_cloak_left", 0, 38, -4, -2, -2, 4, 13, 4);
+        } else {
+            cube(body, "school_body", 16, 16, -4, 0, -2, 8, 12, 4);
+            cube(rightArm, "school_right_arm", 40, 16, -2, -2, -2, 4, 12, 4);
+            cube(leftArm, "school_left_arm", 32, 48, -2, -2, -2, 4, 12, 4);
+        }
+        cube(rightLeg, "right_leg", 0, 16, -2, 0, -2, 4, 12, 4);
+        cube(leftLeg, "left_leg", 16, 48, -2, 0, -2, 4, 12, 4);
+
         if (name.equals("Дядька")) {
             // Wide brim and tall crown are part of the actual head geometry.
             cube(head, "hat_brim", 0, 38, -5, -9, -4, 10, 1, 8);
