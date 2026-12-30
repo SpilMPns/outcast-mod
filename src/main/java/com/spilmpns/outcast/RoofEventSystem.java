@@ -295,8 +295,22 @@ public final class RoofEventSystem {
         ServerWorld schoolWorld = SchoolEventSystem.getSchoolWorld();
         BlockPos roof = SchoolEventSystem.getRoofCenter();
         if (schoolWorld == null || roof == null || !spawnPhoneFighters(server, schoolWorld, roof)) {
-            OutcastMod.LOGGER.error("Could not spawn both phone fighters for the rooftop duel");
+            // Do not strand everyone on the roof if entity creation is rejected
+            // (for example, because the school world is temporarily unavailable).
+            // Continue through the normal draw and choice phases instead.
+            OutcastMod.LOGGER.error("Could not spawn both phone fighters for the rooftop duel; skipping to draw result");
             battleActive = false;
+            drawPhase = true;
+            drawEndsAt = server.getTicks() + 5L * 20L;
+            removePhoneFighters(server);
+            clearBossBars();
+            for (UUID id : PARTICIPANTS) {
+                ServerPlayerEntity player = server.getPlayerManager().getPlayer(id);
+                if (player == null) continue;
+                sendDuelState(player, false, true, 0, 0, "НИЧЬЯ!");
+                player.sendMessage(Text.literal("НИЧЬЯ!")
+                    .formatted(Formatting.GOLD, Formatting.BOLD), false);
+            }
             return;
         }
         // spawnPhoneFighters clears stale actors and their previous attack timer.
