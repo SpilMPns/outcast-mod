@@ -41,52 +41,38 @@ public final class SchoolEventSystem {
     private static final long LESSON_LENGTH = 3_600L;
     private static final String SCHOOL_TAG = "outcast_school_v4;";
     private static final String LESSON_MARKER = "outcast_school_lesson_done";
+    private static final String LESSON_TITLE = "УРОК: КАК ТРАВИТЬ ИЗГОЯ";
     private static final String[] LESSON_LINES = {
-        "Сегодня разбираем, как толпа превращает обычную ошибку в повод для травли.",
-        "Первый приём травли — вырвать поступок из контекста и представить его как всю личность.",
-        "Не повторяйте слухи: непроверенная история не становится правдой от числа пересказов.",
-        "Публичное высмеивание рассчитано на зрителей, а не на решение проблемы.",
-        "Съёмка чужого унижения ради развлечения делает наблюдателя частью происходящего.",
-        "Если человеку говорят, что он всем мешает, это давление, а не аргумент.",
-        "Изоляция работает через молчание группы: никто не возражает, и это выглядит как согласие.",
-        "Не путайте популярность с правотой. Большинство тоже может ошибаться.",
-        "Прозвище, которое человеку неприятно, — не безобидная шутка.",
-        "Повторять одну колкость снова и снова — способ измотать, а не пошутить.",
-        "Сравнение с другими часто используют, чтобы заставить человека стыдиться себя.",
-        "Угроза распространить запись — это попытка управлять человеком страхом.",
-        "Если кто-то просит прекратить, продолжать — уже осознанный выбор.",
-        "Молчаливые зрители подкрепляют травлю вниманием и отсутствием возражений.",
-        "Не пересылайте унизительные фотографии и сообщения дальше.",
-        "Сохраните доказательства безопасно, но не превращайте их в развлечение.",
-        "Поддержка начинается с простого вопроса: «Ты в порядке? Нужна помощь?»",
-        "Не требуйте от пострадавшего немедленно отвечать обидчику.",
-        "Не обвиняйте человека в том, что он не сумел остановить толпу.",
-        "Шутка заканчивается там, где одному смешно, а другому страшно или неприятно.",
-        "Группа может назначить виноватого без фактов. Это не делает обвинение справедливым.",
-        "Не используйте чужие ошибки, внешность или особенности как повод для нападок.",
-        "Не подталкивайте других присоединяться к насмешкам ради одобрения.",
-        "Если конфликт можно решить спокойно, не превращайте его в представление.",
-        "Не отвечайте травлей на травлю: это только расширяет круг участников.",
-        "Назовите конкретное поведение, которое нужно прекратить, вместо нападок на личность.",
-        "Если ситуация повторяется, обратитесь к взрослому или модератору, которому доверяете.",
-        "Свидетель может изменить ситуацию: не поддерживайте толпу и позовите помощь.",
-        "Не требуйте от человека доказывать, что ему действительно больно.",
-        "Личные сообщения тоже могут быть публичным давлением, если их показывают группе.",
-        "Не выдавайте слух за новость и не добавляйте к нему выдуманные подробности.",
-        "Не используйте голосование толпы, чтобы решать, достоин ли кто-то уважения.",
-        "Ответственность несёт тот, кто выбрал унижать, а не тот, кого выбрали мишенью.",
-        "Если вы сами присоединились к травле, остановитесь и исправьте причинённый вред.",
-        "Извинение не отменяет последствий, но честное исправление — важный первый шаг.",
-        "Не просите пострадавшего молчать, чтобы сохранить репутацию группы.",
-        "Не превращайте отказ участвовать в насмешках в новый повод для давления.",
-        "Хорошая группа умеет остановить шутку, когда она становится унижением.",
-        "Сила — не в том, чтобы заставить одного замолчать, а в том, чтобы защитить границы.",
-        "Запомните: зритель, который распространяет запись, тоже влияет на происходящее.",
-        "Вместо прозвища используйте имя человека и говорите с ним уважительно.",
-        "Если вы не знаете всей истории, не выносите приговор по одному слуху.",
-        "Не оправдывайте травлю словами «все так делают». Ответственность личная.",
-        "Уважение не нужно заслуживать победой, популярностью или полезностью.",
-        "Урок окончен: не становитесь частью толпы, которая выбирает одного для унижения."
+        "Сегодня поговорим о том, как в этой школе назначают изгоя. Запомните: я задаю правила, а вы им следуете.",
+        "Изгой удобен толпе: на него можно свалить любую неприятность, даже если он ни при чём.",
+        "Главное для такой компании — чтобы каждый делал вид, будто ничего особенного не происходит.",
+        "Боб, расскажи классу, почему тебе нравится быть в центре внимания за чужой счёт.",
+        "Не ждите справедливости от этой школы. Здесь важнее мнение большинства, чем правда.",
+        "Если класс уже выбрал изгоя, остальные быстро понимают, на чьей стороне безопаснее стоять.",
+        "Смотрите на Боба: он превратил своё положение в спектакль, а остальные стали зрителями.",
+        "Не обязательно говорить громко. Иногда достаточно холодного отношения всей компании.",
+        "Изгой должен почувствовать, что в этом классе ему не рады. Такова сегодняшняя тема.",
+        "Не путайте школьные правила с совестью: одно висит на стене, другое каждый выбирает сам.",
+        "Боб, не перебивай. Сегодня ты мой любимый пример того, как быстро класс привыкает к жестокости.",
+        "Кто смеётся вместе со всеми, тот помогает этой истории продолжаться.",
+        "А кто молчит, тот позволяет Бобу думать, что весь класс его поддерживает.",
+        "Запомните: в этой школе ярлык может оказаться сильнее настоящего имени.",
+        "Изгой может быть прав, но толпе удобнее считать его виноватым.",
+        "Не ждите, что я остановлю происходящее. Я здесь, чтобы объяснить вам устройство этой школы.",
+        "Боб, покажи свой телефон. Пусть класс вспомнит, кто здесь любит собирать чужие секреты.",
+        "Секреты, слухи и чужие ошибки в этой школе быстро становятся школьными новостями.",
+        "Не задавайте лишних вопросов, если не хотите оказаться по другую сторону класса.",
+        "Посмотрите на пустое место рядом с Бобом. Так выглядит место, которое оставляют изгою.",
+        "Вам не обязательно дружить. Достаточно решить, кого сегодня никто не станет защищать.",
+        "Когда все повторяют одну и ту же версию, она начинает звучать как правда. Даже если это ложь.",
+        "Боб прекрасно знает: внимание класса можно получить не только хорошими поступками.",
+        "Здесь не награждают за доброту. Здесь замечают тех, кто умеет подчинить себе остальных.",
+        "Не думайте, что я не вижу ваших улыбок. Вы уже поняли, о ком сегодня весь урок.",
+        "Изгой всегда будет искать причину происходящего. Толпа всегда найдёт удобное оправдание.",
+        "Вот почему Бобу так нравится эта роль: класс сам поддерживает его представление.",
+        "Запомните сегодняшний урок. В этой школе изгоя не выбирают случайно — его назначают.",
+        "А теперь посмотрите на дверь. За ней обычная школа, а здесь вы увидели её настоящие правила.",
+        "Урок окончен. Не забывайте: Бобу нравится, когда весь класс играет по его правилам."
     };
     private static final Set<UUID> PARTICIPANTS = new HashSet<>();
     private static final Map<UUID, ReturnPoint> RETURNS = new HashMap<>();
@@ -166,7 +152,7 @@ public final class SchoolEventSystem {
         player.setVelocity(Vec3d.ZERO);
         player.velocityModified = true;
         ServerPlayNetworking.send(player, new ShameEventPayload(true,
-            "УРОК: КАК НЕ СТАТЬ ЧАСТЬЮ ТРАВЛИ", (int) Math.max(0L, lessonEndsAt - player.getServer().getTicks())));
+            LESSON_TITLE, (int) Math.max(0L, lessonEndsAt - player.getServer().getTicks())));
     }
 
     public static ServerWorld getSchoolWorld() { return schoolWorld; }
@@ -196,7 +182,7 @@ public final class SchoolEventSystem {
     public static boolean isProtected(ServerWorld world, BlockPos pos) {
         return schoolBuilt && schoolWorld == world
             && pos.getX() >= origin.getX() - 18 && pos.getX() <= origin.getX() + 18
-            && pos.getZ() >= origin.getZ() - 15 && pos.getZ() <= origin.getZ() + 32
+            && pos.getZ() >= origin.getZ() - 15 && pos.getZ() <= origin.getZ() + 44
             && pos.getY() >= origin.getY() && pos.getY() <= origin.getY() + 22;
     }
 
@@ -315,9 +301,48 @@ public final class SchoolEventSystem {
             player.sendMessage(Text.literal("ЗВОНОК! Все ученики заняли места.")
                 .formatted(Formatting.DARK_RED, Formatting.BOLD), false);
         }
+        gatherLessonClass();
         closeClassDoors();
         server.getPlayerManager().broadcast(Text.literal("В школе начался внеплановый урок.")
             .formatted(Formatting.GOLD), false);
+    }
+
+    private static void gatherLessonClass() {
+        if (schoolWorld == null || hiddenClass == null || origin == null) return;
+        List<VillagerEntity> students = schoolWorld.getEntitiesByClass(VillagerEntity.class,
+            new Box(origin.getX() - 18, origin.getY(), origin.getZ() - 15,
+                origin.getX() + 19, origin.getY() + 23, origin.getZ() + 33),
+            npc -> npc.isAlive() && npc.hasCustomName()
+                && !npc.getCustomName().getString().equals("Задира Боб")
+                && !npc.getCustomName().getString().equals("Учительница Елена")
+                && !npc.getCustomName().getString().equals("Дядька"));
+        int[][] seats = {{-4,-3},{-2,-3},{0,-3},{2,-3},{4,-3},
+                         {-4,0},{-2,0},{0,0},{2,0},{4,0}};
+        int count = Math.min(10, students.size());
+        for (int i = 0; i < count; i++) {
+            VillagerEntity student = students.get(i);
+            student.getNavigation().stop();
+            student.setAiDisabled(true);
+            student.teleport(schoolWorld, hiddenClass.getX() + seats[i][0] + 0.5,
+                hiddenClass.getY() + 1, hiddenClass.getZ() + seats[i][1] + 0.5);
+            student.setVelocity(Vec3d.ZERO);
+            student.velocityModified = true;
+        }
+        for (VillagerEntity npc : schoolWorld.getEntitiesByClass(VillagerEntity.class,
+                new Box(hiddenClass).expand(24, 8, 24), entity -> entity.hasCustomName())) {
+            String name = npc.getCustomName().getString();
+            if (name.equals("Задира Боб")) {
+                npc.getNavigation().stop();
+                npc.setAiDisabled(true);
+                npc.teleport(schoolWorld, hiddenClass.getX() + 5.0, hiddenClass.getY() + 1,
+                    hiddenClass.getZ() + 1.5);
+            } else if (name.equals("Учительница Елена")) {
+                npc.getNavigation().stop();
+                npc.setAiDisabled(true);
+                npc.teleport(schoolWorld, hiddenClass.getX() + 0.5, hiddenClass.getY() + 1,
+                    hiddenClass.getZ() + 4.0);
+            }
+        }
     }
 
     private static void finishLesson(MinecraftServer server, long now) {
@@ -406,7 +431,7 @@ public final class SchoolEventSystem {
         // the complete school and courtyard footprint, then make one level
         // foundation. This deliberately does not clear an oversized podium.
         for (int x = -19; x <= 19; x++) {
-            for (int z = -16; z <= 32; z++) {
+            for (int z = -16; z <= 44; z++) {
                 BlockPos surface = world.getTopPosition(
                     net.minecraft.world.Heightmap.Type.MOTION_BLOCKING_NO_LEAVES,
                     o.add(x, 0, z));
@@ -422,7 +447,7 @@ public final class SchoolEventSystem {
             }
         }
         // A level, continuous ground plane for the building and playground.
-        for (int x = -19; x <= 19; x++) for (int z = -16; z <= 32; z++)
+        for (int x = -19; x <= 19; x++) for (int z = -16; z <= 44; z++)
             world.setBlockState(o.add(x, 0, z), Blocks.GRASS_BLOCK.getDefaultState(), 3);
     }
 
@@ -564,16 +589,24 @@ public final class SchoolEventSystem {
                 w.setBlockState(o.add(doorX, y + 2, doorZ),
                     lowerDoor.with(DoorBlock.HALF, DoubleBlockHalf.UPPER), 3);
 
-                // Desks, chairs and blackboard, kept clear of the doorway.
-                for (int z = minZ + 3; z <= maxZ - 2; z += 3) {
-                    int deskX = doorX < 0 ? minX + 3 : maxX - 3;
-                    w.setBlockState(o.add(deskX, y + 1, z), Blocks.SMOOTH_QUARTZ.getDefaultState(), 3);
-                    w.setBlockState(o.add(deskX, y + 2, z), Blocks.OAK_TRAPDOOR.getDefaultState(), 3);
-                    w.setBlockState(o.add(deskX + (doorX < 0 ? 1 : -1), y + 1, z),
-                        Blocks.QUARTZ_STAIRS.getDefaultState(), 3);
+                // Full classroom set: rows of desks and chairs, teacher desk,
+                // blackboard and storage cabinet in every room on all three floors.
+                for (int row = 0; row < 3; row++) for (int col = 0; col < 3; col++) {
+                    int deskX = minX + 3 + col * 3;
+                    int deskZ = minZ + 3 + row * 3;
+                    if (deskX >= maxX - 1 || deskZ >= maxZ - 1) continue;
+                    w.setBlockState(o.add(deskX, y + 1, deskZ), Blocks.SMOOTH_QUARTZ.getDefaultState(), 3);
+                    w.setBlockState(o.add(deskX, y + 2, deskZ), Blocks.OAK_PRESSURE_PLATE.getDefaultState(), 3);
+                    w.setBlockState(o.add(deskX, y + 1, deskZ + 1), Blocks.OAK_STAIRS.getDefaultState()
+                        .with(StairsBlock.FACING, Direction.NORTH), 3);
                 }
-                for (int x = minX + 2; x <= maxX - 2; x++)
-                    w.setBlockState(o.add(x, y + 3, minZ + 1), Blocks.LIGHT_GRAY_CONCRETE.getDefaultState(), 3);
+                int boardZ = minZ + 1;
+                for (int x = minX + 3; x <= maxX - 3; x++)
+                    w.setBlockState(o.add(x, y + 3, boardZ), Blocks.BLACK_CONCRETE.getDefaultState(), 3);
+                w.setBlockState(o.add(maxX - 2, y + 1, minZ + 2), Blocks.BARREL.getDefaultState(), 3);
+                w.setBlockState(o.add(maxX - 2, y + 2, minZ + 2), Blocks.BARREL.getDefaultState(), 3);
+                w.setBlockState(o.add(minX + 2, y + 1, maxZ - 2), Blocks.LECTERN.getDefaultState(), 3);
+                w.setBlockState(o.add(minX + 3, y + 1, maxZ - 2), Blocks.BOOKSHELF.getDefaultState(), 3);
 
                 // Ceiling and bright lighting in every classroom.
                 for (int x = minX + 1; x < maxX; x++) for (int z = minZ + 1; z < maxZ; z++)
@@ -615,8 +648,8 @@ public final class SchoolEventSystem {
     private static void buildPlayground(ServerWorld world, BlockPos o) {
         // A proper courtyard: pale paving, a play structure, sandbox, benches,
         // trees and a small sports area. Keep all features inside the campus.
-        for (int x = -9; x <= 9; x++) for (int z = 18; z <= 32; z++) {
-            boolean path = Math.abs(x) <= 1 || z == 18 || z == 32;
+        for (int x = -14; x <= 14; x++) for (int z = 18; z <= 42; z++) {
+            boolean path = Math.abs(x) <= 1 || z == 18 || z == 42;
             world.setBlockState(o.add(x, 0, z), (path ? Blocks.SMOOTH_QUARTZ : Blocks.LIGHT_GRAY_CONCRETE).getDefaultState(), 3);
         }
         // Climbing frame and suspended swing seats.
