@@ -3,7 +3,8 @@ package com.spilmpns.outcast;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
-import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;\nimport net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
 import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.fabricmc.fabric.api.event.player.UseEntityCallback;
@@ -416,7 +417,7 @@ public final class OutcastMod implements ModInitializer {
         }
         for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList()) {
             if (CURLED_PLAYERS.contains(player.getUuid())) {
-                player.setPose(EntityPose.STANDING);
+                player.setPose(CURL_ORIGINAL_POSES.getOrDefault(player.getUuid(), EntityPose.STANDING));
                 player.calculateDimensions();
             }
             ServerPlayNetworking.send(player, new HarassmentStatePayload(false, true));
