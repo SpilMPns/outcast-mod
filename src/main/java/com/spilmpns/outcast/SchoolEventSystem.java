@@ -39,7 +39,7 @@ import java.util.UUID;
 public final class SchoolEventSystem {
     private static final long AUTO_START = 20L * 60L * 20L;
     private static final long LESSON_LENGTH = 3_600L;
-    private static final String SCHOOL_TAG = "outcast_school_v3;";
+    private static final String SCHOOL_TAG = "outcast_school_v4;";
     private static final String LESSON_MARKER = "outcast_school_lesson_done";
     private static final String[] LESSON_LINES = {
         "Сегодня разбираем, как толпа превращает обычную ошибку в повод для травли.",
@@ -91,6 +91,9 @@ public final class SchoolEventSystem {
     private static final Set<UUID> PARTICIPANTS = new HashSet<>();
     private static final Map<UUID, ReturnPoint> RETURNS = new HashMap<>();
     private static final Map<UUID, NpcHome> NPC_HOMES = new HashMap<>();
+    private static final Map<UUID, Vec3d[]> STUDENT_ROUTES = new HashMap<>();
+    private static final Map<UUID, Integer> STUDENT_ROUTE_INDEX = new HashMap<>();
+    private static long nextStudentRouteAt;
     private static long nextNpcBoundaryCheckAt;
     private static ServerWorld schoolWorld;
     private static BlockPos origin;
@@ -125,6 +128,9 @@ public final class SchoolEventSystem {
             PARTICIPANTS.clear();
             RETURNS.clear();
             NPC_HOMES.clear();
+            STUDENT_ROUTES.clear();
+            STUDENT_ROUTE_INDEX.clear();
+            nextStudentRouteAt = 0L;
             nextNpcBoundaryCheckAt = 0L;
             nextUncleMouthSoundAt = 0L;
         });
@@ -207,6 +213,10 @@ public final class SchoolEventSystem {
         if (schoolBuilt && now >= nextNpcBoundaryCheckAt) {
             enforceNpcCampusBounds();
             nextNpcBoundaryCheckAt = now + 20L;
+        }
+        if (schoolBuilt && now >= nextStudentRouteAt) {
+            moveStudentsBetweenClassrooms();
+            nextStudentRouteAt = now + 100L;
         }
         // The 20-minute hidden-class fallback is independent of the 10-minute
         // plaza queue. Start on time; temporarily occupied players join after
@@ -506,17 +516,16 @@ public final class SchoolEventSystem {
         for (int z = -12; z <= 12; z++) for (int x : new int[]{-16, 16})
             w.setBlockState(o.add(x, 19, z), Blocks.GLASS_PANE.getDefaultState(), 3);
 
-        // Invisible perimeter boundary around the campus.
-        for (int y = 0; y <= 4; y++) {
-            for (int x = -19; x <= 19; x++) {
-                w.setBlockState(o.add(x, y, -16), Blocks.STRUCTURE_VOID.getDefaultState(), 3);
-                w.setBlockState(o.add(x, y, 33), Blocks.BARRIER.getDefaultState(), 3);
-            }
-            for (int z = -16; z <= 33; z++) {
-                w.setBlockState(o.add(-19, y, z), Blocks.BARRIER.getDefaultState(), 3);
-                w.setBlockState(o.add(19, y, z), Blocks.BARRIER.getDefaultState(), 3);
-            }
+        // No invisible perimeter blocks: the school grounds remain naturally walkable.
+
+        // Roof hatch: the final stair flight reaches a two-wide opening in the roof.
+        for (int x = -2; x <= 2; x++) for (int z = 8; z <= 11; z++) {
+            w.setBlockState(o.add(x, 18, z), Blocks.AIR.getDefaultState(), 3);
+            w.setBlockState(o.add(x, 19, z), Blocks.AIR.getDefaultState(), 3);
         }
+        for (int x = -3; x <= 3; x++) for (int z = 7; z <= 12; z++)
+            if (x == -3 || x == 3 || z == 7 || z == 12)
+                w.setBlockState(o.add(x, 19, z), Blocks.GLASS_PANE.getDefaultState(), 3);
     }
 
     private static void buildRoomsAndDetails(ServerWorld w, BlockPos o) {
@@ -601,22 +610,40 @@ public final class SchoolEventSystem {
     }
 
     private static void buildPlayground(ServerWorld world, BlockPos o) {
-        // Level, light-coloured playground behind the school.
-        for (int x = -8; x <= 8; x++) for (int z = 18; z <= 30; z++) {
-            world.setBlockState(o.add(x, 0, z), Blocks.SMOOTH_QUARTZ.getDefaultState(), 3);
+        // A proper courtyard: pale paving, a play structure, sandbox, benches,
+        // trees and a small sports area. Keep all features inside the campus.
+        for (int x = -9; x <= 9; x++) for (int z = 18; z <= 32; z++) {
+            boolean path = Math.abs(x) <= 1 || z == 18 || z == 32;
+            world.setBlockState(o.add(x, 0, z), (path ? Blocks.SMOOTH_QUARTZ : Blocks.LIGHT_GRAY_CONCRETE).getDefaultState(), 3);
         }
-        for (int x : new int[]{-6, 6}) {
-            world.setBlockState(o.add(x, 1, 21), Blocks.QUARTZ_PILLAR.getDefaultState(), 3);
-            world.setBlockState(o.add(x, 1, 27), Blocks.QUARTZ_PILLAR.getDefaultState(), 3);
+        // Climbing frame and suspended swing seats.
+        for (int x : new int[]{-6, 6}) for (int y = 1; y <= 3; y++)
+            world.setBlockState(o.add(x, y, 22), Blocks.QUARTZ_PILLAR.getDefaultState(), 3);
+        for (int x = -6; x <= 6; x++) world.setBlockState(o.add(x, 3, 22), Blocks.QUARTZ_SLAB.getDefaultState(), 3);
+        for (int x : new int[]{-3, 0, 3}) {
+            world.setBlockState(o.add(x, 2, 23), Blocks.CHAIN.getDefaultState(), 3);
+            world.setBlockState(o.add(x, 1, 23), Blocks.OAK_SLAB.getDefaultState(), 3);
         }
-        for (int x = -4; x <= 4; x++)
-            world.setBlockState(o.add(x, 1, 24), Blocks.QUARTZ_SLAB.getDefaultState(), 3);
-        world.setBlockState(o.add(-3, 1, 20), Blocks.QUARTZ_PILLAR.getDefaultState(), 3);
-        world.setBlockState(o.add(3, 1, 20), Blocks.QUARTZ_PILLAR.getDefaultState(), 3);
-        world.setBlockState(o.add(-3, 2, 20), Blocks.CHAIN.getDefaultState(), 3);
-        world.setBlockState(o.add(3, 2, 20), Blocks.CHAIN.getDefaultState(), 3);
-        for (int x = -7; x <= 7; x += 7) for (int z = 19; z <= 29; z += 5)
-            world.setBlockState(o.add(x, 4, z), Blocks.SEA_LANTERN.getDefaultState(), 3);
+        // Slide: raised platform with a descending stair run.
+        world.setBlockState(o.add(5, 2, 26), Blocks.SMOOTH_QUARTZ.getDefaultState(), 3);
+        world.setBlockState(o.add(5, 3, 26), Blocks.QUARTZ_SLAB.getDefaultState(), 3);
+        for (int step = 0; step < 3; step++)
+            world.setBlockState(o.add(5, 1, 27 + step), Blocks.QUARTZ_STAIRS.getDefaultState()
+                .with(StairsBlock.FACING, Direction.SOUTH), 3);
+        // Sandpit and benches.
+        for (int x = -4; x <= -1; x++) for (int z = 26; z <= 29; z++)
+            world.setBlockState(o.add(x, 1, z), Blocks.SAND.getDefaultState(), 3);
+        for (int x = -8; x <= -6; x++) world.setBlockState(o.add(x, 1, 30), Blocks.OAK_SLAB.getDefaultState(), 3);
+        for (int x = 2; x <= 4; x++) world.setBlockState(o.add(x, 1, 30), Blocks.OAK_SLAB.getDefaultState(), 3);
+        // Low decorative trees and planted greenery.
+        for (int[] p : new int[][]{{-8,20},{8,20},{-8,31},{8,31}}) {
+            world.setBlockState(o.add(p[0], 1, p[1]), Blocks.OAK_LOG.getDefaultState(), 3);
+            world.setBlockState(o.add(p[0], 2, p[1]), Blocks.OAK_LOG.getDefaultState(), 3);
+            for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++)
+                world.setBlockState(o.add(p[0] + dx, 3, p[1] + dz), Blocks.OAK_LEAVES.getDefaultState(), 3);
+        }
+        for (int x : new int[]{-7, 7}) for (int z : new int[]{24, 28})
+            world.setBlockState(o.add(x, 3, z), Blocks.SEA_LANTERN.getDefaultState(), 3);
     }
 
     private static void spawnUncle(ServerWorld world, BlockPos o) {
@@ -644,9 +671,14 @@ public final class SchoolEventSystem {
                 o.getZ() + z + 0.5, i * 43.0F, 0.0F);
             npc.setCustomName(Text.literal(names[i]));
             npc.setCustomNameVisible(true);
-            npc.setAiDisabled(true);
+            npc.setAiDisabled(false);
             world.spawnEntity(npc);
             registerNpc(npc);
+            STUDENT_ROUTES.put(npc.getUuid(), new Vec3d[]{
+                new Vec3d(o.getX() - 9.5, o.getY() + floor * 6 + 1, o.getZ() - 6.5),
+                new Vec3d(o.getX() + 9.5, o.getY() + floor * 6 + 1, o.getZ() + 6.5),
+                new Vec3d(o.getX(), o.getY() + floor * 6 + 1, o.getZ() - 5.5)
+            });
         }
         String[] classmates = {"Кирилл Егоров", "Алиса Павлова", "Никита Жуков", "Вера Смирнова"};
         int[][] seats = {{-1,-1},{1,-1},{-1,1},{1,1}};
@@ -657,9 +689,14 @@ public final class SchoolEventSystem {
                 hiddenClass.getY() + 1, hiddenClass.getZ() + seats[i][1] + 0.5, 180, 0);
             student.setCustomName(Text.literal(classmates[i]));
             student.setCustomNameVisible(true);
-            student.setAiDisabled(true);
+            student.setAiDisabled(false);
             world.spawnEntity(student);
             registerNpc(student);
+            STUDENT_ROUTES.put(student.getUuid(), new Vec3d[]{
+                new Vec3d(o.getX() - 9.5, o.getY() + 7, o.getZ() - 6.5),
+                new Vec3d(o.getX() + 9.5, o.getY() + 7, o.getZ() + 6.5),
+                new Vec3d(o.getX(), o.getY() + 7, o.getZ() - 5.5)
+            });
         }
         VillagerEntity bob = EntityType.VILLAGER.create(world);
         if (bob != null) {
@@ -726,7 +763,8 @@ public final class SchoolEventSystem {
         // current generator rebuild it at the same spawn-side location.
         for (ServerPlayerEntity p : server.getPlayerManager().getPlayerList()) {
             for (String tag : new HashSet<>(p.getCommandTags())) {
-                String legacyTag = tag.startsWith("outcast_school_v2;") ? "outcast_school_v2;"
+                String legacyTag = tag.startsWith("outcast_school_v3;") ? "outcast_school_v3;"
+                    : tag.startsWith("outcast_school_v2;") ? "outcast_school_v2;"
                     : tag.startsWith("outcast_school;") ? "outcast_school;" : null;
                 if (legacyTag != null) {
                     // Another online player may already carry the upgraded campus
@@ -779,11 +817,39 @@ public final class SchoolEventSystem {
                     schoolBuilt = true;
                     lessonStarted = w.getBlockState(hiddenClass.down()).isOf(Blocks.LODESTONE);
                     registerExistingSchoolNpcs();
+                    // Rebuild route data for already-generated student NPCs after restart.
+                    for (VillagerEntity npc : schoolWorld.getEntitiesByClass(VillagerEntity.class,
+                            new Box(origin.getX() - 16, origin.getY(), origin.getZ() - 14,
+                                origin.getX() + 17, origin.getY() + 20, origin.getZ() + 15),
+                            entity -> entity.hasCustomName() && !entity.getCustomName().getString().equals("Задира Боб")
+                                && !entity.getCustomName().getString().equals("Учительница Елена")) {
+                        npc.setAiDisabled(false);
+                        STUDENT_ROUTES.put(npc.getUuid(), new Vec3d[]{
+                            new Vec3d(origin.getX() - 9.5, npc.getY(), origin.getZ() - 6.5),
+                            new Vec3d(origin.getX() + 9.5, npc.getY(), origin.getZ() + 6.5),
+                            new Vec3d(origin.getX(), npc.getY(), origin.getZ() - 5.5)
+                        });
+                    }
                     return true;
                 } catch (RuntimeException ignored) { }
             }
         }
         return false;
+    }
+
+    private static void moveStudentsBetweenClassrooms() {
+        if (schoolWorld == null || origin == null) return;
+        for (Map.Entry<UUID, Vec3d[]> entry : new HashMap<>(STUDENT_ROUTES).entrySet()) {
+            net.minecraft.entity.Entity entity = schoolWorld.getEntity(entry.getKey());
+            if (!(entity instanceof VillagerEntity student) || !student.isAlive()) continue;
+            if (student.getNavigation().isIdle()) {
+                Vec3d[] route = entry.getValue();
+                int index = STUDENT_ROUTE_INDEX.getOrDefault(entry.getKey(), 0);
+                Vec3d target = route[index % route.length];
+                STUDENT_ROUTE_INDEX.put(entry.getKey(), (index + 1) % route.length);
+                student.getNavigation().startMovingTo(target.x, target.y, target.z, 0.65);
+            }
+        }
     }
 
     private static void registerNpc(VillagerEntity npc) {
