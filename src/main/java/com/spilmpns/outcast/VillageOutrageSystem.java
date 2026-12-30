@@ -116,8 +116,20 @@ public final class VillageOutrageSystem {
         return ACTIVE.containsKey(playerId);
     }
 
-    public static void clear(UUID playerId) {
-        ACTIVE.remove(playerId);
+    public static void clear(ServerPlayerEntity player) {
+        Punishment punishment = ACTIVE.remove(player.getUuid());
+        if (punishment == null || player.getServer() == null) return;
+
+        // Stop villagers already pursuing this player; removing only the map entry
+        // would leave their current navigation/target active after the choice.
+        for (ServerWorld world : player.getServer().getWorlds()) {
+            for (UUID villagerId : punishment.residents) {
+                if (world.getEntity(villagerId) instanceof VillagerEntity villager) {
+                    villager.getNavigation().stop();
+                    villager.setTarget(null);
+                }
+            }
+        }
     }
 
     public static void tick(MinecraftServer server) {
