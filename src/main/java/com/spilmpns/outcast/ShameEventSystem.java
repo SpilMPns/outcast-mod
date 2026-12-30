@@ -128,6 +128,22 @@ public final class ShameEventSystem {
         return activePlayer != null || queuePrepared;
     }
 
+    /** Starts the existing plaza sequence immediately for phone-based testing. */
+    public static void startTest(ServerPlayerEntity player) {
+        if (activePlayer != null || queuePrepared || RoofEventSystem.isEventActive()
+                || SchoolEventSystem.isLessonActive() || OutcastMod.hasActiveSession(player)
+                || OutcastMod.isCurled(player) || SchoolEventSystem.isLocked(player)) {
+            player.sendMessage(Text.literal("Сейчас нельзя запустить Площадь позора: другая сцена уже занята."), false); return;
+        }
+        if (arenaCenter == null && !createArenaNear(player)) return;
+        if (arenaWorld != player.getServerWorld()) {
+            player.sendMessage(Text.literal("Площадь позора уже привязана к другой локации."), false); return;
+        }
+        QUEUE.clear(); queuePrepared = false; queueIndex = 0;
+        QUEUED_OR_DONE.add(player.getUuid());
+        startFor(player, player.getServer().getOverworld().getTime());
+    }
+
     /** Prevents bystanders from changing the shared plaza while one player's private event is running. */
     public static boolean blocksNonParticipantInteraction(ServerPlayerEntity player, ServerWorld world, BlockPos pos) {
         return activePlayer != null && arenaWorld == world && arenaCenter != null

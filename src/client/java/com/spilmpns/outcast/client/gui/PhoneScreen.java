@@ -15,6 +15,7 @@ public final class PhoneScreen extends Screen {
     private static final int CARD_HEIGHT = 124, CARD_GAP = 7;
     private boolean showingNews;
     private boolean showingBob;
+    private boolean showingTests;
     private int scrollOffset;
     public PhoneScreen() { super(Text.literal("OUTCAST SOCIAL")); }
 
@@ -37,6 +38,7 @@ public final class PhoneScreen extends Screen {
         ctx.drawText(textRenderer,"●",x+w-23,y+12,0xFF65D68A,false);
         ctx.fill(x+12,y+27,x+w-12,y+28,0xFF303946);
         if (showingBob) renderBob(ctx,x,y,w,h);
+        else if (showingTests) renderTests(ctx,x,y,w,h,mouseX,mouseY);
         else if (!showingNews) renderHome(ctx,x,y,w,h,mouseX,mouseY);
         else renderFeed(ctx,x,y,w,h);
         rounded(ctx,width/2-17,y+h-11,34,3,2,0xFF9BA4AF);
@@ -45,6 +47,7 @@ public final class PhoneScreen extends Screen {
 
     private void renderHome(DrawContext c,int x,int y,int w,int h,int mx,int my) {
         c.drawText(textRenderer,"СОЦСЕТЬ МОБОВ",x+12,y+43,0xFF9AA7B7,false);
+        c.drawText(textRenderer,"ТЕСТЫ",x+w-48,y+43,ACCENT,false);
         drawWrapped(c,"Изгойская хроника — фото, обсуждения и новости.",x+12,y+61,w-24,11,0xFFFFFFFF,3);
         int tx=x+12, tw=w-24, th=OutcastClient.hasBobInvite()?62:88;
         int ty=OutcastClient.hasBobInvite()?y+80:y+(h-88)/2+8;
@@ -67,6 +70,17 @@ public final class PhoneScreen extends Screen {
             c.drawText(textRenderer,"Новое сообщение",tx+50,by+27,0xFFE6D9D9,false);
             c.drawText(textRenderer,"Открыть",tx+50,by+44,0xFFFFC5A8,false);
         }
+    }
+
+    private void renderTests(DrawContext c,int x,int y,int w,int h,int mx,int my) {
+        c.drawText(textRenderer,"‹",x+11,y+36,ACCENT,false);
+        c.drawText(textRenderer,"ТЕСТ СЦЕН",x+30,y+39,0xFFFFFFFF,false);
+        drawWrapped(c,"Запуск игровых событий вручную",x+12,y+61,w-24,11,0xFF9AA7B7,2);
+        String[] labels={"ПЛОЩАДЬ ПОЗОРА","УРОК","СЦЕНА НА КРЫШЕ"};
+        for(int i=0;i<3;i++){ int by=y+88+i*48; boolean hover=mx>=x+12&&mx<=x+w-12&&my>=by&&my<=by+38;
+            rounded(c,x+12,by,w-24,38,8,hover?0xFF344354:CARD);
+            c.drawCenteredTextWithShadow(textRenderer,Text.literal(labels[i]),x+w/2,by+14,0xFFFFD34D); }
+        c.drawCenteredTextWithShadow(textRenderer,Text.literal("Запуск на сервере"),x+w/2,y+h-30,0xFF7F8C9B);
     }
 
     private void renderBob(DrawContext c,int x,int y,int w,int h) {
@@ -160,6 +174,11 @@ public final class PhoneScreen extends Screen {
     public boolean mouseClicked(double mx,double my,int button) {
         if(button!=0)return super.mouseClicked(mx,my,button);
         int x=left(),y=top(),w=phoneWidth(),h=phoneHeight();
+        if (showingTests) {
+            if (mx>=x+7&&mx<=x+27&&my>=y+30&&my<=y+57) { showingTests=false; return true; }
+            for(int i=0;i<3;i++){ int by=y+88+i*48; if(mx>=x+12&&mx<=x+w-12&&my>=by&&my<=by+38){ OutcastClient.testScene(i); return true; } }
+            return true;
+        }
         if (showingBob) {
             if (mx>=x+7&&mx<=x+27&&my>=y+30&&my<=y+57) { showingBob=false; return true; }
             if (OutcastClient.isBobChoicePhase()) {
@@ -171,6 +190,7 @@ public final class PhoneScreen extends Screen {
         }
         if (OutcastClient.hasBobInvite() && mx>=x+12&&mx<=x+w-12&&my>=y+150&&my<=y+216) { showingBob=true; return true; }
         if(!showingNews){
+            if(mx>=x+w-66&&mx<=x+w-10&&my>=y+34&&my<=y+55){showingTests=true;return true;}
             int tx=x+12, tw=w-24, th=OutcastClient.hasBobInvite()?62:88;
             int ty=OutcastClient.hasBobInvite()?y+80:y+(h-88)/2+8;
             if(mx>=tx&&mx<=tx+tw&&my>=ty&&my<=ty+th){showingNews=true;scrollOffset=0;return true;}

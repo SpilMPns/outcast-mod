@@ -30,6 +30,7 @@ import com.spilmpns.outcast.ShameEventPayload;
 import com.spilmpns.outcast.BobInvitePayload;
 import com.spilmpns.outcast.PhoneChoicePayload;
 import com.spilmpns.outcast.PhoneDuelPayload;
+import com.spilmpns.outcast.TestScenePayload;
 import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.sound.AbstractSoundInstance;
@@ -93,6 +94,11 @@ public final class OutcastClient implements ClientModInitializer {
     public static boolean hasBobInvite() { return bobInviteAvailable; }
     public static boolean isBobChoicePhase() { return bobChoicePhase; }
     public static String getBobMessage() { return bobMessage; }
+    public static void testScene(int scene) {
+        if (scene >= TestScenePayload.SHAME && scene <= TestScenePayload.ROOF && ClientPlayNetworking.canSend(TestScenePayload.ID)) {
+            ClientPlayNetworking.send(new TestScenePayload(scene)); MinecraftClient.getInstance().setScreen(null);
+        }
+    }
     public static void chooseBobPhone(boolean choose) {
         if (ClientPlayNetworking.canSend(PhoneChoicePayload.ID)) {
             ClientPlayNetworking.send(new PhoneChoicePayload(choose));

@@ -804,6 +804,24 @@ public final class RoofEventSystem {
         return performanceActive || battleActive || drawPhase || choicePhase;
     }
 
+    /** Starts the same shared rooftop cutscene as the normal roof trigger. */
+    public static void startTestPerformance(ServerPlayerEntity requester) {
+        MinecraftServer server = requester.getServer();
+        ServerWorld world = SchoolEventSystem.getSchoolWorld();
+        BlockPos roof = SchoolEventSystem.getRoofCenter();
+        if (isEventActive() || world == null || roof == null) {
+            requester.sendMessage(Text.literal("Крыша недоступна или другая сцена уже запущена."), false); return;
+        }
+        if (SchoolEventSystem.isLessonActive() || ShameEventSystem.hasPendingOrActiveEvent()) {
+            requester.sendMessage(Text.literal("Сначала дождись завершения текущей сцены."), false); return;
+        }
+        inviteSent = true;
+        for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList())
+            if (!player.getCommandTags().contains(INVITE_TAG)) invite(player);
+        beginPerformance(server, world, roof, requester);
+        if (!performanceActive) requester.sendMessage(Text.literal("Сцена на крыше не стартовала: проверь Боба и состояние игроков."), false);
+    }
+
     public static boolean isEventParticipant(ServerPlayerEntity player) {
         return PARTICIPANTS.contains(player.getUuid()) && isEventActive();
     }

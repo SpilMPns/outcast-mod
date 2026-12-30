@@ -117,9 +117,18 @@ public final class OutcastMod implements ModInitializer {
         PayloadTypeRegistry.playS2C().register(BobInvitePayload.ID, BobInvitePayload.CODEC);
         PayloadTypeRegistry.playS2C().register(PhoneDuelPayload.ID, PhoneDuelPayload.CODEC);
         PayloadTypeRegistry.playC2S().register(PhoneChoicePayload.ID, PhoneChoicePayload.CODEC);
+        PayloadTypeRegistry.playC2S().register(TestScenePayload.ID, TestScenePayload.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(PhoneChoicePayload.ID, (payload, context) ->
             RoofEventSystem.choosePhone(context.player(), payload.chooseBobPhone())
         );
+        ServerPlayNetworking.registerGlobalReceiver(TestScenePayload.ID, (payload, context) -> {
+            switch (payload.scene()) {
+                case TestScenePayload.SHAME -> ShameEventSystem.startTest(context.player());
+                case TestScenePayload.LESSON -> SchoolEventSystem.startTestLesson(context.player());
+                case TestScenePayload.ROOF -> RoofEventSystem.startTestPerformance(context.player());
+                default -> context.player().sendMessage(Text.literal("Неизвестная тестовая сцена."), false);
+            }
+        });
         RoofEventSystem.register();
         ShameEventSystem.register();
         SchoolEventSystem.register();

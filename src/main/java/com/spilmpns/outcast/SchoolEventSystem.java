@@ -182,6 +182,20 @@ public final class SchoolEventSystem {
         return lessonActive;
     }
 
+    /** Replays the normal classroom scene on demand from the phone test menu. */
+    public static void startTestLesson(ServerPlayerEntity requester) {
+        MinecraftServer server = requester.getServer();
+        if (lessonActive || RoofEventSystem.isEventActive() || ShameEventSystem.hasPendingOrActiveEvent()) {
+            requester.sendMessage(Text.literal("Сейчас нельзя запустить урок: другая сцена ещё идёт."), false); return;
+        }
+        if (!schoolBuilt || schoolWorld == null || hiddenClass == null) {
+            requester.sendMessage(Text.literal("Школа ещё не построена. Подожди её генерации и повтори."), false); return;
+        }
+        lessonStarted = false;
+        startLesson(server, server.getTicks());
+        if (!lessonActive) requester.sendMessage(Text.literal("Не удалось запустить урок."), false);
+    }
+
     public static boolean isProtected(ServerWorld world, BlockPos pos) {
         return schoolBuilt && schoolWorld == world
             && pos.getX() >= origin.getX() - 18 && pos.getX() <= origin.getX() + 18
