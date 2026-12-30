@@ -80,6 +80,10 @@ public final class ShameEventSystem {
             && activePlayer != null && activePlayer.equals(player.getUuid());
     }
 
+    public static boolean hasPendingOrActiveEvent() {
+        return activePlayer != null || queuePrepared;
+    }
+
     /** Prevents bystanders from changing the shared plaza while one player's private event is running. */
     public static boolean blocksNonParticipantInteraction(ServerPlayerEntity player, ServerWorld world, BlockPos pos) {
         return activePlayer != null && arenaWorld == world && arenaCenter != null
@@ -136,7 +140,8 @@ public final class ShameEventSystem {
         }
 
         // Use persistent world age, not server uptime: restarts must not reset the ten-minute trigger.
-        // This plaza schedule is deliberately independent from the hidden-class lesson.
+        // Keep the lesson and plaza scenes mutually exclusive, without coupling their start timers.
+        if (SchoolEventSystem.isLessonActive()) return;
         if (!queuePrepared && server.getOverworld().getTime() >= DELAY) {
             List<ServerPlayerEntity> eligible = new ArrayList<>();
             for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList()) {
