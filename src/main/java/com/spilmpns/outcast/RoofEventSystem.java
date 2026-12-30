@@ -682,7 +682,6 @@ public final class RoofEventSystem {
         removePhoneFighters(server);
         choicePhase = true;
         if (choiceLeaderId == null && !PARTICIPANTS.isEmpty()) choiceLeaderId = PARTICIPANTS.iterator().next();
-        if (choiceLeaderId == null && !PARTICIPANTS.isEmpty()) choiceLeaderId = PARTICIPANTS.iterator().next();
         for (UUID id : PARTICIPANTS) {
             ServerPlayerEntity player = server.getPlayerManager().getPlayer(id);
             if (player == null) continue;
