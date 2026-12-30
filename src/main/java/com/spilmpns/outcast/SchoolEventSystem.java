@@ -20,6 +20,7 @@ import net.minecraft.sound.SoundEvents;
 import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Vec3d;
 
 import java.util.ArrayList;
@@ -89,7 +90,8 @@ public final class SchoolEventSystem {
     };
     private static final Set<UUID> PARTICIPANTS = new HashSet<>();
     private static final Map<UUID, ReturnPoint> RETURNS = new HashMap<>();
-    private static final List<UUID> NPCS = new ArrayList<>();
+    private static final Map<UUID, NpcHome> NPC_HOMES = new HashMap<>();
+    private static long nextNpcBoundaryCheckAt;
     private static ServerWorld schoolWorld;
     private static BlockPos origin;
     private static BlockPos hiddenClass;
@@ -118,7 +120,8 @@ public final class SchoolEventSystem {
             shameHoldUntil = 0L;
             nextBuildRetryAt = 0L;
             playerSeen = false;
-            NPCS.clear();
+            NPC_HOMES.clear();
+            nextNpcBoundaryCheckAt = 0L;
         });
     }
 
@@ -177,6 +180,10 @@ public final class SchoolEventSystem {
         if (playerSeen && !schoolBuilt && now >= nextBuildRetryAt) {
             if (buildSchool(server.getOverworld())) saveSchoolTag(server);
             else nextBuildRetryAt = now + 200L;
+        }
+        if (schoolBuilt && now >= nextNpcBoundaryCheckAt) {
+            enforceNpcCampusBounds();
+            nextNpcBoundaryCheckAt = now + 20L;
         }
         if (!lessonStarted && (server.getOverworld().getTime() >= AUTO_START || playerFoundHiddenClass(server))) {
             startLesson(server, now);
@@ -475,7 +482,7 @@ public final class SchoolEventSystem {
         uncle.equipStack(EquipmentSlot.HEAD, hat);
         uncle.equipStack(EquipmentSlot.CHEST, coat);
         world.spawnEntity(uncle);
-        NPCS.add(uncle.getUuid());
+        registerNpc(uncle);
     }
 
     private static void spawnSchoolPeople(ServerWorld world, BlockPos o) {
@@ -494,7 +501,7 @@ public final class SchoolEventSystem {
             npc.setAiDisabled(true);
             npc.setStackInHand(net.minecraft.util.Hand.MAIN_HAND, new ItemStack(ModItems.BULLY_PHONE));
             world.spawnEntity(npc);
-            NPCS.add(npc.getUuid());
+            registerNpc(npc);
         }
         String[] classmates = {"Кирилл Егоров", "Алиса Павлова", "Никита Жуков", "Вера Смирнова"};
         int[][] seats = {{-1,-1},{1,-1},{-1,1},{1,1}};
@@ -508,7 +515,7 @@ public final class SchoolEventSystem {
             student.setAiDisabled(true);
             student.setStackInHand(net.minecraft.util.Hand.MAIN_HAND, new ItemStack(ModItems.BULLY_PHONE));
             world.spawnEntity(student);
-            NPCS.add(student.getUuid());
+            registerNpc(student);
         }
         VillagerEntity bob = EntityType.VILLAGER.create(world);
         if (bob != null) {
@@ -518,7 +525,7 @@ public final class SchoolEventSystem {
             bob.setAiDisabled(true);
             bob.setStackInHand(net.minecraft.util.Hand.MAIN_HAND, new ItemStack(ModItems.BULLY_PHONE));
             world.spawnEntity(bob);
-            NPCS.add(bob.getUuid());
+            registerNpc(bob);
         }
         VillagerEntity teacher = EntityType.VILLAGER.create(world);
         if (teacher != null) {
@@ -528,7 +535,7 @@ public final class SchoolEventSystem {
             teacher.setAiDisabled(true);
             teacher.setStackInHand(net.minecraft.util.Hand.MAIN_HAND, new ItemStack(ModItems.BULLY_PHONE));
             world.spawnEntity(teacher);
-            NPCS.add(teacher.getUuid());
+            registerNpc(teacher);
         }
     }
 
@@ -570,6 +577,7 @@ public final class SchoolEventSystem {
                     hiddenClass = origin.add(chosen[0], 6, chosen[1]);
                     schoolBuilt = true;
                     lessonStarted = w.getBlockState(hiddenClass.down()).isOf(Blocks.LODESTONE);
+                    registerExistingSchoolNpcs();
                     return true;
                 } catch (RuntimeException ignored) { }
             }
@@ -577,5 +585,40 @@ public final class SchoolEventSystem {
         return false;
     }
 
+    private static void registerNpc(VillagerEntity npc) {
+        NPC_HOMES.put(npc.getUuid(), new NpcHome(schoolWorld, npc.getPos(), npc.getYaw(), npc.getPitch()));
+    }
+
+    private static void registerExistingSchoolNpcs() {
+        if (schoolWorld == null || origin == null) return;
+        Box campus = new Box(origin.add(-18, 0, -15), origin.add(18, 20, 32));
+        for (VillagerEntity villager : schoolWorld.getEntitiesByClass(VillagerEntity.class, campus,
+                entity -> entity.hasCustomName())) {
+            NPC_HOMES.putIfAbsent(villager.getUuid(),
+                new NpcHome(schoolWorld, villager.getPos(), villager.getYaw(), villager.getPitch()));
+        }
+    }
+
+    private static void enforceNpcCampusBounds() {
+        if (schoolWorld == null || origin == null) return;
+        if (NPC_HOMES.isEmpty()) registerExistingSchoolNpcs();
+        for (Map.Entry<UUID, NpcHome> entry : new HashMap<>(NPC_HOMES).entrySet()) {
+            var entity = schoolWorld.getEntity(entry.getKey());
+            if (!(entity instanceof VillagerEntity npc)) {
+                NPC_HOMES.remove(entry.getKey());
+                continue;
+            }
+            if (isProtected(schoolWorld, npc.getBlockPos())) continue;
+            NpcHome home = entry.getValue();
+            npc.teleport(home.world, home.pos.x, home.pos.y, home.pos.z, home.yaw, home.pitch);
+            npc.setVelocity(Vec3d.ZERO);
+            npc.velocityModified = true;
+            npc.setTarget(null);
+            npc.setAttacking(false);
+            npc.getNavigation().stop();
+        }
+    }
+
+    private record NpcHome(ServerWorld world, Vec3d pos, float yaw, float pitch) {}
     private record ReturnPoint(ServerWorld world, Vec3d pos, float yaw, float pitch) {}
 }
