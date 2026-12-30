@@ -3,6 +3,7 @@ package com.spilmpns.outcast.client.mixin;
 import com.spilmpns.outcast.ModItems;
 import com.spilmpns.outcast.client.NpcHumanoidAvatars;
 import com.spilmpns.outcast.client.DuelCatalogModelLoader;
+import com.spilmpns.outcast.client.PhoneDuelModels;
 import com.spilmpns.outcast.client.OutcastClient;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.render.entity.LivingEntityRenderer;
@@ -49,7 +50,8 @@ public abstract class MobNpcRendererMixin<T extends LivingEntity, M extends Enti
         PlayerEntity player = client.player;
         if (player == null || client.world == null || mob.getWorld() != player.getWorld()) return false;
         if (mob.squaredDistanceTo(player) > OUTCAST_SCENE_RADIUS_SQUARED) return false;
-        return OutcastClient.getMobAnimationPose(mob) > 0
+        return PhoneDuelModels.isPhoneFighter(mob)
+            || OutcastClient.getMobAnimationPose(mob) > 0
             || mob.getMainHandStack().isOf(ModItems.BULLY_PHONE);
     }
 
@@ -61,10 +63,12 @@ public abstract class MobNpcRendererMixin<T extends LivingEntity, M extends Enti
                                                 CallbackInfoReturnable<RenderLayer> cir) {
         if (entity instanceof MobEntity mob && outcast$isSceneParticipant(mob)) {
             String key = mob.getType().getTranslationKey();
-            Identifier texture = DuelCatalogModelLoader.hasDefinition(key)
-                ? DuelCatalogModelLoader.textureFor(key,
-                    ((EntityRendererTextureInvoker) (Object) this).outcast$invokeGetTexture(entity))
-                : NpcHumanoidAvatars.textureFor(NpcHumanoidAvatars.kindForTranslationKey(key), key);
+            Identifier texture = PhoneDuelModels.isPhoneFighter(mob)
+                ? PhoneDuelModels.textureFor(mob)
+                : DuelCatalogModelLoader.hasDefinition(key)
+                    ? DuelCatalogModelLoader.textureFor(key,
+                        ((EntityRendererTextureInvoker) (Object) this).outcast$invokeGetTexture(entity))
+                    : NpcHumanoidAvatars.textureFor(NpcHumanoidAvatars.kindForTranslationKey(key), key);
             cir.setReturnValue(RenderLayer.getEntityCutoutNoCull(texture));
         }
     }
@@ -79,7 +83,13 @@ public abstract class MobNpcRendererMixin<T extends LivingEntity, M extends Enti
             matrices.scale(1.35F, 1.35F, 1.35F);
         }
         String translationKey = mob.getType().getTranslationKey();
-        PlayerEntityModel<T> npcModel = outcast$npcModels.computeIfAbsent(translationKey, key -> {
+        String modelKey = PhoneDuelModels.isPhoneFighter(mob)
+            ? (PhoneDuelModels.isIphone(mob) ? "outcast:phone_iphone" : "outcast:phone_samsung")
+            : translationKey;
+        PlayerEntityModel<T> npcModel = outcast$npcModels.computeIfAbsent(modelKey, key -> {
+            if (PhoneDuelModels.isPhoneFighter(mob)) {
+                return PhoneDuelModels.createModel(PhoneDuelModels.isIphone(mob));
+            }
             PlayerEntityModel<T> imported = DuelCatalogModelLoader.createModel(key);
             return imported != null ? imported
                 : NpcHumanoidAvatars.createModel(NpcHumanoidAvatars.kindForTranslationKey(key));
