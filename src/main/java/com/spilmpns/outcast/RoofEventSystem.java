@@ -255,6 +255,12 @@ public final class RoofEventSystem {
         // If his chunk/entity is not available yet, the roof trigger retries on the next tick.
         SchoolNpcEntity bob = findBob(world);
         if (bob == null) return;
+        if (!SchoolEventSystem.teleportNpcSafely(bob, world,
+                new Vec3d(roof.getX() + 0.5, roof.getY(), roof.getZ() + 2.5),
+                bob.getYaw(), bob.getPitch())) {
+            OutcastMod.LOGGER.warn("Could not find a collision-free rooftop position for Bob; delaying the scene.");
+            return;
+        }
         performanceActive = true;
         pendingLeaderId = null;
         choicePhase = false;
@@ -268,12 +274,6 @@ public final class RoofEventSystem {
         globalPhoneChoice = null;
         RETURNS.clear();
 
-        if (!SchoolEventSystem.teleportNpcSafely(bob, world,
-                new Vec3d(roof.getX() + 0.5, roof.getY(), roof.getZ() + 2.5),
-                bob.getYaw(), bob.getPitch())) {
-            OutcastMod.LOGGER.warn("Could not find a collision-free rooftop position for Bob; delaying the scene.");
-            return;
-        }
         bob.setAiDisabled(true);
 
         for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList()) {
