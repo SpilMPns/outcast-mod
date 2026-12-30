@@ -79,7 +79,10 @@ public abstract class MobNpcRendererMixin<T extends LivingEntity, M extends Enti
                                      VertexConsumerProvider vertices,
                                      int light, CallbackInfo ci) {
         if (!(entity instanceof MobEntity mob) || !outcast$isSceneParticipant(mob)) return;
-        if (mob.hasCustomName() && "Задира Боб".equals(mob.getCustomName().getString())) {
+        if (PhoneDuelModels.isPhoneFighter(mob)) {
+            // The phone fighters are intentionally larger than ordinary school NPCs.
+            matrices.scale(1.4F, 1.4F, 1.4F);
+        } else if (mob.hasCustomName() && "Задира Боб".equals(mob.getCustomName().getString())) {
             matrices.scale(1.35F, 1.35F, 1.35F);
         }
         String translationKey = mob.getType().getTranslationKey();
