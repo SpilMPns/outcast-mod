@@ -54,7 +54,7 @@ public final class MobBehaviorSystem {
 
     private MobBehaviorSystem() {}
 
-    public static void tick(MinecraftServer server) {
+    public static void reset() {\n        NEXT_LLAMA_SPIT.clear();\n    }\n\n    public static void tick(MinecraftServer server) {
         long now = server.getTicks();
         if (now % 10L != 0L) return;
 
