@@ -335,6 +335,7 @@ public final class RoofEventSystem {
         for (UUID id : PARTICIPANTS) {
             ServerPlayerEntity player = server.getPlayerManager().getPlayer(id);
             if (player == null) continue;
+            sendDuelState(player, false, false, 0, 0, "");
             ServerPlayNetworking.send(player, new BobInvitePayload(true, true,
                 "Боб закончил разговор. Выбери iPhone 17 или свой Samsung Galaxy S7 Edge Olympic Games Limited Edition."));
             player.sendMessage(Text.literal("Открой телефон и сделай выбор.")
@@ -453,6 +454,7 @@ public final class RoofEventSystem {
         for (UUID id : new HashSet<>(PARTICIPANTS)) {
             ServerPlayerEntity player = server.getPlayerManager().getPlayer(id);
             if (player != null) {
+                sendDuelState(player, false, false, 0, 0, "");
                 // A player is released immediately after making their own choice.
                 // Do not teleport them back later when another participant chooses.
                 player.sendMessage(Text.literal("Событие на крыше завершено.")
