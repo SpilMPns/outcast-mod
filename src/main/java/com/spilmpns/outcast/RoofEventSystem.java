@@ -966,9 +966,9 @@ public final class RoofEventSystem {
     }
 
     public static boolean isLockedOnRoof(ServerPlayerEntity player) {
-        // Rooftop participation restricts neither movement nor interaction.
-        // School block protection is enforced separately by SchoolEventSystem.
-        return false;
+        // Keep movement unrestricted, but prevent participants from using items,
+        // changing blocks, or attacking entities during the shared story scene.
+        return player != null && PARTICIPANTS.contains(player.getUuid()) && isEventActive();
     }
 
     public static boolean isSamsungPlayer(ServerPlayerEntity player) {
