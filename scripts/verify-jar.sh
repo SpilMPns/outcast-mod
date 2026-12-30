@@ -223,7 +223,7 @@ with zipfile.ZipFile(jar_path) as jar:
         encoding="utf-8"
     ).read()
     school_entries = re.findall(
-        r'Map\\.entry\\("([^"]+)", "([^"]+)"\\)', skin_source
+        r'Map\.entry\\("([^"]+)", "([^"]+)"\\)', skin_source
     )
     if len(school_entries) != 15:
         raise SystemExit(f"Expected 15 named school NPC skins, found {len(school_entries)}")
@@ -231,7 +231,7 @@ with zipfile.ZipFile(jar_path) as jar:
         texture = f"assets/outcast/textures/entity/npc/{texture_name}.png"
         if texture not in names:
             raise SystemExit(f"Missing packaged skin for {character}: {texture}")
-        if jar.read(texture)[:8] != b"\\x89PNG\\r\\n\\x1a\\n":
+        if jar.read(texture)[:8] != b"\x89PNG\r\n\x1a\n":
             raise SystemExit(f"Invalid school NPC PNG: {texture}")
 
     for part in ("cube(body,", "cube(rightArm,", "cube(leftArm,",
