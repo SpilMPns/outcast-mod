@@ -106,11 +106,11 @@ grep -Fq 'pos.getY() <= origin.getY() + 22' src/main/java/com/spilmpns/outcast/S
   echo "The top of the school roof is not protected" >&2
   exit 1
 }
-grep -Fq 'bobPhoneApplied = setBobPhone(player.getServer(), chooseBobPhone);' src/main/java/com/spilmpns/outcast/RoofEventSystem.java || {
+grep -Fq 'bobPhoneApplied = setBobPhone(player.getServer(), chooseIphone);' src/main/java/com/spilmpns/outcast/RoofEventSystem.java || {
   echo "Bob does not receive the phone opposite to the global choice" >&2
   exit 1
 }
-grep -Fq 'WorldPhoneChoiceState.get(player.getServer().getOverworld()).setChoice(chooseBobPhone);' src/main/java/com/spilmpns/outcast/RoofEventSystem.java &&
+grep -Fq 'WorldPhoneChoiceState.get(player.getServer().getOverworld()).setChoice(chooseIphone);' src/main/java/com/spilmpns/outcast/RoofEventSystem.java &&
 grep -Fq 'WorldPhoneChoiceState.get(world).getChoice()' src/main/java/com/spilmpns/outcast/RoofEventSystem.java || {
   echo "The global phone decision is not persisted for future players and server restarts" >&2
   exit 1
@@ -168,6 +168,15 @@ sed -n '/private static void tickChoicePhase/,/private static boolean hasPending
     echo "Late rooftop choice participants are not held on the roof" >&2
     exit 1
   }
+# The final rooftop choice must be made by picking up persistent ground items.
+grep -Fq 'setNeverDespawn();' src/main/java/com/spilmpns/outcast/RoofEventSystem.java &&
+grep -Fq 'beginPendingChoice();' src/main/java/com/spilmpns/outcast/RoofEventSystem.java &&
+grep -Fq 'onGroundChoicePhonePickup(serverPlayer, item);' src/main/java/com/spilmpns/outcast/mixin/RoofChoicePhonePickupMixin.java &&
+grep -Fq 'RoofChoicePhonePickupMixin' src/main/resources/outcast.mixins.json &&
+grep -Fq 'private static void commitPhoneChoice' src/main/java/com/spilmpns/outcast/RoofEventSystem.java || {
+  echo "Persistent physical phone pickup choice is missing" >&2
+  exit 1
+}
 # The four previously missing rooftop/school features must ship together.
 grep -Fq 'WorldPhoneSnapshotState.get(player.getServer().getOverworld()).save' \
   src/main/java/com/spilmpns/outcast/RoofEventSystem.java &&
@@ -249,7 +258,8 @@ required_entries=(
   "assets/outcast/textures/item/bully_phone.png"
   "com/spilmpns/outcast/client/mixin/BipedCurlPoseMixin.class"
   "com/spilmpns/outcast/client/mixin/PlayerCurlPoseMixin.class"
-  "com/spilmpns/outcast/mixin/PlayerCurlDimensionsMixin.class"
+  "com/spilmpns/outcast/mixin/PlayerCurlDimensionsMixin.class",
+  "com/spilmpns/outcast/mixin/RoofChoicePhonePickupMixin.class"
   "com/spilmpns/outcast/client/mixin/PlayerCurlDimensionsClientMixin.class"
 )
 for entry in "${required_entries[@]}"; do
@@ -283,6 +293,8 @@ with zipfile.ZipFile(jar_path) as jar:
         raise SystemExit("DamageTrackerDeathMessageMixin missing from common mixin config")
     if "PlayerCurlDimensionsMixin" not in common.get("mixins", []):
         raise SystemExit("Server curl collision dimensions mixin missing from common config")
+    if "RoofChoicePhonePickupMixin" not in common.get("mixins", []):
+        raise SystemExit("Ground phone pickup choice mixin missing from common config")
 
     for name in ("BipedCurlPoseMixin", "PlayerCurlPoseMixin",
                  "PlayerCurlDimensionsClientMixin", "KeyboardInputLockMixin"):
