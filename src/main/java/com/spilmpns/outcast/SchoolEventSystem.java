@@ -230,7 +230,7 @@ public final class SchoolEventSystem {
             player.setSprinting(false);
         }
         if (now >= nextLessonLineAt && lessonLineIndex < LESSON_LINES.length) {
-            Text line = Text.literal("[Учитель Виктор] " + LESSON_LINES[lessonLineIndex])
+            Text line = Text.literal("[Учительница Елена] " + LESSON_LINES[lessonLineIndex])
                 .formatted(Formatting.GOLD);
             for (UUID id : PARTICIPANTS) {
                 ServerPlayerEntity player = server.getPlayerManager().getPlayer(id);
@@ -559,7 +559,7 @@ public final class SchoolEventSystem {
         VillagerEntity teacher = EntityType.VILLAGER.create(world);
         if (teacher != null) {
             teacher.refreshPositionAndAngles(hiddenClass.getX() + 0.5, hiddenClass.getY() + 1, hiddenClass.getZ() - 1.5, 180, 0);
-            teacher.setCustomName(Text.literal("Учитель Виктор"));
+            teacher.setCustomName(Text.literal("Учительница Елена"));
             teacher.setCustomNameVisible(true);
             teacher.setAiDisabled(true);
             teacher.setStackInHand(net.minecraft.util.Hand.MAIN_HAND, new ItemStack(ModItems.BULLY_PHONE));
