@@ -56,6 +56,11 @@ grep -Fq 'choiceLeaderId = candidate.getUuid();' src/main/java/com/spilmpns/outc
   echo "A leader disconnect can leave the global choice permanently blocked" >&2
   exit 1
 }
+grep -Fq 'BlockPos spectatorPoint = roof.add(0, 0, 6);' src/main/java/com/spilmpns/outcast/RoofEventSystem.java &&
+grep -Fq 'movePhoneFighterToward(iphone, samsung);' src/main/java/com/spilmpns/outcast/RoofEventSystem.java || {
+  echo "Rooftop spectators can obstruct the shared phone duel lane" >&2
+  exit 1
+}
 grep -Fq 'giveIPhone(participant);' src/main/java/com/spilmpns/outcast/RoofEventSystem.java || {
   echo "iPhone choice does not give the iPhone to all participants" >&2
   exit 1
