@@ -290,6 +290,19 @@ public final class RoofEventSystem {
     }
 
     private static void tickPhoneBattle(MinecraftServer server) {
+        // Players who join or finish a private event during the duel are enrolled
+        // before the next health update, so the global rooftop scene stays fair.
+        for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList()) {
+            UUID id = player.getUuid();
+            if (player.getCommandTags().contains(CHOICE_TAG) || PARTICIPANTS.contains(id)
+                    || ShameEventSystem.isActiveFor(player) || SchoolEventSystem.isLocked(player)) continue;
+            RETURNS.putIfAbsent(id, new ReturnPoint(player.getServerWorld(), player.getPos(),
+                player.getYaw(), player.getPitch()));
+            PARTICIPANTS.add(id);
+            holdPlayer(player);
+            if (duelBossBar != null) duelBossBar.addPlayer(player);
+            sendDuelState(player, true, false, duelHealth, duelHealth, "БИТВА ТЕЛЕФОНОВ");
+        }
         long remaining = Math.max(0L, battleEndsAt - server.getTicks());
         int nextHealth = (int) Math.ceil(remaining * 100.0 / (30.0 * 20.0));
         nextHealth = Math.max(0, Math.min(100, nextHealth));
@@ -325,6 +338,16 @@ public final class RoofEventSystem {
     }
 
     private static void tickDrawPhase(MinecraftServer server) {
+        for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList()) {
+            UUID id = player.getUuid();
+            if (player.getCommandTags().contains(CHOICE_TAG) || PARTICIPANTS.contains(id)
+                    || ShameEventSystem.isActiveFor(player) || SchoolEventSystem.isLocked(player)) continue;
+            RETURNS.putIfAbsent(id, new ReturnPoint(player.getServerWorld(), player.getPos(),
+                player.getYaw(), player.getPitch()));
+            PARTICIPANTS.add(id);
+            holdPlayer(player);
+            sendDuelState(player, false, true, 0, 0, "НИЧЬЯ!");
+        }
         for (UUID id : PARTICIPANTS) {
             ServerPlayerEntity player = server.getPlayerManager().getPlayer(id);
             if (player != null) holdPlayer(player);
