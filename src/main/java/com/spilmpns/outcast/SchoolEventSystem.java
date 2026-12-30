@@ -261,10 +261,6 @@ public final class SchoolEventSystem {
         }
     }
 
-    public static ServerWorld getSchoolWorld() {
-        return schoolWorld;
-    }
-
     private static boolean playerFoundHiddenClass(MinecraftServer server) {
         if (hiddenClass == null || schoolWorld == null) return false;
         for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList()) {
