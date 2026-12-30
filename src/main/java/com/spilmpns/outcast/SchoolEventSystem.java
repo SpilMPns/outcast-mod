@@ -139,7 +139,8 @@ public final class SchoolEventSystem {
     }
 
     private static void bringPlayerIntoActiveLesson(ServerPlayerEntity player) {
-        if (!lessonActive || hiddenClass == null || player.isCreative() || player.isSpectator() || !player.isAlive()) return;
+        if (!lessonActive || hiddenClass == null || player.isCreative() || player.isSpectator()
+                || RoofEventSystem.isVanillaPlayer(player) || !player.isAlive()) return;
         RETURNS.putIfAbsent(player.getUuid(), new ReturnPoint(player.getServerWorld(), player.getPos(),
             player.getYaw(), player.getPitch()));
         PARTICIPANTS.add(player.getUuid());
@@ -158,7 +159,8 @@ public final class SchoolEventSystem {
     }
 
     public static boolean isLocked(ServerPlayerEntity player) {
-        return lessonActive && PARTICIPANTS.contains(player.getUuid());
+        return !RoofEventSystem.isVanillaPlayer(player)
+            && lessonActive && PARTICIPANTS.contains(player.getUuid());
     }
 
     public static boolean isLessonActive() {
@@ -230,6 +232,7 @@ public final class SchoolEventSystem {
         lessonLineIndex = 0;
         nextLessonLineAt = now;
         for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList()) {
+            if (RoofEventSystem.isVanillaPlayer(player)) continue;
             ServerPlayNetworking.send(player, new ShameEventPayload(true,
                 "УРОК: КАК НЕ СТАТЬ ЧАСТЬЮ ТРАВЛИ", (int) LESSON_LENGTH));
             player.playSound(SoundEvents.BLOCK_BELL_USE, 1.0F, 1.0F);
