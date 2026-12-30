@@ -440,6 +440,7 @@ public final class OutcastMod implements ModInitializer {
         URINE_DEATHS.clear();
         CURLED_PLAYERS.clear();
         CURL_ORIGINAL_POSES.clear();
+        PENDING_CROPS.clear();
         TheftSystem.reset(server);
         VillageOutrageSystem.reset(server);
         MobBehaviorSystem.reset();
