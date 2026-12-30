@@ -42,7 +42,7 @@ import java.util.UUID;
 public final class SchoolEventSystem {
     private static final long AUTO_START = 20L * 60L * 20L;
     private static final long LESSON_LENGTH = 3_600L;
-    private static final String SCHOOL_TAG = "outcast_school_v6;";
+    private static final String SCHOOL_TAG = "outcast_school_v7;";
     private static final String LESSON_MARKER = "outcast_school_lesson_done";
     private static final String LESSON_TITLE = "УРОК: КАК ТРАВИТЬ ИЗГОЯ";
     private static final String[] LESSON_LINES = {
@@ -609,15 +609,17 @@ public final class SchoolEventSystem {
                 w.setBlockState(o.add(doorX, y + 2, doorZ),
                     lowerDoor.with(DoorBlock.HALF, DoubleBlockHalf.UPPER), 3);
 
-                // Wooden plaque and readable class number above every classroom door.
+                // Two spruce blocks form the header above the door. The outer
+                // block on the corridor side is replaced by a wall-mounted sign.
                 int classNumber = floor * 4 + java.util.Arrays.asList(rooms).indexOf(room) + 1;
                 for (int dx = -1; dx <= 1; dx++)
                     w.setBlockState(o.add(doorX + dx, y + 3, doorZ),
                         Blocks.SPRUCE_PLANKS.getDefaultState(), 3);
-                // A real spruce sign sits on the wooden plaque; no invisible armor-stand labels.
-                BlockPos signPos = o.add(doorX, y + 4, doorZ);
-                BlockState signState = Blocks.SPRUCE_SIGN.getDefaultState()
-                    .with(SignBlock.ROTATION, 8);
+                boolean doorOnLeftWing = doorX < 0;
+                Direction corridorFacing = doorOnLeftWing ? Direction.EAST : Direction.WEST;
+                BlockPos signPos = o.add(doorX + (doorOnLeftWing ? 1 : -1), y + 3, doorZ);
+                BlockState signState = Blocks.SPRUCE_WALL_SIGN.getDefaultState()
+                    .with(net.minecraft.block.WallSignBlock.FACING, corridorFacing);
                 w.setBlockState(signPos, signState, 3);
                 if (w.getBlockEntity(signPos) instanceof SignBlockEntity sign) {
                     SignText frontText = sign.getText(true)
@@ -848,7 +850,8 @@ public final class SchoolEventSystem {
         // current generator rebuild it at the same spawn-side location.
         for (ServerPlayerEntity p : server.getPlayerManager().getPlayerList()) {
             for (String tag : new HashSet<>(p.getCommandTags())) {
-                String legacyTag = tag.startsWith("outcast_school_v5;") ? "outcast_school_v5;"
+                String legacyTag = tag.startsWith("outcast_school_v6;") ? "outcast_school_v6;"
+                    : tag.startsWith("outcast_school_v5;") ? "outcast_school_v5;"
                     : tag.startsWith("outcast_school_v4;") ? "outcast_school_v4;"
                     : tag.startsWith("outcast_school_v3;") ? "outcast_school_v3;"
                     : tag.startsWith("outcast_school_v2;") ? "outcast_school_v2;"
