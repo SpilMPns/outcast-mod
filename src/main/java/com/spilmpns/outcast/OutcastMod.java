@@ -111,6 +111,7 @@ public final class OutcastMod implements ModInitializer {
         PayloadTypeRegistry.playS2C().register(MobAnimationPayload.ID, MobAnimationPayload.CODEC);
         PayloadTypeRegistry.playS2C().register(ShameEventPayload.ID, ShameEventPayload.CODEC);
         PayloadTypeRegistry.playS2C().register(BobInvitePayload.ID, BobInvitePayload.CODEC);
+        PayloadTypeRegistry.playS2C().register(PhoneDuelPayload.ID, PhoneDuelPayload.CODEC);
         PayloadTypeRegistry.playC2S().register(PhoneChoicePayload.ID, PhoneChoicePayload.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(PhoneChoicePayload.ID, (payload, context) ->
             RoofEventSystem.choosePhone(context.player(), payload.chooseBobPhone())
