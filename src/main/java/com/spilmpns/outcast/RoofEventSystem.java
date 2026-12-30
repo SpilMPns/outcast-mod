@@ -438,7 +438,7 @@ public final class RoofEventSystem {
     }
 
     private static void giveIPhone(ServerPlayerEntity player) {
-        player.setStackInHand(Hand.MAIN_HAND, new ItemStack(ModItems.BULLY_PHONE));
+        player.giveItemStack(new ItemStack(ModItems.BULLY_PHONE));
         player.getInventory().markDirty();
     }
 
