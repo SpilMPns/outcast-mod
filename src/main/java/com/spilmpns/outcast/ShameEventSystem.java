@@ -126,6 +126,12 @@ public final class ShameEventSystem {
             && activePlayer != null && activePlayer.equals(player.getUuid());
     }
 
+    /** True for the active plaza participant or anyone waiting in its queue. */
+    public static boolean isQueuedOrActive(UUID playerId) {
+        return playerId != null && ((activePlayer != null && activePlayer.equals(playerId))
+            || QUEUE.contains(playerId));
+    }
+
     public static boolean hasPendingOrActiveEvent() {
         return activePlayer != null || queuePrepared;
     }
