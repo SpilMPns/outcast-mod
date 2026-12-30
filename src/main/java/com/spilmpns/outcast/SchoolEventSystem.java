@@ -7,11 +7,8 @@ import net.minecraft.block.Blocks;
 import net.minecraft.block.DoorBlock;
 import net.minecraft.block.enums.DoubleBlockHalf;
 import net.minecraft.entity.EntityType;
-import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.entity.passive.VillagerEntity;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
@@ -506,10 +503,6 @@ public final class SchoolEventSystem {
         uncle.setCustomNameVisible(true);
         uncle.setAiDisabled(true);
         uncle.setInvulnerable(true);
-        ItemStack hat = new ItemStack(Items.NETHERITE_HELMET);
-        ItemStack coat = new ItemStack(Items.NETHERITE_CHESTPLATE);
-        uncle.equipStack(EquipmentSlot.HEAD, hat);
-        uncle.equipStack(EquipmentSlot.CHEST, coat);
         world.spawnEntity(uncle);
         registerNpc(uncle);
     }
