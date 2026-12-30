@@ -104,6 +104,7 @@ public final class OutcastMod implements ModInitializer {
         ModItems.initialize();
         PayloadTypeRegistry.playC2S().register(CurlPayload.ID, CurlPayload.CODEC);
         PayloadTypeRegistry.playS2C().register(HarassmentStatePayload.ID, HarassmentStatePayload.CODEC);
+        PayloadTypeRegistry.playS2C().register(CurlStatePayload.ID, CurlStatePayload.CODEC);
         PayloadTypeRegistry.playS2C().register(RecordingStatePayload.ID, RecordingStatePayload.CODEC);
         PayloadTypeRegistry.playS2C().register(PhoneNewsPayload.ID, PhoneNewsPayload.CODEC);
         PayloadTypeRegistry.playS2C().register(PhonePhotoPayload.ID, PhonePhotoPayload.CODEC);
@@ -489,6 +490,7 @@ public final class OutcastMod implements ModInitializer {
             // Keep the player upright in the world collision system; the client model supplies the seated curl pose.
             player.setPose(EntityPose.CROUCHING);
             player.calculateDimensions();
+            broadcastCurlState(player, true);
             player.sendMessage(Text.literal(session != null && session.escalated
                 ? "Ты свернулся клубочком и больше не можешь сопротивляться."
                 : "Ты свернулся клубочком. Мобы тебя не тронут, пока ты не развернёшься."), true);
@@ -506,12 +508,20 @@ public final class OutcastMod implements ModInitializer {
             EntityPose originalPose = CURL_ORIGINAL_POSES.remove(playerId);
             if (originalPose != null && !player.isTouchingWater() && !player.isInLava()) player.setPose(originalPose);
             player.calculateDimensions();
+            broadcastCurlState(player, false);
             if (session != null) {
                 session.playerCurled = false;
                 if (!session.escalated) session.requiredKicks = 20;
                 else restoreMobStates(player.getServer(), session);
             }
             player.sendMessage(Text.literal("Ты развернулся."), true);
+        }
+    }
+
+    private static void broadcastCurlState(ServerPlayerEntity player, boolean curled) {
+        CurlStatePayload payload = new CurlStatePayload(player.getUuid(), curled);
+        for (ServerPlayerEntity viewer : player.getServer().getPlayerManager().getPlayerList()) {
+            ServerPlayNetworking.send(viewer, payload);
         }
     }
 
