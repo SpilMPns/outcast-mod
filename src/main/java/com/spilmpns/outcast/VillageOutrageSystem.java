@@ -271,7 +271,7 @@ public final class VillageOutrageSystem {
         return world.getEntitiesByClass(
             VillagerEntity.class,
             new Box(villageCenter).expand(48.0),
-            villager -> villager.isAlive() && !(villager instanceof SchoolNpcEntity)
+            VillagerEntity::isAlive
         );
     }
 
