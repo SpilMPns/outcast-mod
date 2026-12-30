@@ -44,9 +44,13 @@ OUTCAST makes the world treat the player as an outcast: mobs harass the player, 
 - Player-placed chests are tracked as player property. Mobs can steal one item from an owned chest.
 - Every block mined produces a short random insult.
 
-## School NPC visual status
+## School NPC visual update
 
-The school roster is currently spawned from vanilla villager entities. Names such as the male and female student names and “Учительница Елена” do not yet select dedicated character models or individual clothing/face textures. Bob is also still a named villager, not a fully custom character. The NPC avatar renderer and the generic mob-family textures are not a completed school-character art set. This visual requirement remains unfinished and must not be treated as implemented.
+- Added 15 individual 64×64 pixel-art character textures: eight visible students, four hidden-class students, Bob, teacher Elena, and Uncle.
+- Added a dedicated school-character model builder with per-character geometry details and different silhouettes. Bob has a distinct hair shape; Elena has a bun and side hair; Uncle has a wide-brim hat and glasses geometry.
+- Fixed the renderer eligibility check: named school NPCs are now rendered with their school avatar even though ordinary students and the teacher do not carry the bully phone.
+- Character-specific texture selection and model instances are keyed by exact NPC names. Generic mob-family avatar rendering remains separate.
+- School NPCs still use villager entities for server-side behavior and hitboxes; the custom player-style geometry is a client-side render model, not a new entity type. Live visual verification in Minecraft is still required.
 
 ## Known limitations
 
