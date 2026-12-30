@@ -158,6 +158,15 @@ public final class SchoolEventSystem {
         return schoolBuilt && origin != null ? origin.add(0, 19, 0) : null;
     }
 
+    public static boolean isOnRoof(ServerWorld world, BlockPos pos) {
+        if (!schoolBuilt || schoolWorld != world || origin == null) return false;
+        // The roof is the top level only. Do not trigger from the third-floor corridor
+        // or stairwell below the hatch.
+        return pos.getY() >= origin.getY() + 19 && pos.getY() <= origin.getY() + 22
+            && pos.getX() >= origin.getX() - 15 && pos.getX() <= origin.getX() + 15
+            && pos.getZ() >= origin.getZ() - 12 && pos.getZ() <= origin.getZ() + 12;
+    }
+
     public static boolean isLocked(ServerPlayerEntity player) {
         return !RoofEventSystem.isVanillaPlayer(player)
             && lessonActive && PARTICIPANTS.contains(player.getUuid());
