@@ -35,9 +35,9 @@ public final class SchoolNpcEntity extends PathAwareEntity {
 
     private static DefaultAttributeContainer.Builder createAttributes() {
         return net.minecraft.entity.mob.MobEntity.createMobAttributes()
-            .add(EntityAttributes.MAX_HEALTH, 20.0)
-            .add(EntityAttributes.MOVEMENT_SPEED, 0.25)
-            .add(EntityAttributes.FOLLOW_RANGE, 32.0);
+            .add(EntityAttributes.GENERIC_MAX_HEALTH, 20.0)
+            .add(EntityAttributes.GENERIC_MOVEMENT_SPEED, 0.25)
+            .add(EntityAttributes.GENERIC_FOLLOW_RANGE, 32.0);
     }
 
     @Override
