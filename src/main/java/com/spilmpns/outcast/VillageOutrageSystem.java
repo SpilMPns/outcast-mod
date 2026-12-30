@@ -135,15 +135,19 @@ public final class VillageOutrageSystem {
         Punishment punishment = ACTIVE.remove(player.getUuid());
         if (punishment == null || player.getServer() == null) return;
 
+        releaseResidents(player.getServer(), punishment, player.getUuid());
+    }
+
+    private static void releaseResidents(MinecraftServer server, Punishment punishment, UUID playerId) {
         // A resident may be referenced by another player's active punishment.
         // Release only villagers no longer owned by any remaining session, and
         // only clear a target that still points at the player being released.
-        for (ServerWorld world : player.getServer().getWorlds()) {
+        for (ServerWorld world : server.getWorlds()) {
             for (UUID villagerId : punishment.residents) {
                 if (isResidentInUse(villagerId)) continue;
                 if (world.getEntity(villagerId) instanceof VillagerEntity villager
                         && villager.getTarget() != null
-                        && villager.getTarget().getUuid().equals(player.getUuid())) {
+                        && villager.getTarget().getUuid().equals(playerId)) {
                     villager.getNavigation().stop();
                     villager.setTarget(null);
                 }
@@ -174,6 +178,7 @@ public final class VillageOutrageSystem {
                     ), false);
                 }
                 iterator.remove();
+                releaseResidents(server, punishment, entry.getKey());
                 continue;
             }
 
