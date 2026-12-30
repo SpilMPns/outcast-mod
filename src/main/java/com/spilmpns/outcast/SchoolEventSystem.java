@@ -855,6 +855,11 @@ public final class SchoolEventSystem {
                                 Box oldCampus = new Box(ox - 20, oy, oz - 17, ox + 21, oy + 24, oz + 46);
                                 for (SchoolNpcEntity npc : oldWorld.getEntitiesByClass(SchoolNpcEntity.class, oldCampus,
                                         entity -> entity.hasCustomName())) npc.discard();
+                                // Remove the original v4 villagers as well, otherwise they
+                                // would remain beside the new dedicated school NPC entities.
+                                for (net.minecraft.entity.passive.VillagerEntity npc :
+                                        oldWorld.getEntitiesByClass(net.minecraft.entity.passive.VillagerEntity.class,
+                                            oldCampus, entity -> entity.hasCustomName())) npc.discard();
                                 for (TextDisplayEntity plaque : oldWorld.getEntitiesByClass(TextDisplayEntity.class,
                                         oldCampus, entity -> true)) plaque.discard();
                                 for (int x = -19; x <= 19; x++) for (int z = -16; z <= 44; z++)
