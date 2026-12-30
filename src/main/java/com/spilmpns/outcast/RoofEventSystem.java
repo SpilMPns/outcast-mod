@@ -52,6 +52,7 @@ public final class RoofEventSystem {
     private static UUID choiceLeaderId;
     private static UUID pendingLeaderId;
     private static Boolean globalPhoneChoice;
+    private static boolean bobPhoneApplied;
     private static final Set<UUID> PENDING_RECONNECT = new HashSet<>();
     private static final Map<UUID, ReturnPoint> RETURNS = new HashMap<>();
     private static boolean inviteSent;
@@ -82,6 +83,14 @@ public final class RoofEventSystem {
     private static void tick(MinecraftServer server) {
         ServerWorld world = server.getOverworld();
         tickBobRoaming(server);
+        Boolean savedWorldChoice = WorldPhoneChoiceState.get(world).getChoice();
+        if (savedWorldChoice != null) {
+            // The global outcome survives server restarts and applies to players
+            // who join the world after the rooftop event has already finished.
+            globalPhoneChoice = savedWorldChoice;
+            if (!bobPhoneApplied) bobPhoneApplied = setBobPhone(server, savedWorldChoice);
+            return;
+        }
         if (!inviteSent && world.getTime() >= INVITE_AT_WORLD_AGE) {
             inviteSent = true;
             for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList()) {
@@ -115,11 +124,20 @@ public final class RoofEventSystem {
     }
 
     public static void onJoin(ServerPlayerEntity player) {
-        if (globalPhoneChoice != null && PENDING_RECONNECT.remove(player.getUuid())) {
+        Boolean savedWorldChoice = WorldPhoneChoiceState.get(player.getServer().getOverworld()).getChoice();
+        if (savedWorldChoice != null) {
+            globalPhoneChoice = savedWorldChoice;
+            boolean wasPending = PENDING_RECONNECT.remove(player.getUuid());
+            if (wasPending || !player.getCommandTags().contains(CHOICE_TAG)) {
+                applyGlobalChoice(player, savedWorldChoice);
+                PERSONAL_PHONES.remove(player.getUuid());
+                player.sendMessage(Text.literal("Ты получил итоговый телефон по решению главного игрока.")
+                    .formatted(Formatting.AQUA), false);
+            }
+            if (!bobPhoneApplied) bobPhoneApplied = setBobPhone(player.getServer(), savedWorldChoice);
+        } else if (globalPhoneChoice != null && PENDING_RECONNECT.remove(player.getUuid())) {
             applyGlobalChoice(player, globalPhoneChoice);
             PERSONAL_PHONES.remove(player.getUuid());
-            player.sendMessage(Text.literal("Ты получил итоговый телефон по решению главного игрока.")
-                .formatted(Formatting.AQUA), false);
         }
         if (inviteSent && !player.getCommandTags().contains(INVITE_TAG)) {
             invite(player);
@@ -442,14 +460,14 @@ public final class RoofEventSystem {
         player.getInventory().markDirty();
     }
 
-    private static void setBobPhone(MinecraftServer server, boolean bobGetsSamsung) {
+    private static boolean setBobPhone(MinecraftServer server, boolean bobGetsSamsung) {
         ServerWorld world = SchoolEventSystem.getSchoolWorld();
-        if (world == null) return;
+        if (world == null) return false;
         VillagerEntity bob = findBob(world);
-        if (bob != null) {
-            bob.setStackInHand(Hand.MAIN_HAND,
-                new ItemStack(bobGetsSamsung ? ModItems.PHONE : ModItems.BULLY_PHONE));
-        }
+        if (bob == null) return false;
+        bob.setStackInHand(Hand.MAIN_HAND,
+            new ItemStack(bobGetsSamsung ? ModItems.PHONE : ModItems.BULLY_PHONE));
+        return true;
     }
 
     private static void tickPhoneBattle(MinecraftServer server) {
@@ -773,6 +791,7 @@ public final class RoofEventSystem {
                 || globalPhoneChoice != null || !PARTICIPANTS.contains(chooserId)) return;
 
         globalPhoneChoice = chooseBobPhone;
+        WorldPhoneChoiceState.get(player.getServer().getOverworld()).setChoice(chooseBobPhone);
         CHOICES.put(chooserId, chooseBobPhone);
         // The single leader's decision is authoritative for every participant.
         // Restore each player's exact saved ItemStack (including its NBT/history)
@@ -794,7 +813,7 @@ public final class RoofEventSystem {
                 .formatted(Formatting.AQUA), false);
         }
         // Bob receives the opposite phone from the group.
-        setBobPhone(player.getServer(), chooseBobPhone);
+        bobPhoneApplied = setBobPhone(player.getServer(), chooseBobPhone);
         finishChoice(player.getServer());
     }
 
@@ -856,6 +875,7 @@ public final class RoofEventSystem {
         choiceLeaderId = null;
         pendingLeaderId = null;
         globalPhoneChoice = null;
+        bobPhoneApplied = false;
         RETURNS.clear();
         inviteSent = false;
         performanceActive = false;
