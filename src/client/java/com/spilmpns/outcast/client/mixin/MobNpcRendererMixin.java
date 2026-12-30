@@ -52,9 +52,9 @@ public abstract class MobNpcRendererMixin<T extends LivingEntity, M extends Enti
         if (player == null || client.world == null || mob.getWorld() != player.getWorld()) return false;
         // School characters must keep their individual appearance at every render
         // distance; the short radius is only an optimization for temporary scene mobs.
-        if (mob.hasCustomName() && NpcSkinTextures.isSchoolCharacter(mob.getCustomName().getString())) {
-            return true;
-        }
+        // Any explicitly named mob is treated as an NPC and gets the same
+        // Steve-shaped humanoid body, even when it is far from the local player.
+        if (mob.hasCustomName()) return true;
         if (mob.squaredDistanceTo(player) > OUTCAST_SCENE_RADIUS_SQUARED) return false;
         return PhoneDuelModels.isPhoneFighter(mob)
             || OutcastClient.getMobAnimationPose(mob) > 0
@@ -113,13 +113,12 @@ public abstract class MobNpcRendererMixin<T extends LivingEntity, M extends Enti
             if (PhoneDuelModels.isPhoneFighter(mob)) {
                 return PhoneDuelModels.createModel(PhoneDuelModels.isIphone(mob));
             }
-            if (key.startsWith("outcast:school:")) {
-                // A separate model instance is cached for each named character.
-                return NpcHumanoidAvatars.createSchoolModel(key.substring("outcast:school:".length()));
-            }
-            PlayerEntityModel<T> imported = DuelCatalogModelLoader.createModel(key);
-            return imported != null ? imported
-                : NpcHumanoidAvatars.createModel(NpcHumanoidAvatars.kindForTranslationKey(key));
+            // All NPC mobs use the vanilla Steve/Alex humanoid geometry.
+            // Their identity is carried by their own 64x64 skin texture, not
+            // by the original animal/monster model of the underlying entity.
+            var root = MinecraftClient.getInstance().getEntityModelLoader()
+                .getModelPart(EntityModelLayers.PLAYER);
+            return new PlayerEntityModel<>(root, false);
         });
         if (npcModel == null) {
             var root = MinecraftClient.getInstance().getEntityModelLoader()
