@@ -256,7 +256,7 @@ public final class SchoolEventSystem {
             // Low-volume, irregular villager vocalization gives the passive
             // character a subtle mouth-movement sound without making him hostile.
             schoolWorld.playSound(null, npc.getX(), npc.getY(), npc.getZ(),
-                SoundEvents.ENTITY_VILLAGER_AMBIENT, SoundCategory.NEUTRAL, 0.22F, 0.62F);
+                SoundEvents.ENTITY_GENERIC_EAT, SoundCategory.NEUTRAL, 0.18F, 0.72F);
             return;
         }
     }
