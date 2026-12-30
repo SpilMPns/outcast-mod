@@ -117,7 +117,8 @@ public final class OutcastMod implements ModInitializer {
         );
         RoofEventSystem.register();
         ShameEventSystem.register();
-        SchoolEventSystem.register();\n        ServerLifecycleEvents.SERVER_STOPPING.register(OutcastMod::resetServerState);
+        SchoolEventSystem.register();
+        ServerLifecycleEvents.SERVER_STOPPING.register(OutcastMod::resetServerState);
         ServerPlayNetworking.registerGlobalReceiver(CurlPayload.ID, (payload, context) ->
             setCurlState(context.player(), payload.curled())
         );
