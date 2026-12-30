@@ -402,7 +402,7 @@ public final class RoofEventSystem {
         // A missing item should not prevent the story from completing, but keep a
         // fallback Samsung in the player's selected slot for the Samsung outcome.
         if (saved.isEmpty()) {
-            saved.add(new PhoneSlotSnapshot(player.getInventory().getSelectedSlot(),
+            saved.add(new PhoneSlotSnapshot(player.getInventory().selectedSlot,
                 new ItemStack(ModItems.PHONE)));
         }
         player.getInventory().markDirty();
