@@ -64,15 +64,33 @@ public final class ShameEventSystem {
 
     public static void register() {
         ServerTickEvents.END_SERVER_TICK.register(ShameEventSystem::tick);
-        ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
-            if (activePlayer != null) {
-                ServerPlayerEntity player = server.getPlayerManager().getPlayer(activePlayer);
-                if (player != null) finish(player, server.getTicks());
-                else restoreMobs(server);
-            } else {
-                restoreMobs(server);
-            }
-        });
+        ServerLifecycleEvents.SERVER_STOPPING.register(server -> resetForServerStop(server));
+    }
+
+    /**
+     * Clears all server-scoped event state before another world/server can be
+     * started in the same client JVM. Player command tags remain persistent;
+     * transient UUID queues, return points and world references must not.
+     */
+    private static void resetForServerStop(MinecraftServer server) {
+        restoreMobs(server);
+        QUEUED_OR_DONE.clear();
+        QUEUE.clear();
+        RETURN_POINTS.clear();
+        NEXT_REPEAT_AT.clear();
+        MOB_SNAPSHOTS.clear();
+        FILMERS.clear();
+        BULLIES.clear();
+        EVENT_MOB_ENTITY_IDS.clear();
+        activePlayer = null;
+        activeUntil = 0L;
+        nextTomatoAt = 0L;
+        nextInsultAt = 0L;
+        nextPhotoAt = 0L;
+        queueIndex = 0;
+        queuePrepared = false;
+        arenaCenter = null;
+        arenaWorld = null;
     }
 
     public static boolean isActiveFor(ServerPlayerEntity player) {
