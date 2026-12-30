@@ -124,15 +124,15 @@ public abstract class MobNpcRendererMixin<T extends LivingEntity, M extends Enti
             if (PhoneDuelModels.isPhoneFighter(mob)) {
                 return PhoneDuelModels.createModel(PhoneDuelModels.isIphone(mob));
             }
-            if (mob.hasCustomName()
-                    && NpcSkinTextures.isSchoolCharacter(mob.getCustomName().getString())) {
-                String name = mob.getCustomName().getString();
-                return NpcHumanoidAvatars.createSchoolModel(name, outcast$isFemaleSchoolCharacter(mob));
-            }
-            // Non-school named mobs keep the generic player-shaped fallback.
+            // School NPCs use the vanilla player geometry only: Steve for
+            // male characters and Alex (slim arms) for female characters.
+            // Hair, clothing and all visible details must come from their skin PNGs.
+            boolean slimArms = mob.hasCustomName()
+                && NpcSkinTextures.isSchoolCharacter(mob.getCustomName().getString())
+                && outcast$isFemaleSchoolCharacter(mob);
             var root = MinecraftClient.getInstance().getEntityModelLoader()
-                .getModelPart(EntityModelLayers.PLAYER);
-            return new PlayerEntityModel<>(root, false);
+                .getModelPart(slimArms ? EntityModelLayers.PLAYER_SLIM : EntityModelLayers.PLAYER);
+            return new PlayerEntityModel<>(root, slimArms);
         });
         if (npcModel == null) {
             var root = MinecraftClient.getInstance().getEntityModelLoader()
