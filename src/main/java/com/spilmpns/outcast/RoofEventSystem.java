@@ -87,8 +87,10 @@ public final class RoofEventSystem {
         ServerWorld schoolWorld = SchoolEventSystem.getSchoolWorld();
         if (roof == null || schoolWorld == null) return;
         for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList()) {
+            // Pass the player's actual dimension. Passing schoolWorld here
+            // would make coordinates in the Nether/End look like roof coordinates.
             if (!player.getCommandTags().contains(CHOICE_TAG)
-                    && SchoolEventSystem.isOnRoof(schoolWorld, player.getBlockPos())) {
+                    && SchoolEventSystem.isOnRoof(player.getServerWorld(), player.getBlockPos())) {
                 beginPerformance(server, schoolWorld, roof);
                 return;
             }
