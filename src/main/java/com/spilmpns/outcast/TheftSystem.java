@@ -46,6 +46,12 @@ public final class TheftSystem {
                 }
             }
         }
+        for (Map.Entry<UUID, KnockdownState> entry : KNOCKDOWN_UNTIL.entrySet()) {
+            ServerPlayerEntity player = server.getPlayerManager().getPlayer(entry.getKey());
+            if (player != null) {
+                player.setSwimming(entry.getValue().wasSwimming() && player.isTouchingWater());
+            }
+        }
         PENDING.clear();
         ACTIVE_THIEVES.clear();
         NEXT_THEFT.clear();
