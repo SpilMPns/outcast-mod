@@ -22,6 +22,12 @@ if [ "$roof_lock_count" -lt 5 ]; then
   echo "Rooftop interaction lock is missing from one or more player callbacks" >&2
   exit 1
 fi
+grep -Fq 'RoofEventSystem.isLockedOnRoof(player) || ShameEventSystem.isActiveFor(player)' src/main/java/com/spilmpns/outcast/OutcastMod.java &&
+grep -Fq '|| RoofEventSystem.isLockedOnRoof(player)' src/main/java/com/spilmpns/outcast/MobBehaviorSystem.java &&
+grep -Fq 'RoofEventSystem.isLockedOnRoof(owner)' src/main/java/com/spilmpns/outcast/TheftSystem.java || {
+  echo "Parallel mob, harassment, or theft systems can interrupt the rooftop event" >&2
+  exit 1
+}
 
 # Exactly one leader chooses for all participants. Each player's original
 # ItemStack is snapshotted (preserving NBT/history) and restored on Samsung;
