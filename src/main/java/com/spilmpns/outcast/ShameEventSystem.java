@@ -44,7 +44,7 @@ public final class ShameEventSystem {
     private static final Set<UUID> QUEUED_OR_DONE = new HashSet<>();
     private static final List<UUID> QUEUE = new ArrayList<>();
     private static final Map<UUID, ReturnPoint> RETURN_POINTS = new HashMap<>();
-    private static final Map<UUID, Long> NEXT_REPEAT_AT = new HashMap<>();
+    private static final String REPEAT_TAG_PREFIX = "outcast_shame_repeat_at;";
     private static final long SAMSUNG_REPEAT_DELAY = 12_000L;
     private static final Map<UUID, MobSnapshot> MOB_SNAPSHOTS = new HashMap<>();
     private static final Set<UUID> FILMERS = new HashSet<>();
@@ -77,8 +77,7 @@ public final class ShameEventSystem {
         QUEUED_OR_DONE.clear();
         QUEUE.clear();
         RETURN_POINTS.clear();
-        NEXT_REPEAT_AT.clear();
-        MOB_SNAPSHOTS.clear();
+         MOB_SNAPSHOTS.clear();
         FILMERS.clear();
         BULLIES.clear();
         EVENT_MOB_ENTITY_IDS.clear();
@@ -91,6 +90,33 @@ public final class ShameEventSystem {
         queuePrepared = false;
         arenaCenter = null;
         arenaWorld = null;
+    }
+
+    /** Starts the persistent repeat cycle when a player chooses the Samsung path. */
+    public static void onSamsungChoice(ServerPlayerEntity player) {
+        player.removeCommandTag(DONE_TAG);
+        QUEUED_OR_DONE.remove(player.getUuid());
+        scheduleSamsungRepeat(player);
+    }
+
+    private static void scheduleSamsungRepeat(ServerPlayerEntity player) {
+        long next = player.getServer().getOverworld().getTime() + SAMSUNG_REPEAT_DELAY;
+        for (String tag : new HashSet<>(player.getCommandTags())) {
+            if (tag.startsWith(REPEAT_TAG_PREFIX)) player.removeCommandTag(tag);
+        }
+        player.addCommandTag(REPEAT_TAG_PREFIX + next);
+    }
+
+    private static long getNextRepeatAt(ServerPlayerEntity player) {
+        for (String tag : player.getCommandTags()) {
+            if (!tag.startsWith(REPEAT_TAG_PREFIX)) continue;
+            try {
+                return Long.parseLong(tag.substring(REPEAT_TAG_PREFIX.length()));
+            } catch (NumberFormatException ignored) {
+                return 0L;
+            }
+        }
+        return 0L;
     }
 
     public static boolean isActiveFor(ServerPlayerEntity player) {
@@ -133,7 +159,7 @@ public final class ShameEventSystem {
             if (RoofEventSystem.isSamsungPlayer(player)) {
                 player.removeCommandTag(DONE_TAG);
                 QUEUED_OR_DONE.remove(player.getUuid());
-                NEXT_REPEAT_AT.put(player.getUuid(), player.getServer().getTicks() + SAMSUNG_REPEAT_DELAY);
+                scheduleSamsungRepeat(player);
             } else {
                 player.addCommandTag(DONE_TAG);
                 QUEUED_OR_DONE.add(player.getUuid());
@@ -162,9 +188,12 @@ public final class ShameEventSystem {
         if (SchoolEventSystem.isLessonActive()) return;
         if (!queuePrepared && server.getOverworld().getTime() >= DELAY) {
             List<ServerPlayerEntity> eligible = new ArrayList<>();
+            long worldAge = server.getOverworld().getTime();
             for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList()) {
-                if (player.getCommandTags().contains(DONE_TAG) || QUEUED_OR_DONE.contains(player.getUuid())
-                        || now < NEXT_REPEAT_AT.getOrDefault(player.getUuid(), 0L)
+                boolean samsungRepeat = RoofEventSystem.isSamsungPlayer(player);
+                if ((!samsungRepeat && (player.getCommandTags().contains(DONE_TAG)
+                        || QUEUED_OR_DONE.contains(player.getUuid())))
+                        || (samsungRepeat && worldAge < getNextRepeatAt(player))
                         || RoofEventSystem.isVanillaPlayer(player) || OutcastMod.hasActiveSession(player)) continue;
                 eligible.add(player);
             }
@@ -473,7 +502,7 @@ public final class ShameEventSystem {
             // Samsung choice ends major story events, but leaves periodic shame-square events.
             player.removeCommandTag(DONE_TAG);
             QUEUED_OR_DONE.remove(player.getUuid());
-            NEXT_REPEAT_AT.put(player.getUuid(), now + SAMSUNG_REPEAT_DELAY);
+            scheduleSamsungRepeat(player);
         }
         activePlayer = null;
     }
