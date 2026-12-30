@@ -602,14 +602,20 @@ public final class SchoolEventSystem {
 
     private static void enforceNpcCampusBounds() {
         if (schoolWorld == null || origin == null) return;
-        if (NPC_HOMES.isEmpty()) registerExistingSchoolNpcs();
+        registerExistingSchoolNpcs();
         for (Map.Entry<UUID, NpcHome> entry : new HashMap<>(NPC_HOMES).entrySet()) {
-            var entity = schoolWorld.getEntity(entry.getKey());
+            net.minecraft.entity.Entity entity = null;
+            for (ServerWorld candidate : schoolWorld.getServer().getWorlds()) {
+                entity = candidate.getEntity(entry.getKey());
+                if (entity != null) break;
+            }
+            // Unloaded entities must keep their saved home record until their chunk is loaded again.
+            if (entity == null) continue;
             if (!(entity instanceof VillagerEntity npc)) {
                 NPC_HOMES.remove(entry.getKey());
                 continue;
             }
-            if (isProtected(schoolWorld, npc.getBlockPos())) continue;
+            if (npc.getWorld() == schoolWorld && isProtected(schoolWorld, npc.getBlockPos())) continue;
             NpcHome home = entry.getValue();
             npc.teleport(home.world, home.pos.x, home.pos.y, home.pos.z,
                 java.util.Set.of(), home.yaw, home.pitch);
