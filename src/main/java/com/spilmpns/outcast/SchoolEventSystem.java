@@ -736,10 +736,14 @@ public final class SchoolEventSystem {
         }
     }
 
-    private static void chooseHiddenClass(ServerWorld w, BlockPos o) {
+    private static BlockPos calculateHiddenClass(ServerWorld world, BlockPos o) {
         int[][] rooms = {{-9,-6},{9,-6},{-9,6},{9,6}};
-        int[] chosen = rooms[Math.floorMod(w.getSeed(), rooms.length)];
-        hiddenClass = o.add(chosen[0], 6, chosen[1]);
+        int[] chosen = rooms[Math.floorMod(world.getSeed(), rooms.length)];
+        return o.add(chosen[0], 6, chosen[1]);
+    }
+
+    private static void chooseHiddenClass(ServerWorld w, BlockPos o) {
+        hiddenClass = calculateHiddenClass(w, o);
         // Build a clear, walkable classroom first; place the complete door after
         // clearing the interior so its lower half is not accidentally erased.
         for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) {
@@ -894,12 +898,14 @@ public final class SchoolEventSystem {
 
     private static void saveSchoolTag(MinecraftServer server) {
         if (origin == null || schoolWorld == null) return;
+        SchoolLocationState.get(server).setLocation(schoolWorld, origin);
         String tag = SCHOOL_TAG + schoolWorld.getRegistryKey().getValue() + ";" + origin.getX()
             + ";" + origin.getY() + ";" + origin.getZ();
         for (ServerPlayerEntity p : server.getPlayerManager().getPlayerList()) p.addCommandTag(tag);
     }
 
     private static boolean hasCurrentSchoolTag(MinecraftServer server) {
+        if (SchoolLocationState.get(server).getLocation() != null) return true;
         for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList())
             for (String tag : player.getCommandTags())
                 if (tag.startsWith(SCHOOL_TAG)) return true;
@@ -907,6 +913,28 @@ public final class SchoolEventSystem {
     }
 
     private static boolean loadSchool(MinecraftServer server) {
+        // Prefer world-level location data. Player command tags are retained for
+        // backward compatibility, but must not be the only source of truth:
+        // a new player can join before the original tagged player reconnects.
+        SchoolLocationState.Location saved = SchoolLocationState.get(server).getLocation();
+        if (saved != null) {
+            try {
+                var key = net.minecraft.registry.RegistryKey.of(
+                    net.minecraft.registry.RegistryKeys.WORLD,
+                    net.minecraft.util.Identifier.of(saved.dimension()));
+                ServerWorld savedWorld = server.getWorld(key);
+                if (savedWorld != null) {
+                    origin = saved.origin();
+                    schoolWorld = savedWorld;
+                    hiddenClass = calculateHiddenClass(savedWorld, origin);
+                    schoolBuilt = true;
+                    registerExistingSchoolNpcs();
+                    return true;
+                }
+            } catch (IllegalArgumentException exception) {
+                OutcastMod.LOGGER.error("Saved OUTCAST school dimension is invalid: {}", saved.dimension(), exception);
+            }
+        }
         // Migrate worlds containing an older school layout. Remove only
         // the old generated campus volume and its named school NPCs, then let the
         // current generator rebuild it at the same spawn-side location.
