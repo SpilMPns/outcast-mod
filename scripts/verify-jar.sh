@@ -14,6 +14,14 @@ grep -Fq 'SchoolEventSystem.isOnRoof(player.getServerWorld(), player.getBlockPos
     echo "Rooftop trigger is not checking the player's actual dimension" >&2
     exit 1
   }
+
+# Keep rooftop participants from attacking NPCs or using items and blocks during the scene.
+roof_lock_count=$(grep -F -c 'RoofEventSystem.isLockedOnRoof(roofPlayer)' \
+  src/main/java/com/spilmpns/outcast/OutcastMod.java || true)
+if [ "$roof_lock_count" -lt 5 ]; then
+  echo "Rooftop interaction lock is missing from one or more player callbacks" >&2
+  exit 1
+fi
 jar tf "$JAR" > /tmp/outcast-jar-contents.txt
 
 required_entries=(
