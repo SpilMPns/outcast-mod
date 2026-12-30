@@ -138,6 +138,13 @@ public final class RoofEventSystem {
         } else if (globalPhoneChoice != null && PENDING_RECONNECT.remove(player.getUuid())) {
             applyGlobalChoice(player, globalPhoneChoice);
             PERSONAL_PHONES.remove(player.getUuid());
+        } else if (!performanceActive && !battleActive && !drawPhase && !choicePhase
+                && !WorldPhoneSnapshotState.get(player.getServer().getOverworld())
+                    .get(player.getUuid()).isEmpty()) {
+            // If the server stopped during the duel before a world choice was
+            // committed, restore the exact saved inventory instead of leaving
+            // the player permanently without their phone.
+            restorePersonalPhone(player);
         }
         if (inviteSent && !player.getCommandTags().contains(INVITE_TAG)) {
             invite(player);
