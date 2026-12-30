@@ -171,8 +171,9 @@ grep -Fq 'SoundEvents.ENTITY_GENERIC_EAT' src/main/java/com/spilmpns/outcast/Sch
 
 grep -Fq 'SchoolLocationState.get(server).setLocation(schoolWorld, origin);' src/main/java/com/spilmpns/outcast/SchoolEventSystem.java &&
 grep -Fq 'LESSON_NPC_AI_STATES' src/main/java/com/spilmpns/outcast/SchoolEventSystem.java &&
-grep -Fq 'isNpcPositionSafe(npc, schoolWorld, npc.getPos())' src/main/java/com/spilmpns/outcast/SchoolEventSystem.java || {
-  echo "Persistent school location or collision-safe NPC restoration is missing" >&2
+grep -Fq 'isNpcPositionSafe(npc, schoolWorld, npc.getPos())' src/main/java/com/spilmpns/outcast/SchoolEventSystem.java &&
+grep -Fq 'ShameArenaLocationState.get(server).setLocation(arenaWorld, arenaCenter);' src/main/java/com/spilmpns/outcast/ShameEventSystem.java || {
+  echo "Persistent school/plaza locations or collision-safe NPC restoration are missing" >&2
   exit 1
 }
 grep -Fq 'if (RoofEventSystem.isVanillaPlayer(player)) {' src/main/java/com/spilmpns/outcast/OutcastMod.java &&
@@ -208,6 +209,7 @@ required_entries=(
   "com/spilmpns/outcast/WorldPhoneChoiceState.class"
   "com/spilmpns/outcast/WorldPhoneSnapshotState.class"
   "com/spilmpns/outcast/SchoolLocationState.class"
+  "com/spilmpns/outcast/ShameArenaLocationState.class"
   "com/spilmpns/outcast/BobOutcastSystem.class"
   "com/spilmpns/outcast/client/PhoneDuelModels.class"
   "assets/outcast/textures/entity/phone_iphone.png"
