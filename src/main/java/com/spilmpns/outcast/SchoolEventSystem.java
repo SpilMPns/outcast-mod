@@ -591,7 +591,8 @@ public final class SchoolEventSystem {
 
     private static void registerExistingSchoolNpcs() {
         if (schoolWorld == null || origin == null) return;
-        Box campus = new Box(origin.add(-18, 0, -15), origin.add(18, 20, 32));
+        Box campus = new Box(origin.getX() - 18, origin.getY(), origin.getZ() - 15,
+            origin.getX() + 19, origin.getY() + 21, origin.getZ() + 33);
         for (VillagerEntity villager : schoolWorld.getEntitiesByClass(VillagerEntity.class, campus,
                 entity -> entity.hasCustomName())) {
             NPC_HOMES.putIfAbsent(villager.getUuid(),
@@ -610,7 +611,8 @@ public final class SchoolEventSystem {
             }
             if (isProtected(schoolWorld, npc.getBlockPos())) continue;
             NpcHome home = entry.getValue();
-            npc.teleport(home.world, home.pos.x, home.pos.y, home.pos.z, home.yaw, home.pitch);
+            npc.teleport(home.world, home.pos.x, home.pos.y, home.pos.z,
+                java.util.Set.of(), home.yaw, home.pitch);
             npc.setVelocity(Vec3d.ZERO);
             npc.velocityModified = true;
             npc.setTarget(null);
