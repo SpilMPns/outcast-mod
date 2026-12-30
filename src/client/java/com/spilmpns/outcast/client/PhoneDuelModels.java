@@ -43,8 +43,10 @@ public final class PhoneDuelModels {
         ModelPartData root = data.getRoot();
 
         // The large phone-shaped head is the fighter's main body and face.
+        // iPhone 17 is slightly narrower; the Galaxy model keeps a wider body.
+        float phoneWidth = iphone ? 9.0F : 10.0F;
         root.addChild("head", ModelPartBuilder.create()
-            .uv(0, 0).cuboid(-5.0F, -7.0F, -1.0F, 10.0F, 14.0F, 2.0F),
+            .uv(0, 0).cuboid(-phoneWidth / 2.0F, -7.0F, -1.0F, phoneWidth, 14.0F, 2.0F),
             ModelTransform.NONE);
 
         root.addChild("body", ModelPartBuilder.create()
