@@ -198,7 +198,7 @@ public final class RoofEventSystem {
     private static void addPerformanceParticipant(MinecraftServer server, ServerPlayerEntity player) {
         UUID id = player.getUuid();
         if (player.getCommandTags().contains(CHOICE_TAG) || PARTICIPANTS.contains(id)
-                || ShameEventSystem.isActiveFor(player) || SchoolEventSystem.isLocked(player)) return;
+                || isBusyWithOtherEvent(player)) return;
         RETURNS.putIfAbsent(id, new ReturnPoint(player.getServerWorld(), player.getPos(),
             player.getYaw(), player.getPitch()));
         PARTICIPANTS.add(id);
@@ -313,7 +313,7 @@ public final class RoofEventSystem {
         for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList()) {
             UUID id = player.getUuid();
             if (player.getCommandTags().contains(CHOICE_TAG) || PARTICIPANTS.contains(id)
-                    || ShameEventSystem.isActiveFor(player) || SchoolEventSystem.isLocked(player)) continue;
+                    || isBusyWithOtherEvent(player)) continue;
             RETURNS.putIfAbsent(id, new ReturnPoint(player.getServerWorld(), player.getPos(),
                 player.getYaw(), player.getPitch()));
             PARTICIPANTS.add(id);
@@ -364,7 +364,7 @@ public final class RoofEventSystem {
         for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList()) {
             UUID id = player.getUuid();
             if (player.getCommandTags().contains(CHOICE_TAG) || PARTICIPANTS.contains(id)
-                    || ShameEventSystem.isActiveFor(player) || SchoolEventSystem.isLocked(player)) continue;
+                    || isBusyWithOtherEvent(player)) continue;
             RETURNS.putIfAbsent(id, new ReturnPoint(player.getServerWorld(), player.getPos(),
                 player.getYaw(), player.getPitch()));
             PARTICIPANTS.add(id);
@@ -401,7 +401,7 @@ public final class RoofEventSystem {
         for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList()) {
             UUID id = player.getUuid();
             if (player.getCommandTags().contains(CHOICE_TAG) || PARTICIPANTS.contains(id)
-                    || ShameEventSystem.isActiveFor(player) || SchoolEventSystem.isLocked(player)) continue;
+                    || isBusyWithOtherEvent(player)) continue;
             RETURNS.putIfAbsent(id, new ReturnPoint(player.getServerWorld(), player.getPos(),
                 player.getYaw(), player.getPitch()));
             PARTICIPANTS.add(id);
@@ -426,9 +426,23 @@ public final class RoofEventSystem {
     private static boolean hasPendingPlayers(MinecraftServer server) {
         for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList()) {
             if (player.getCommandTags().contains(CHOICE_TAG) || PARTICIPANTS.contains(player.getUuid())) continue;
-            if (ShameEventSystem.isActiveFor(player) || SchoolEventSystem.isLocked(player)) return true;
+            if (isBusyWithOtherEvent(player)) return true;
         }
         return false;
+    }
+
+    /**
+     * A rooftop scene must not pull a player out of an already-running private
+     * OUTCAST sequence. Recheck this for late joiners in every phase, not only
+     * when the global cutscene first starts.
+     */
+    private static boolean isBusyWithOtherEvent(ServerPlayerEntity player) {
+        return ShameEventSystem.isActiveFor(player)
+            || SchoolEventSystem.isLocked(player)
+            || OutcastMod.hasActiveSession(player)
+            || OutcastMod.isCurled(player)
+            || TheftSystem.isKnockedDown(player)
+            || VillageOutrageSystem.isPunishing(player.getUuid());
     }
 
     private static void holdPlayer(ServerPlayerEntity player) {
