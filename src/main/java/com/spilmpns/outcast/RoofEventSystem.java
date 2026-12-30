@@ -128,6 +128,14 @@ public final class RoofEventSystem {
 
     private static void beginPerformance(MinecraftServer server, ServerWorld world, BlockPos roof) {
         if (performanceActive) return;
+        // The rooftop scene is global: every online player must receive the
+        // complete one-minute speech, not a late choice screen. Wait until
+        // already-running private plaza/classroom scenes have released their
+        // participants before capturing and teleporting the full group.
+        if (SchoolEventSystem.isLessonActive()) return;
+        for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList()) {
+            if (ShameEventSystem.isActiveFor(player) || SchoolEventSystem.isLocked(player)) return;
+        }
         // Never start the cutscene without its single named Bob entity.
         // If his chunk/entity is not available yet, the roof trigger retries on the next tick.
         VillagerEntity bob = findBob(world);
