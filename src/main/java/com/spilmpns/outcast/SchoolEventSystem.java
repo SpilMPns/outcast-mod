@@ -203,8 +203,8 @@ public final class SchoolEventSystem {
 
     public static boolean isProtected(ServerWorld world, BlockPos pos) {
         return schoolBuilt && schoolWorld == world
-            && pos.getX() >= origin.getX() - 18 && pos.getX() <= origin.getX() + 18
-            && pos.getZ() >= origin.getZ() - 15 && pos.getZ() <= origin.getZ() + 44
+            && pos.getX() >= origin.getX() - 19 && pos.getX() <= origin.getX() + 19
+            && pos.getZ() >= origin.getZ() - 16 && pos.getZ() <= origin.getZ() + 44
             && pos.getY() >= origin.getY() && pos.getY() <= origin.getY() + 22;
     }
 
