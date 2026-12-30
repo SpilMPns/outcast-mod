@@ -63,9 +63,10 @@ grep -Fq 'choiceLeaderId = candidate.getUuid();' src/main/java/com/spilmpns/outc
   echo "A leader disconnect can leave the global choice permanently blocked" >&2
   exit 1
 }
-grep -Fq 'BlockPos spectatorPoint = roof.add(0, 0, 6);' src/main/java/com/spilmpns/outcast/RoofEventSystem.java &&
-grep -Fq 'movePhoneFighterToward(iphone, samsung);' src/main/java/com/spilmpns/outcast/RoofEventSystem.java || {
-  echo "Rooftop spectators can obstruct the shared phone duel lane" >&2
+grep -Fq 'keepPlayerOnRoof(player);' src/main/java/com/spilmpns/outcast/RoofEventSystem.java &&
+grep -Fq 'movePhoneFighterToward(iphone, samsung);' src/main/java/com/spilmpns/outcast/RoofEventSystem.java &&
+grep -Fq 'movePhoneFighterToward(samsung, iphone);' src/main/java/com/spilmpns/outcast/RoofEventSystem.java || {
+  echo "Rooftop participants are not kept inside the arena or both phone fighters are not moved" >&2
   exit 1
 }
 grep -Fq 'giveIPhone(participant);' src/main/java/com/spilmpns/outcast/RoofEventSystem.java || {
@@ -76,9 +77,9 @@ grep -Fq 'player.giveItemStack(new ItemStack(ModItems.BULLY_PHONE));' src/main/j
   echo "Global iPhone assignment overwrites the player's held item instead of adding it to inventory" >&2
   exit 1
 }
-grep -Fq 'if (stack.isOf(ModItems.PHONE)) {' src/main/java/com/spilmpns/outcast/RoofEventSystem.java &&
+grep -Fq 'if (vanillaChoice && stack.isOf(ModItems.PHONE)) {' src/main/java/com/spilmpns/outcast/OutcastMod.java &&
 grep -Fq 'boolean vanillaChoice = RoofEventSystem.isVanillaPlayer(player);' src/main/java/com/spilmpns/outcast/OutcastMod.java &&
-grep -Fq 'vanillaChoice ? ModItems.BULLY_PHONE : ModItems.PHONE' src/main/java/com/spilmpns/outcast/OutcastMod.java || {
+grep -Fq 'stack.isOf(vanillaChoice ? ModItems.BULLY_PHONE : ModItems.PHONE)' src/main/java/com/spilmpns/outcast/OutcastMod.java || {
   echo "Players joining after the world choice can receive the wrong or duplicate phone" >&2
   exit 1
 }
