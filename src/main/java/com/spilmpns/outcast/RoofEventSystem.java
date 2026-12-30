@@ -508,6 +508,7 @@ public final class RoofEventSystem {
             RETURNS.putIfAbsent(id, new ReturnPoint(player.getServerWorld(), player.getPos(),
                 player.getYaw(), player.getPitch()));
             PARTICIPANTS.add(id);
+            removePersonalPhone(player);
             holdPlayer(player);
             sendDuelState(player, false, true, 0, 0, "НИЧЬЯ!");
         }
@@ -546,6 +547,7 @@ public final class RoofEventSystem {
             RETURNS.putIfAbsent(id, new ReturnPoint(player.getServerWorld(), player.getPos(),
                 player.getYaw(), player.getPitch()));
             PARTICIPANTS.add(id);
+            removePersonalPhone(player);
             holdPlayer(player);
             ServerPlayNetworking.send(player, new BobInvitePayload(true, true,
                 "Боб закончил разговор. Выбери iPhone 17 или свой Samsung Galaxy S7 Edge Olympic Games Limited Edition."));
