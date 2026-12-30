@@ -48,6 +48,8 @@ public final class RoofEventSystem {
     private static long performanceEndsAt;
     private static long nextLineAt;
     private static int lineIndex;
+    private static long nextBobTeleportAt;
+    private static int bobLocationIndex;
 
     private RoofEventSystem() {}
 
@@ -58,6 +60,7 @@ public final class RoofEventSystem {
 
     private static void tick(MinecraftServer server) {
         ServerWorld world = server.getOverworld();
+        tickBobRoaming(server);
         if (!inviteSent && world.getTime() >= INVITE_AT_WORLD_AGE) {
             inviteSent = true;
             for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList()) {
@@ -161,6 +164,32 @@ public final class RoofEventSystem {
         }
         server.getPlayerManager().broadcast(Text.literal("Боб ждёт всех на крыше школы.")
             .formatted(Formatting.DARK_RED, Formatting.BOLD), false);
+    }
+
+    private static void tickBobRoaming(MinecraftServer server) {
+        if (performanceActive || choicePhase || server.getTicks() < nextBobTeleportAt) return;
+        ServerWorld schoolWorld = SchoolEventSystem.getSchoolWorld();
+        BlockPos roof = SchoolEventSystem.getRoofCenter();
+        if (schoolWorld == null || roof == null) return;
+        VillagerEntity bob = findBob(schoolWorld);
+        if (bob == null) return;
+        BlockPos origin = roof.add(0, -19, 0);
+        int[][] stops = {
+            {-12, 1, -7},
+            {12, 7, -2},
+            {-12, 13, 3},
+            {12, 13, 8}
+        };
+        int[] stop = stops[bobLocationIndex++ % stops.length];
+        bob.teleport(schoolWorld, origin.getX() + stop[0] + 0.5,
+            origin.getY() + stop[1], origin.getZ() + stop[2] + 0.5,
+            Set.of(), bob.getYaw(), bob.getPitch());
+        bob.setVelocity(Vec3d.ZERO);
+        bob.velocityModified = true;
+        bob.setTarget(null);
+        bob.setAttacking(false);
+        bob.getNavigation().stop();
+        nextBobTeleportAt = server.getTicks() + 50L * 20L;
     }
 
     private static VillagerEntity findBob(ServerWorld world) {
@@ -286,6 +315,8 @@ public final class RoofEventSystem {
         performanceEndsAt = 0L;
         nextLineAt = 0L;
         lineIndex = 0;
+        nextBobTeleportAt = 0L;
+        bobLocationIndex = 0;
     }
 
     private record ReturnPoint(ServerWorld world, Vec3d pos, float yaw, float pitch) {}
