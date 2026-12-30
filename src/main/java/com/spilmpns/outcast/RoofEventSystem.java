@@ -838,8 +838,8 @@ public final class RoofEventSystem {
             ServerPlayerEntity player = server.getPlayerManager().getPlayer(id);
             if (player != null) {
                 sendDuelState(player, false, false, 0, 0, "");
-                // A player is released immediately after making their own choice.
-                // Do not teleport them back later when another participant chooses.
+                // The global outcome has already been applied to every participant;
+                // do not teleport anyone back after the event ends.
                 player.sendMessage(Text.literal("Событие на крыше завершено.")
                     .formatted(Formatting.GRAY), false);
             }
@@ -847,8 +847,6 @@ public final class RoofEventSystem {
         PARTICIPANTS.clear();
         CHOICES.clear();
         PERSONAL_PHONES.keySet().removeIf(id -> !PENDING_RECONNECT.contains(id));
-        PARTICIPANTS.clear();
-        CHOICES.clear();
         choiceLeaderId = null;
         RETURNS.clear();
     }
