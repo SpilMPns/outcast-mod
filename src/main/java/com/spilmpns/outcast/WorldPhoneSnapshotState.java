@@ -1,6 +1,5 @@
 package com.spilmpns.outcast;
 
-import com.mojang.serialization.Dynamic;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.nbt.NbtElement;
@@ -9,7 +8,6 @@ import net.minecraft.nbt.NbtOps;
 import net.minecraft.registry.RegistryOps;
 import net.minecraft.registry.RegistryWrapper;
 import net.minecraft.server.world.ServerWorld;
-import net.minecraft.util.Uuids;
 import net.minecraft.world.PersistentState;
 
 import java.util.ArrayList;
