@@ -285,6 +285,16 @@ public final class OutcastMod implements ModInitializer {
             return ActionResult.PASS;
         });
 
+        // Keep the active plaza participant isolated from outside damage sources.
+        // The plaza scene has no damage phase; projectiles and environmental hits
+        // must not let bystanders interrupt the private one-minute sequence.
+        ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> {
+            if (entity instanceof ServerPlayerEntity participant && ShameEventSystem.isActiveFor(participant)) {
+                return false;
+            }
+            return true;
+        });
+
         // Creative attacks may deal damage, but must never trigger OUTCAST retaliation.
         ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, baseDamage, damageTaken, blocked) -> {
             if (!(entity instanceof MobEntity mob)
