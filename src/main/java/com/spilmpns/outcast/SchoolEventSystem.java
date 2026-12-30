@@ -356,6 +356,11 @@ public final class SchoolEventSystem {
     }
 
     private static BlockPos findLevelGround(ServerWorld world, BlockPos around) {
+        // Prefer a naturally flat site, but remember the nearest dry solid surface as
+        // a fallback. The school builds its own continuous floor/platform, so requiring
+        // a naturally flat 35x29 clearing can otherwise prevent the school from ever
+        // appearing in forests, hills, and most normal survival terrain.
+        BlockPos fallback = null;
         for (int r = 0; r <= 48; r += 4) {
             for (int dx = -r; dx <= r; dx += 4) for (int dz = -r; dz <= r; dz += 4) {
                 BlockPos top = world.getTopPosition(net.minecraft.world.Heightmap.Type.MOTION_BLOCKING_NO_LEAVES,
@@ -363,6 +368,7 @@ public final class SchoolEventSystem {
                 BlockPos floor = top.down();
                 if (!world.getBlockState(floor).isSolidBlock(world, floor)
                         || !world.getFluidState(floor).isEmpty()) continue;
+                if (fallback == null) fallback = floor.toImmutable();
                 boolean flat = true;
                 for (int x = -17; x <= 17 && flat; x += 2) for (int z = -14; z <= 14; z += 2) {
                     BlockPos p = world.getTopPosition(net.minecraft.world.Heightmap.Type.MOTION_BLOCKING_NO_LEAVES,
@@ -374,7 +380,7 @@ public final class SchoolEventSystem {
                 if (flat) return floor;
             }
         }
-        return null;
+        return fallback;
     }
 
     private static void buildShellAndFloors(ServerWorld w, BlockPos o) {
