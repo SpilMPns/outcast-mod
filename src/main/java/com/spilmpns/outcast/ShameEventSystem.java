@@ -341,12 +341,13 @@ public final class ShameEventSystem {
     private static void prepareArenaTerrain(ServerWorld world, BlockPos center) {
         for (int x = -9; x <= 9; x++) {
             for (int z = -9; z <= 9; z++) {
+                // Include leaves in the heightmap so the whole canopy is cleared.
                 BlockPos surface = world.getTopPosition(
-                    net.minecraft.world.Heightmap.Type.MOTION_BLOCKING_NO_LEAVES,
+                    net.minecraft.world.Heightmap.Type.MOTION_BLOCKING,
                     center.add(x, 0, z));
                 int surfaceY = surface.getY() - 1;
-                // Clear the full build volume, including trees and elevated terrain.
-                for (int y = Math.min(surfaceY, center.getY() + 20); y >= center.getY() - 4; y--) {
+                // Clear from the actual top of foliage/terrain, not a capped height.
+                for (int y = surfaceY; y >= center.getY() - 4; y--) {
                     BlockPos pos = new BlockPos(center.getX() + x, y, center.getZ() + z);
                     if (y >= center.getY()) {
                         world.setBlockState(pos, Blocks.AIR.getDefaultState(), 3);
