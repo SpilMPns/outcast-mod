@@ -48,7 +48,9 @@ public final class DuelCatalogModelLoader {
                     JsonArray definition = element.getAsJsonArray();
                     // Custom-texture models are intentionally deferred until their source
                     // textures and UV/material data are ported together.
-                    if (definition.get(1).isJsonNull()) {
+                    if (definition.size() < 5 || definition.get(0).isJsonNull()
+                            || definition.get(1).isJsonNull()
+                            || !isValidCubeList(definition.get(4))) {
                         skippedWithoutTexture++;
                         continue;
                     }
@@ -130,11 +132,13 @@ public final class DuelCatalogModelLoader {
         for (JsonElement element : cubes) {
             JsonArray cube = element.getAsJsonArray();
             String bone = cube.get(0).getAsString();
-            if (jointResolved.add(bone)) {
-                JsonElement joint = cube.get(8);
-                if (joint != null && !joint.isJsonNull()) {
-                    joints.put(bone, vector(joint));
-                }
+            JsonElement joint = cube.size() > 8 ? cube.get(8) : null;
+            // Do not mark a bone as resolved until an actual joint is present.
+            // Some catalog entries put a null joint on the first cube and a valid
+            // joint on a later cube belonging to the same bone.
+            if (!jointResolved.contains(bone) && joint != null && !joint.isJsonNull()) {
+                joints.put(bone, vector(joint));
+                jointResolved.add(bone);
             }
         }
         for (String bone : humanoidBones) {
@@ -178,6 +182,27 @@ public final class DuelCatalogModelLoader {
 
         return new PlayerEntityModel<>(TexturedModelData.of(modelData, textureWidth, textureHeight)
             .createModel(), false);
+    }
+
+    private static boolean isValidCubeList(JsonElement element) {
+        if (element == null || !element.isJsonArray()) return false;
+        JsonArray cubes = element.getAsJsonArray();
+        for (JsonElement cubeElement : cubes) {
+            if (!cubeElement.isJsonArray()) return false;
+            JsonArray cube = cubeElement.getAsJsonArray();
+            if (cube.size() < 7 || cube.get(0).isJsonNull()
+                    || !cube.get(1).isJsonArray() || cube.get(1).getAsJsonArray().size() < 6
+                    || !cube.get(2).isJsonArray() || cube.get(2).getAsJsonArray().size() < 2) {
+                return false;
+            }
+            for (int index : new int[] {3, 4, 5, 7, 8}) {
+                if (cube.size() > index && !cube.get(index).isJsonNull()) {
+                    JsonElement vector = cube.get(index);
+                    if (!vector.isJsonArray() || vector.getAsJsonArray().size() < 3) return false;
+                }
+            }
+        }
+        return true;
     }
 
     private static synchronized boolean hasCompatibleTexture(Identifier texture, int expectedWidth,
