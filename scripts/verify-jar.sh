@@ -168,6 +168,19 @@ grep -Fq 'SoundEvents.ENTITY_GENERIC_EAT' src/main/java/com/spilmpns/outcast/Sch
   echo "Uncle's periodic mouth-like sound is missing" >&2
   exit 1
 }
+
+grep -Fq 'SchoolLocationState.get(server).setLocation(schoolWorld, origin);' src/main/java/com/spilmpns/outcast/SchoolEventSystem.java &&
+grep -Fq 'LESSON_NPC_AI_STATES' src/main/java/com/spilmpns/outcast/SchoolEventSystem.java &&
+grep -Fq 'isNpcPositionSafe(npc, schoolWorld, npc.getPos())' src/main/java/com/spilmpns/outcast/SchoolEventSystem.java || {
+  echo "Persistent school location or collision-safe NPC restoration is missing" >&2
+  exit 1
+}
+grep -Fq 'if (RoofEventSystem.isVanillaPlayer(player)) {' src/main/java/com/spilmpns/outcast/OutcastMod.java &&
+grep -Fq 'SchoolEventSystem.isProtected(schoolWorld, pos)) return false;' src/main/java/com/spilmpns/outcast/OutcastMod.java &&
+grep -Fq 'SchoolEventSystem.teleportNpcSafely(bob, schoolWorld' src/main/java/com/spilmpns/outcast/RoofEventSystem.java || {
+  echo "Vanilla choice isolation, school protection, or safe Bob roaming is missing" >&2
+  exit 1
+}
 for character in 'Анна Волкова' 'Максим Орлов' 'София Белова' 'Даниил Крылов' \
                  'Ева Миронова' 'Илья Соколов' 'Мария Лебедева' 'Артём Фомин' \
                  'Кирилл Егоров' 'Алиса Павлова' 'Никита Жуков' 'Вера Смирнова' \
@@ -194,6 +207,7 @@ required_entries=(
   "com/spilmpns/outcast/PhoneDuelPayload.class"
   "com/spilmpns/outcast/WorldPhoneChoiceState.class"
   "com/spilmpns/outcast/WorldPhoneSnapshotState.class"
+  "com/spilmpns/outcast/SchoolLocationState.class"
   "com/spilmpns/outcast/BobOutcastSystem.class"
   "com/spilmpns/outcast/client/PhoneDuelModels.class"
   "assets/outcast/textures/entity/phone_iphone.png"
