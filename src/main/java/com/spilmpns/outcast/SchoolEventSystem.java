@@ -15,6 +15,7 @@ import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.sound.SoundEvents;
+import net.minecraft.sound.SoundCategory;
 import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
 import net.minecraft.util.math.BlockPos;
@@ -100,6 +101,7 @@ public final class SchoolEventSystem {
     private static boolean lessonActive;
     private static boolean lessonStarted;
     private static boolean schoolBuilt;
+    private static long nextUncleMouthSoundAt;
 
     private SchoolEventSystem() {}
 
@@ -122,6 +124,7 @@ public final class SchoolEventSystem {
             RETURNS.clear();
             NPC_HOMES.clear();
             nextNpcBoundaryCheckAt = 0L;
+            nextUncleMouthSoundAt = 0L;
         });
     }
 
@@ -195,6 +198,10 @@ public final class SchoolEventSystem {
             if (buildSchool(server.getOverworld())) saveSchoolTag(server);
             else nextBuildRetryAt = now + 200L;
         }
+        if (schoolBuilt && now >= nextUncleMouthSoundAt) {
+            playUncleMouthSound(server, now);
+            nextUncleMouthSoundAt = now + 65L + server.getOverworld().random.nextInt(75);
+        }
         if (schoolBuilt && now >= nextNpcBoundaryCheckAt) {
             enforceNpcCampusBounds();
             nextNpcBoundaryCheckAt = now + 20L;
@@ -237,6 +244,25 @@ public final class SchoolEventSystem {
             lessonLineIndex++;
             nextLessonLineAt = now + 80L;
         }
+    }
+
+    private static void playUncleMouthSound(MinecraftServer server, long now) {
+        if (schoolWorld == null || !schoolWorld.getRegistryKey().equals(server.getOverworld().getRegistryKey())
+                && schoolWorld.getPlayers().isEmpty()) return;
+        for (VillagerEntity npc : schoolWorld.getEntitiesByClass(VillagerEntity.class,
+                new Box(origin).expand(64, 32, 64),
+                entity -> entity.hasCustomName()
+                    && entity.getCustomName().getString().equals("Дядька"))) {
+            // Low-volume, irregular villager vocalization gives the passive
+            // character a subtle mouth-movement sound without making him hostile.
+            schoolWorld.playSound(null, npc.getX(), npc.getY(), npc.getZ(),
+                SoundEvents.ENTITY_VILLAGER_AMBIENT, SoundCategory.NEUTRAL, 0.22F, 0.62F);
+            return;
+        }
+    }
+
+    public static ServerWorld getSchoolWorld() {
+        return schoolWorld;
     }
 
     private static boolean playerFoundHiddenClass(MinecraftServer server) {
