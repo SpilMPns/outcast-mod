@@ -188,7 +188,7 @@ public final class SchoolEventSystem {
         return schoolBuilt && schoolWorld == world
             && pos.getX() >= origin.getX() - 18 && pos.getX() <= origin.getX() + 18
             && pos.getZ() >= origin.getZ() - 15 && pos.getZ() <= origin.getZ() + 32
-            && pos.getY() >= origin.getY() && pos.getY() <= origin.getY() + 20;
+            && pos.getY() >= origin.getY() && pos.getY() <= origin.getY() + 22;
     }
 
     private static void tick(MinecraftServer server) {
