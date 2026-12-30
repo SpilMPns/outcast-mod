@@ -224,9 +224,9 @@ public final class RoofEventSystem {
                     if (PARTICIPANTS.contains(candidate.getUuid())) {
                         choiceLeaderId = candidate.getUuid();
                         if (choicePhase) {
-                            ServerPlayNetworking.send(candidate, new BobInvitePayload(true, true,
-                                "Главный игрок отключился. Теперь ты принимаешь решение за всех: iPhone 17 или Samsung."));
-                            candidate.sendMessage(Text.literal("Главный игрок отключился. Теперь решение за тобой.")
+                            ServerPlayNetworking.send(candidate, new BobInvitePayload(true, false,
+                                "Главный игрок отключился. Теперь подбери один из двух телефонов на крыше — твой выбор станет общим."));
+                            candidate.sendMessage(Text.literal("Главный игрок отключился. Теперь подбери один из двух телефонов на крыше.")
                                 .formatted(Formatting.GOLD, Formatting.BOLD), false);
                         }
                         break;
@@ -817,8 +817,8 @@ public final class RoofEventSystem {
                 if (server.getPlayerManager().getPlayer(id) != null) {
                     choiceLeaderId = id;
                     ServerPlayerEntity promoted = server.getPlayerManager().getPlayer(id);
-                    ServerPlayNetworking.send(promoted, new BobInvitePayload(true, true,
-                        "Теперь ты принимаешь решение за всех: iPhone 17 или Samsung."));
+                    ServerPlayNetworking.send(promoted, new BobInvitePayload(true, false,
+                        "Теперь ты главный игрок. Подбери один из двух телефонов на крыше, чтобы выбрать за всех."));
                     break;
                 }
             }
@@ -1118,6 +1118,7 @@ public final class RoofEventSystem {
         iphoneItem.setCustomName(Text.literal("iPhone 17"));
         iphoneItem.setCustomNameVisible(true);
         iphoneItem.setNeverDespawn();
+        iphoneItem.setInvulnerable(true);
         iphoneItem.setPickupDelay(10);
         iphoneItem.addCommandTag(IPHONE_GROUND_CHOICE_TAG);
         if (!world.spawnEntity(iphoneItem)) {
@@ -1129,6 +1130,7 @@ public final class RoofEventSystem {
         samsungItem.setCustomName(Text.literal("Samsung Galaxy S7 Edge Olympic Games Limited Edition"));
         samsungItem.setCustomNameVisible(true);
         samsungItem.setNeverDespawn();
+        samsungItem.setInvulnerable(true);
         samsungItem.setPickupDelay(10);
         samsungItem.addCommandTag(SAMSUNG_GROUND_CHOICE_TAG);
         if (!world.spawnEntity(samsungItem)) {
