@@ -148,6 +148,8 @@ public final class SchoolEventSystem {
         if (!lessonActive || hiddenClass == null || player.isCreative() || player.isSpectator()
                 || RoofEventSystem.isVanillaPlayer(player) || RoofEventSystem.isSamsungPlayer(player)
                 || RoofEventSystem.isEventParticipant(player) || ShameEventSystem.isActiveFor(player)
+                || OutcastMod.hasActiveSession(player) || OutcastMod.isCurled(player)
+                || TheftSystem.isKnockedDown(player) || VillageOutrageSystem.isPunishing(player.getUuid())
                 || !player.isAlive()) return;
         RETURNS.putIfAbsent(player.getUuid(), new ReturnPoint(player.getServerWorld(), player.getPos(),
             player.getYaw(), player.getPitch()));
@@ -309,7 +311,9 @@ public final class SchoolEventSystem {
         nextLessonLineAt = now;
         for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList()) {
             if (RoofEventSystem.isVanillaPlayer(player) || RoofEventSystem.isSamsungPlayer(player)
-                    || RoofEventSystem.isEventParticipant(player) || ShameEventSystem.isActiveFor(player)) continue;
+                    || RoofEventSystem.isEventParticipant(player) || ShameEventSystem.isActiveFor(player)
+                    || OutcastMod.hasActiveSession(player) || OutcastMod.isCurled(player)
+                    || TheftSystem.isKnockedDown(player) || VillageOutrageSystem.isPunishing(player.getUuid())) continue;
             // Creative and spectator players may observe the event, but are not
             // participants and should not receive its event HUD/title/sound.
             if (player.isCreative() || player.isSpectator() || !player.isAlive()) continue;
