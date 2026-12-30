@@ -715,7 +715,7 @@ public final class SchoolEventSystem {
     }
 
     private static void spawnUncle(ServerWorld world, BlockPos o) {
-        SchoolNpcEntity uncle = EntityType.VILLAGER.create(world);
+        SchoolNpcEntity uncle = SchoolNpcEntity.TYPE.create(world);
         if (uncle == null) return;
         uncle.refreshPositionAndAngles(o.getX() + 0.5, o.getY() + 1, o.getZ() + 24.5, 180.0F, 0.0F);
         uncle.setCustomName(Text.literal("Дядька"));
@@ -730,7 +730,7 @@ public final class SchoolEventSystem {
         String[] names = {"Анна Волкова", "Максим Орлов", "София Белова", "Даниил Крылов",
             "Ева Миронова", "Илья Соколов", "Мария Лебедева", "Артём Фомин"};
         for (int i = 0; i < names.length; i++) {
-            SchoolNpcEntity npc = EntityType.VILLAGER.create(world);
+            SchoolNpcEntity npc = SchoolNpcEntity.TYPE.create(world);
             if (npc == null) continue;
             int floor = i % 3;
             int x = (i % 2 == 0) ? -12 : 12;
@@ -751,7 +751,7 @@ public final class SchoolEventSystem {
         String[] classmates = {"Кирилл Егоров", "Алиса Павлова", "Никита Жуков", "Вера Смирнова"};
         int[][] seats = {{-1,-1},{1,-1},{-1,1},{1,1}};
         for (int i = 0; i < classmates.length; i++) {
-            SchoolNpcEntity student = EntityType.VILLAGER.create(world);
+            SchoolNpcEntity student = SchoolNpcEntity.TYPE.create(world);
             if (student == null) continue;
             student.refreshPositionAndAngles(hiddenClass.getX() + seats[i][0] + 0.5,
                 hiddenClass.getY() + 1, hiddenClass.getZ() + seats[i][1] + 0.5, 180, 0);
@@ -766,7 +766,7 @@ public final class SchoolEventSystem {
                 new Vec3d(o.getX(), o.getY() + 7, o.getZ() - 5.5)
             });
         }
-        SchoolNpcEntity bob = EntityType.VILLAGER.create(world);
+        SchoolNpcEntity bob = SchoolNpcEntity.TYPE.create(world);
         if (bob != null) {
             bob.refreshPositionAndAngles(hiddenClass.getX() + 1.5, hiddenClass.getY() + 1, hiddenClass.getZ() + 0.5, 180, 0);
             bob.setCustomName(Text.literal("Задира Боб"));
@@ -776,7 +776,7 @@ public final class SchoolEventSystem {
             world.spawnEntity(bob);
             registerNpc(bob);
         }
-        SchoolNpcEntity teacher = EntityType.VILLAGER.create(world);
+        SchoolNpcEntity teacher = SchoolNpcEntity.TYPE.create(world);
         if (teacher != null) {
             teacher.refreshPositionAndAngles(hiddenClass.getX() + 0.5, hiddenClass.getY() + 1, hiddenClass.getZ() - 1.5, 180, 0);
             teacher.setCustomName(Text.literal("Учительница Елена"));
