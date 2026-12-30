@@ -33,6 +33,21 @@ public final class VillageOutrageSystem {
 
     private VillageOutrageSystem() {}
 
+    /** Drops server-scoped pursuit state before another world is loaded. */
+    public static void reset(MinecraftServer server) {
+        for (Punishment punishment : ACTIVE.values()) {
+            for (ServerWorld world : server.getWorlds()) {
+                for (UUID villagerId : punishment.residents) {
+                    if (world.getEntity(villagerId) instanceof VillagerEntity villager) {
+                        villager.getNavigation().stop();
+                        villager.setTarget(null);
+                    }
+                }
+            }
+        }
+        ACTIVE.clear();
+    }
+
     public static boolean isVillageArea(ServerWorld world, BlockPos pos) {
         return !findResidents(world, pos).isEmpty();
     }
