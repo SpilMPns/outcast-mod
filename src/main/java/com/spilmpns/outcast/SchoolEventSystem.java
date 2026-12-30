@@ -115,8 +115,13 @@ public final class SchoolEventSystem {
             schoolWorld = null;
             origin = null;
             hiddenClass = null;
+            lessonEndsAt = 0L;
+            nextLessonLineAt = 0L;
+            lessonLineIndex = 0;
             nextBuildRetryAt = 0L;
             playerSeen = false;
+            PARTICIPANTS.clear();
+            RETURNS.clear();
             NPC_HOMES.clear();
             nextNpcBoundaryCheckAt = 0L;
         });
