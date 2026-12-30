@@ -194,6 +194,7 @@ public final class TheftSystem {
             List<MobEntity> mobs = world.getEntitiesByClass(
                 MobEntity.class, new Box(pos).expand(12.0),
                 mob -> mob.isAlive() && !mob.isRemoved()
+                    && !(mob instanceof SchoolNpcEntity)
                     && mob.getMainHandStack().isEmpty()
                     && now >= NEXT_THEFT.getOrDefault(mob.getUuid(), 0L)
             );
