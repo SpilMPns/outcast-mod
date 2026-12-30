@@ -51,7 +51,6 @@ public final class RoofEventSystem {
     private static boolean choicePhase;
     private static boolean battleActive;
     private static boolean drawPhase;
-    private static long battleEndsAt;
     private static long drawEndsAt;
     private static UUID iphoneFighterId;
     private static UUID samsungFighterId;
@@ -291,8 +290,6 @@ public final class RoofEventSystem {
         performanceActive = false;
         battleActive = true;
         drawPhase = false;
-        battleEndsAt = server.getTicks() + 30L * 20L;
-        nextDuelAttackAt = server.getTicks() + 30L;
         clearBossBars();
         ServerWorld schoolWorld = SchoolEventSystem.getSchoolWorld();
         BlockPos roof = SchoolEventSystem.getRoofCenter();
@@ -301,6 +298,9 @@ public final class RoofEventSystem {
             battleActive = false;
             return;
         }
+        // spawnPhoneFighters clears stale actors and their previous attack timer.
+        // Set the first strike only after spawning, otherwise it would fire immediately.
+        nextDuelAttackAt = server.getTicks() + 30L;
         iphoneBossBar = new ServerBossBar(Text.literal("iPhone 17"),
             BossBar.Color.RED, BossBar.Style.PROGRESS);
         samsungBossBar = new ServerBossBar(Text.literal("Samsung Galaxy S7 Edge Olympic Games Limited Edition"),
@@ -654,7 +654,6 @@ public final class RoofEventSystem {
         battleActive = false;
         drawPhase = false;
         clearBossBars();
-        battleEndsAt = 0L;
         drawEndsAt = 0L;
         performanceEndsAt = 0L;
         nextLineAt = 0L;
