@@ -286,6 +286,7 @@ public final class RoofEventSystem {
             OutcastMod.applyVanillaChoice(player);
         } else {
             player.addCommandTag("outcast_samsung_choice");
+            ShameEventSystem.onSamsungChoice(player);
         }
         ServerPlayNetworking.send(player, new BobInvitePayload(true, false,
             chooseBobPhone
