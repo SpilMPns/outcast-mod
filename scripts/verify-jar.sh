@@ -22,6 +22,17 @@ if [ "$roof_lock_count" -lt 5 ]; then
   echo "Rooftop interaction lock is missing from one or more player callbacks" >&2
   exit 1
 fi
+
+grep -Fq 'spawnPhoneFighters(server, schoolWorld, roof)' \
+  src/main/java/com/spilmpns/outcast/RoofEventSystem.java || {
+    echo "Rooftop duel does not spawn phone fighter entities" >&2
+    exit 1
+  }
+grep -Fq 'PhoneDuelModels.createModel' \
+  src/client/java/com/spilmpns/outcast/client/mixin/MobNpcRendererMixin.java || {
+    echo "Phone fighter renderer is not connected to its custom model" >&2
+    exit 1
+  }
 jar tf "$JAR" > /tmp/outcast-jar-contents.txt
 
 required_entries=(
@@ -36,6 +47,9 @@ required_entries=(
   "com/spilmpns/outcast/BobInvitePayload.class"
   "com/spilmpns/outcast/PhoneChoicePayload.class"
   "com/spilmpns/outcast/PhoneDuelPayload.class"
+  "com/spilmpns/outcast/client/PhoneDuelModels.class"
+  "assets/outcast/textures/entity/phone_iphone.png"
+  "assets/outcast/textures/entity/phone_samsung.png"
   "assets/outcast/duel_models.json.gz"
   "assets/outcast/models/item/phone.json"
   "assets/outcast/models/item/bully_phone.json"
