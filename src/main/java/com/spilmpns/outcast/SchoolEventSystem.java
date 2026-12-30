@@ -82,6 +82,7 @@ public final class SchoolEventSystem {
     private static final Map<UUID, NpcHome> NPC_HOMES = new HashMap<>();
     private static final Map<UUID, Vec3d[]> STUDENT_ROUTES = new HashMap<>();
     private static final Map<UUID, Integer> STUDENT_ROUTE_INDEX = new HashMap<>();
+    private static final Map<UUID, Boolean> LESSON_NPC_AI_STATES = new HashMap<>();
     private static long nextStudentRouteAt;
     private static long nextNpcBoundaryCheckAt;
     private static ServerWorld schoolWorld;
@@ -119,6 +120,7 @@ public final class SchoolEventSystem {
             NPC_HOMES.clear();
             STUDENT_ROUTES.clear();
             STUDENT_ROUTE_INDEX.clear();
+            LESSON_NPC_AI_STATES.clear();
             nextStudentRouteAt = 0L;
             nextNpcBoundaryCheckAt = 0L;
             nextUncleMouthSoundAt = 0L;
@@ -307,12 +309,14 @@ public final class SchoolEventSystem {
         for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList()) {
             if (RoofEventSystem.isVanillaPlayer(player) || RoofEventSystem.isSamsungPlayer(player)
                     || RoofEventSystem.isEventParticipant(player) || ShameEventSystem.isActiveFor(player)) continue;
+            // Creative and spectator players may observe the event, but are not
+            // participants and should not receive its event HUD/title/sound.
+            if (player.isCreative() || player.isSpectator() || !player.isAlive()) continue;
             ServerPlayNetworking.send(player, new ShameEventPayload(true,
                 LESSON_TITLE, (int) LESSON_LENGTH));
             OutcastMod.showVanillaTitle(player, Text.literal(LESSON_TITLE)
                 .formatted(Formatting.GOLD, Formatting.BOLD), 70);
             player.playSound(SoundEvents.BLOCK_BELL_USE, 1.0F, 1.0F);
-            if (player.isCreative() || player.isSpectator() || !player.isAlive()) continue;
             RETURNS.put(player.getUuid(), new ReturnPoint(player.getServerWorld(), player.getPos(),
                 player.getYaw(), player.getPitch()));
             PARTICIPANTS.add(player.getUuid());
@@ -336,7 +340,7 @@ public final class SchoolEventSystem {
         // The original hidden room was only cleared to 5x5, while the old
         // gathering seats extended beyond its walls and through classroom furniture.
         // Prepare a wider clear interior inside the existing room before seating NPCs.
-        for (int x = -5; x <= 5; x++) for (int z = -3; z <= 3; z++) {
+        for (int x = -5; x <= 5; x++) for (int z = -5; z <= 5; z++) {
             schoolWorld.setBlockState(hiddenClass.add(x, 0, z), Blocks.SMOOTH_STONE.getDefaultState(), 3);
             for (int y = 1; y <= 4; y++) {
                 schoolWorld.setBlockState(hiddenClass.add(x, y, z), Blocks.AIR.getDefaultState(), 3);
@@ -350,15 +354,23 @@ public final class SchoolEventSystem {
                 && !npc.getCustomName().getString().equals("Задира Боб")
                 && !npc.getCustomName().getString().equals("Учительница Елена")
                 && !npc.getCustomName().getString().equals("Дядька"));
-        int[][] seats = {{-4,-1},{-2,-1},{0,-1},{2,-1},{4,-1},
-                         {-4,1},{-2,1},{0,1},{2,1},{4,1}};
-        int count = Math.min(10, students.size());
+        int[][] seats = {{-3,-2},{-1,-2},{1,-2},{3,-2},
+                         {-3,0},{-1,0},{1,0},{3,0},
+                         {-3,2},{-1,2},{1,2},{3,2}};
+        int count = Math.min(seats.length, students.size());
         for (int i = 0; i < count; i++) {
             SchoolNpcEntity student = students.get(i);
+            Vec3d preferred = new Vec3d(hiddenClass.getX() + seats[i][0] + 0.5,
+                hiddenClass.getY() + 1, hiddenClass.getZ() + seats[i][1] + 0.5);
+            Vec3d safe = findSafeNpcPosition(student, schoolWorld, preferred);
+            if (safe == null) {
+                OutcastMod.LOGGER.warn("Could not find a clear lesson seat for {}", student.getName().getString());
+                continue;
+            }
+            LESSON_NPC_AI_STATES.putIfAbsent(student.getUuid(), student.isAiDisabled());
             student.getNavigation().stop();
             student.setAiDisabled(true);
-            student.refreshPositionAndAngles(hiddenClass.getX() + seats[i][0] + 0.5,
-                hiddenClass.getY() + 1, hiddenClass.getZ() + seats[i][1] + 0.5,
+            student.refreshPositionAndAngles(safe.x, safe.y, safe.z,
                 student.getYaw(), student.getPitch());
             student.setVelocity(Vec3d.ZERO);
             student.velocityModified = true;
@@ -367,15 +379,23 @@ public final class SchoolEventSystem {
                 new Box(hiddenClass).expand(24, 8, 24), entity -> entity.hasCustomName())) {
             String name = npc.getCustomName().getString();
             if (name.equals("Задира Боб")) {
+                Vec3d safe = findSafeNpcPosition(npc, schoolWorld,
+                    new Vec3d(hiddenClass.getX() + 2.0, hiddenClass.getY() + 1,
+                        hiddenClass.getZ() + 4.0));
+                if (safe == null) continue;
+                LESSON_NPC_AI_STATES.putIfAbsent(npc.getUuid(), npc.isAiDisabled());
                 npc.getNavigation().stop();
                 npc.setAiDisabled(true);
-                npc.refreshPositionAndAngles(hiddenClass.getX() + 4.5, hiddenClass.getY() + 1,
-                    hiddenClass.getZ() + 2.5, npc.getYaw(), npc.getPitch());
+                npc.refreshPositionAndAngles(safe.x, safe.y, safe.z, npc.getYaw(), npc.getPitch());
             } else if (name.equals("Учительница Елена")) {
+                Vec3d safe = findSafeNpcPosition(npc, schoolWorld,
+                    new Vec3d(hiddenClass.getX() - 2.0, hiddenClass.getY() + 1,
+                        hiddenClass.getZ() + 4.0));
+                if (safe == null) continue;
+                LESSON_NPC_AI_STATES.putIfAbsent(npc.getUuid(), npc.isAiDisabled());
                 npc.getNavigation().stop();
                 npc.setAiDisabled(true);
-                npc.refreshPositionAndAngles(hiddenClass.getX() + 0.5, hiddenClass.getY() + 1,
-                    hiddenClass.getZ() + 2.5, npc.getYaw(), npc.getPitch());
+                npc.refreshPositionAndAngles(safe.x, safe.y, safe.z, npc.getYaw(), npc.getPitch());
             }
         }
     }
@@ -394,19 +414,26 @@ public final class SchoolEventSystem {
 
     private static void restoreLessonStudents() {
         if (schoolWorld == null) return;
-        for (UUID id : STUDENT_ROUTES.keySet()) {
-            net.minecraft.entity.Entity entity = schoolWorld.getEntity(id);
-            if (!(entity instanceof SchoolNpcEntity student) || !student.isAlive()) continue;
-            NpcHome home = NPC_HOMES.get(id);
-            student.getNavigation().stop();
+        for (Map.Entry<UUID, Boolean> entry : new HashMap<>(LESSON_NPC_AI_STATES).entrySet()) {
+            net.minecraft.entity.Entity entity = schoolWorld.getEntity(entry.getKey());
+            if (!(entity instanceof SchoolNpcEntity npc) || !npc.isAlive()) continue;
+            NpcHome home = NPC_HOMES.get(entry.getKey());
+            npc.getNavigation().stop();
             if (home != null && home.world == schoolWorld) {
-                student.teleport(home.world, home.pos.x, home.pos.y, home.pos.z,
-                    java.util.Set.of(), home.yaw, home.pitch);
+                Vec3d safe = findSafeNpcPosition(npc, schoolWorld, home.pos);
+                if (safe != null) {
+                    npc.teleport(home.world, safe.x, safe.y, safe.z,
+                        java.util.Set.of(), home.yaw, home.pitch);
+                } else {
+                    OutcastMod.LOGGER.warn("Could not restore a collision-free home for school NPC {}",
+                        npc.getName().getString());
+                }
             }
-            student.setAiDisabled(false);
-            student.setVelocity(Vec3d.ZERO);
-            student.velocityModified = true;
+            npc.setAiDisabled(entry.getValue());
+            npc.setVelocity(Vec3d.ZERO);
+            npc.velocityModified = true;
         }
+        LESSON_NPC_AI_STATES.clear();
     }
 
     private static void restoreParticipants(MinecraftServer server) {
@@ -983,8 +1010,15 @@ public final class SchoolEventSystem {
 
     private static void registerNpc(SchoolNpcEntity npc) {
         Vec3d safeHome = findSafeNpcPosition(npc, schoolWorld, npc.getPos());
-        NPC_HOMES.put(npc.getUuid(), new NpcHome(schoolWorld,
-            safeHome == null ? npc.getPos() : safeHome, npc.getYaw(), npc.getPitch()));
+        if (safeHome == null) {
+            OutcastMod.LOGGER.warn("No safe home found for school NPC {}", npc.getName().getString());
+            return;
+        }
+        if (!isNpcPositionSafe(npc, schoolWorld, npc.getPos())) {
+            npc.teleport(schoolWorld, safeHome.x, safeHome.y, safeHome.z,
+                java.util.Set.of(), npc.getYaw(), npc.getPitch());
+        }
+        NPC_HOMES.put(npc.getUuid(), new NpcHome(schoolWorld, safeHome, npc.getYaw(), npc.getPitch()));
     }
 
     /**
@@ -992,24 +1026,30 @@ public final class SchoolEventSystem {
      * Generated rooms and player-built blocks can occupy an NPC's original
      * coordinates, so blindly restoring the exact saved point can trap it.
      */
+    private static boolean isNpcPositionSafe(SchoolNpcEntity npc, ServerWorld world, Vec3d position) {
+        if (npc == null || world == null || position == null) return false;
+        BlockPos feet = BlockPos.ofFloored(position.x, position.y, position.z);
+        if (!world.getBlockState(feet.down()).isSolidBlock(world, feet.down())) return false;
+        Box candidate = npc.getBoundingBox().offset(
+            position.x - npc.getX(), position.y - npc.getY(), position.z - npc.getZ());
+        return world.isSpaceEmpty(npc, candidate);
+    }
+
     private static Vec3d findSafeNpcPosition(SchoolNpcEntity npc, ServerWorld world, Vec3d preferred) {
         if (npc == null || world == null || preferred == null) return null;
-        int[][] offsets = {
-            {0,0,0}, {1,0,0}, {-1,0,0}, {0,0,1}, {0,0,-1},
-            {1,0,1}, {-1,0,1}, {1,0,-1}, {-1,0,-1},
-            {2,0,0}, {-2,0,0}, {0,0,2}, {0,0,-2},
-            {0,1,0}, {1,1,0}, {-1,1,0}, {0,1,1}, {0,1,-1},
-            {0,-1,0}
-        };
-        for (int[] offset : offsets) {
-            double x = preferred.x + offset[0];
-            double y = preferred.y + offset[1];
-            double z = preferred.z + offset[2];
-            BlockPos feet = BlockPos.ofFloored(x, y, z);
-            if (!world.getBlockState(feet.down()).isSolidBlock(world, feet.down())) continue;
-            Box candidate = npc.getBoundingBox().offset(
-                x - npc.getX(), y - npc.getY(), z - npc.getZ());
-            if (world.isSpaceEmpty(npc, candidate)) return new Vec3d(x, y, z);
+        // Search the preferred tile first, then nearby rings. Include one-block
+        // vertical alternatives for stairs and uneven terrain, but always require
+        // a solid support block and an empty entity-sized collision box.
+        for (int dy : new int[]{0, 1, -1}) {
+            for (int radius = 0; radius <= 4; radius++) {
+                for (int dx = -radius; dx <= radius; dx++) {
+                    for (int dz = -radius; dz <= radius; dz++) {
+                        if (radius > 0 && Math.max(Math.abs(dx), Math.abs(dz)) != radius) continue;
+                        Vec3d candidate = new Vec3d(preferred.x + dx, preferred.y + dy, preferred.z + dz);
+                        if (isNpcPositionSafe(npc, world, candidate)) return candidate;
+                    }
+                }
+            }
         }
         return null;
     }
@@ -1020,8 +1060,19 @@ public final class SchoolEventSystem {
             origin.getX() + 19, origin.getY() + 21, origin.getZ() + 33);
         for (SchoolNpcEntity villager : schoolWorld.getEntitiesByClass(SchoolNpcEntity.class, campus,
                 entity -> entity.hasCustomName())) {
-            NPC_HOMES.putIfAbsent(villager.getUuid(),
-                new NpcHome(schoolWorld, villager.getPos(), villager.getYaw(), villager.getPitch()));
+            if (NPC_HOMES.containsKey(villager.getUuid())) continue;
+            Vec3d safeHome = findSafeNpcPosition(villager, schoolWorld, villager.getPos());
+            if (safeHome == null) {
+                OutcastMod.LOGGER.warn("Could not register safe home for school NPC {}",
+                    villager.getName().getString());
+                continue;
+            }
+            if (!isNpcPositionSafe(villager, schoolWorld, villager.getPos())) {
+                villager.teleport(schoolWorld, safeHome.x, safeHome.y, safeHome.z,
+                    java.util.Set.of(), villager.getYaw(), villager.getPitch());
+            }
+            NPC_HOMES.put(villager.getUuid(),
+                new NpcHome(schoolWorld, safeHome, villager.getYaw(), villager.getPitch()));
         }
     }
 
@@ -1040,9 +1091,11 @@ public final class SchoolEventSystem {
                 NPC_HOMES.remove(entry.getKey());
                 continue;
             }
-            if (npc.getWorld() == schoolWorld && isProtected(schoolWorld, npc.getBlockPos())) continue;
+            if (npc.getWorld() == schoolWorld && isProtected(schoolWorld, npc.getBlockPos())
+                    && isNpcPositionSafe(npc, schoolWorld, npc.getPos())) continue;
             NpcHome home = entry.getValue();
             Vec3d safeHome = findSafeNpcPosition(npc, home.world, home.pos);
+            if (safeHome == null) safeHome = findSafeNpcPosition(npc, schoolWorld, npc.getPos());
             if (safeHome == null) {
                 OutcastMod.LOGGER.warn("No collision-free return position found for school NPC {}", npc.getName().getString());
                 continue;
