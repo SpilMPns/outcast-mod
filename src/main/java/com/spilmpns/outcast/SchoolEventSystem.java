@@ -141,7 +141,7 @@ public final class SchoolEventSystem {
         playerSeen = true;
         if (player.getCommandTags().contains(LESSON_MARKER)) lessonStarted = true;
         if (!schoolBuilt && !loadSchool(server)) {
-            if (buildSchool(server.getOverworld())) saveSchoolTag(server);
+            if (buildSchool(player.getServerWorld(), player.getBlockPos())) saveSchoolTag(server);
         } else if (schoolBuilt) {
             saveSchoolTag(server);
         }
@@ -203,8 +203,14 @@ public final class SchoolEventSystem {
     private static void tick(MinecraftServer server) {
         long now = server.getTicks();
         if (playerSeen && !schoolBuilt && now >= nextBuildRetryAt) {
-            if (buildSchool(server.getOverworld())) saveSchoolTag(server);
-            else nextBuildRetryAt = now + 200L;
+            ServerPlayerEntity builder = server.getPlayerManager().getPlayerList().stream()
+                .filter(p -> p.isAlive() && !p.isSpectator())
+                .findFirst().orElse(null);
+            if (builder != null && buildSchool(builder.getServerWorld(), builder.getBlockPos())) {
+                saveSchoolTag(server);
+            } else {
+                nextBuildRetryAt = now + 200L;
+            }
         }
         if (schoolBuilt && now >= nextUncleMouthSoundAt) {
             playUncleMouthSound(server, now);
@@ -338,25 +344,28 @@ public final class SchoolEventSystem {
         PARTICIPANTS.clear();
     }
 
-    private static boolean buildSchool(ServerWorld world) {
-        BlockPos spawn = world.getSpawnPos();
-        BlockPos base = findLevelGround(world, spawn);
-        if (base == null) return false;
-        // Keep the school away from the actual spawn point and leave a clear approach.
-        BlockPos candidate = base.add(34, 0, 0);
+    private static boolean buildSchool(ServerWorld world, BlockPos playerPos) {
+        if (world == null || playerPos == null) return false;
+
+        // Place the campus relative to the first available player, not the
+        // world's fixed spawn. Keep a short approach and avoid building on top
+        // of the player or their immediate surroundings.
+        BlockPos candidate = playerPos.add(40, 0, 0);
         BlockPos level = findLevelGround(world, candidate);
-        if (level == null) return false;
-        long dx = (long) level.getX() - spawn.getX();
-        long dz = (long) level.getZ() - spawn.getZ();
-        if (dx * dx + dz * dz < 28L * 28L) {
-            level = findLevelGround(world, spawn.add(80, 0, 0));
-            if (level == null) return false;
-            dx = (long) level.getX() - spawn.getX();
-            dz = (long) level.getZ() - spawn.getZ();
-            if (dx * dx + dz * dz < 28L * 28L) return false;
+        if (level == null) {
+            candidate = playerPos.add(-40, 0, 0);
+            level = findLevelGround(world, candidate);
         }
-        // Build only on a naturally level site. Do not lift the entire campus to
-        // the highest nearby hill: that created the visible quartz podium.
+        if (level == null) {
+            candidate = playerPos.add(0, 0, 40);
+            level = findLevelGround(world, candidate);
+        }
+        if (level == null) {
+            candidate = playerPos.add(0, 0, -40);
+            level = findLevelGround(world, candidate);
+        }
+        if (level == null) return false;
+
         origin = new BlockPos(level.getX(), level.getY() + 1, level.getZ());
         schoolWorld = world;
         prepareCampusTerrain(world, origin);
@@ -371,42 +380,50 @@ public final class SchoolEventSystem {
     }
 
     private static BlockPos findLevelGround(ServerWorld world, BlockPos around) {
-        // Select a dry location near spawn. The final school platform is levelled by
-        // the generator, so natural terrain does not need to be perfectly flat.
-        BlockPos best = null;
-        int bestScore = Integer.MAX_VALUE;
-        for (int r = 0; r <= 48; r += 8) {
-            for (int dx = -r; dx <= r; dx += 8) for (int dz = -r; dz <= r; dz += 8) {
-                BlockPos top = world.getTopPosition(net.minecraft.world.Heightmap.Type.MOTION_BLOCKING_NO_LEAVES,
-                    around.add(dx, 0, dz));
-                BlockPos floor = top.down();
-                if (!world.getBlockState(floor).isSolidBlock(world, floor)
-                        || !world.getFluidState(floor).isEmpty()) continue;
-                int minY = Integer.MAX_VALUE, maxY = Integer.MIN_VALUE;
-                boolean dry = true;
-                for (int sx = -17; sx <= 17; sx += 4) for (int sz = -14; sz <= 14; sz += 4) {
-                    BlockPos sample = world.getTopPosition(
+        // Find a dry, solid center point near the requested player position.
+        // The campus generator now levels the whole footprint itself, so a
+        // naturally flat 35x29 area is no longer required.
+        for (int radius = 0; radius <= 24; radius += 8) {
+            for (int dx = -radius; dx <= radius; dx += 8) {
+                for (int dz = -radius; dz <= radius; dz += 8) {
+                    BlockPos top = world.getTopPosition(
                         net.minecraft.world.Heightmap.Type.MOTION_BLOCKING_NO_LEAVES,
-                        floor.add(sx, 0, sz)).down();
-                    if (!world.getBlockState(sample).isSolidBlock(world, sample)
-                            || !world.getFluidState(sample).isEmpty()) { dry = false; continue; }
-                    minY = Math.min(minY, sample.getY());
-                    maxY = Math.max(maxY, sample.getY());
+                        around.add(dx, 0, dz));
+                    BlockPos floor = top.down();
+                    if (!world.getBlockState(floor).isSolidBlock(world, floor)
+                            || !world.getFluidState(floor).isEmpty()) continue;
+                    if (floor.getY() <= world.getBottomY() + 8
+                            || floor.getY() >= world.getTopY() - 24) continue;
+                    return floor.toImmutable();
                 }
-                if (!dry || maxY - minY > 2) continue;
-                int score = (Math.abs(dx) + Math.abs(dz)) * 4 + (maxY - minY) * 100;
-                if (score < bestScore) { best = floor.toImmutable(); bestScore = score; }
             }
         }
-        return best;
+        return null;
     }
 
     private static void prepareCampusTerrain(ServerWorld world, BlockPos o) {
-        // Preserve the natural terrain around the school. Only clear the building
-        // volume; the foundation is confined to the actual footprint.
-        for (int x = -18; x <= 18; x++) for (int z = -15; z <= 15; z++)
-            for (int y = 1; y <= 21; y++)
-                world.setBlockState(o.add(x, y, z), Blocks.AIR.getDefaultState(), 3);
+        // User-authorized terrain preparation: clear natural terrain through
+        // the complete school and courtyard footprint, then make one level
+        // foundation. This deliberately does not clear an oversized podium.
+        for (int x = -19; x <= 19; x++) {
+            for (int z = -16; z <= 32; z++) {
+                BlockPos surface = world.getTopPosition(
+                    net.minecraft.world.Heightmap.Type.MOTION_BLOCKING_NO_LEAVES,
+                    o.add(x, 0, z));
+                int surfaceY = surface.getY() - 1;
+                for (int y = Math.min(surfaceY, o.getY() + 20); y >= o.getY() - 4; y--) {
+                    BlockPos pos = new BlockPos(o.getX() + x, y, o.getZ() + z);
+                    if (y >= o.getY()) {
+                        world.setBlockState(pos, Blocks.AIR.getDefaultState(), 3);
+                    } else if (y == o.getY() - 1) {
+                        world.setBlockState(pos, Blocks.STONE.getDefaultState(), 3);
+                    }
+                }
+            }
+        }
+        // A level, continuous ground plane for the building and playground.
+        for (int x = -19; x <= 19; x++) for (int z = -16; z <= 32; z++)
+            world.setBlockState(o.add(x, 0, z), Blocks.GRASS_BLOCK.getDefaultState(), 3);
     }
 
     private static void buildShellAndFloors(ServerWorld w, BlockPos o) {
