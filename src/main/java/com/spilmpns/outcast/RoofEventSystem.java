@@ -56,6 +56,7 @@ public final class RoofEventSystem {
     private static final Set<UUID> PENDING_RECONNECT = new HashSet<>();
     private static final Map<UUID, ReturnPoint> RETURNS = new HashMap<>();
     private static boolean inviteSent;
+    private static boolean orphanFightersChecked;
     private static boolean performanceActive;
     private static boolean choicePhase;
     private static boolean battleActive;
@@ -82,6 +83,11 @@ public final class RoofEventSystem {
 
     private static void tick(MinecraftServer server) {
         ServerWorld world = server.getOverworld();
+        if (!orphanFightersChecked && !isEventActive()
+                && SchoolEventSystem.getSchoolWorld() != null) {
+            removeOrphanPhoneFighters();
+            orphanFightersChecked = true;
+        }
         tickBobRoaming(server);
         Boolean savedWorldChoice = WorldPhoneChoiceState.get(world).getChoice();
         if (savedWorldChoice != null) {
@@ -1062,6 +1068,7 @@ public final class RoofEventSystem {
         bobPhoneApplied = false;
         RETURNS.clear();
         inviteSent = false;
+        orphanFightersChecked = false;
         performanceActive = false;
         choicePhase = false;
         battleActive = false;
