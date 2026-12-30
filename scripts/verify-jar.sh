@@ -223,7 +223,7 @@ with zipfile.ZipFile(jar_path) as jar:
         encoding="utf-8"
     ).read()
     school_entries = re.findall(
-        r'Map\.entry\\("([^"]+)", "([^"]+)"\\)', skin_source
+        r'Map\.entry\("([^"]+)", "([^"]+)"\)', skin_source
     )
     if len(school_entries) != 15:
         raise SystemExit(f"Expected 15 named school NPC skins, found {len(school_entries)}")
