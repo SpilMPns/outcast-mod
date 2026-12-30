@@ -181,10 +181,10 @@ public final class RoofEventSystem {
         }
         if (choicePhase && PARTICIPANTS.contains(player.getUuid())) {
             boolean isLeader = player.getUuid().equals(choiceLeaderId);
-            ServerPlayNetworking.send(player, new BobInvitePayload(true, isLeader,
+            ServerPlayNetworking.send(player, new BobInvitePayload(true, false,
                 isLeader
-                    ? "Ты главный игрок. Твой выбор определит судьбу всех участников: iPhone 17 или общий Samsung."
-                    : "Ожидай решения главного игрока. Его выбор определит судьбу всех."));
+                    ? "Подойди и подбери один из двух телефонов на крыше. Твой выбор станет общим для всех."
+                    : "Ожидай выбора главного игрока. Он должен подобрать один из двух телефонов на крыше."));
         }
         if (PARTICIPANTS.contains(player.getUuid())
                 && (performanceActive || battleActive || drawPhase
