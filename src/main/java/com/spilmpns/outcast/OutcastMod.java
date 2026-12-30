@@ -376,15 +376,22 @@ public final class OutcastMod implements ModInitializer {
                         urineState.stage, (int)(urineState.expiresAt - now)));
                 }
             }
-            boolean hasPhone = false;
+            boolean vanillaChoice = RoofEventSystem.isVanillaPlayer(player);
+            boolean hasExpectedPhone = false;
             for (int slot = 0; slot < player.getInventory().size(); slot++) {
-                if (player.getInventory().getStack(slot).isOf(ModItems.PHONE)) {
-                    hasPhone = true;
-                    break;
+                ItemStack stack = player.getInventory().getStack(slot);
+                if (vanillaChoice && stack.isOf(ModItems.PHONE)) {
+                    // A persisted iPhone outcome must not leave the old Samsung
+                    // beside the replacement phone after a reconnect.
+                    player.getInventory().setStack(slot, ItemStack.EMPTY);
+                    continue;
+                }
+                if (stack.isOf(vanillaChoice ? ModItems.BULLY_PHONE : ModItems.PHONE)) {
+                    hasExpectedPhone = true;
                 }
             }
-            if (!hasPhone) {
-                player.giveItemStack(new ItemStack(ModItems.PHONE));
+            if (!hasExpectedPhone) {
+                player.giveItemStack(new ItemStack(vanillaChoice ? ModItems.BULLY_PHONE : ModItems.PHONE));
             }
         });
         ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> {
