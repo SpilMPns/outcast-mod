@@ -124,6 +124,7 @@ public final class RoofEventSystem {
     }
 
     public static void onJoin(ServerPlayerEntity player) {
+        if (!isEventActive()) removeOrphanPhoneFighters();
         Boolean savedWorldChoice = WorldPhoneChoiceState.get(player.getServer().getOverworld()).getChoice();
         if (savedWorldChoice != null) {
             globalPhoneChoice = savedWorldChoice;
@@ -698,6 +699,26 @@ public final class RoofEventSystem {
     private static int phoneHealthPercent(MinecraftServer server, boolean iphone) {
         return phoneHealthPercent(getPhoneFighter(SchoolEventSystem.getSchoolWorld(),
             iphone ? iphoneFighterId : samsungFighterId));
+    }
+
+    /**
+     * A hard server crash can bypass SERVER_STOPPING and leave persistent phone
+     * fighters in the school. They are only valid during an active duel.
+     */
+    private static void removeOrphanPhoneFighters() {
+        ServerWorld world = SchoolEventSystem.getSchoolWorld();
+        BlockPos roof = SchoolEventSystem.getRoofCenter();
+        if (world == null || roof == null) return;
+        Box area = new Box(roof).expand(32.0, 12.0, 32.0);
+        for (VillagerEntity fighter : world.getEntitiesByClass(VillagerEntity.class, area,
+                entity -> entity.hasCustomName()
+                    && (entity.getCustomName().getString().equals("iPhone 17")
+                        || entity.getCustomName().getString().equals(
+                            "Samsung Galaxy S7 Edge Olympic Games Limited Edition")))) {
+            fighter.discard();
+        }
+        iphoneFighterId = -1;
+        samsungFighterId = -1;
     }
 
     private static void removePhoneFighters(MinecraftServer server) {
