@@ -111,7 +111,7 @@ grep -Fq 'bobPhoneApplied = setBobPhone(player.getServer(), chooseIphone);' src/
   exit 1
 }
 grep -Fq 'WorldPhoneChoiceState.get(player.getServer().getOverworld()).setChoice(chooseIphone);' src/main/java/com/spilmpns/outcast/RoofEventSystem.java &&
-grep -Fq 'WorldPhoneChoiceState.get(world).getChoice()' src/main/java/com/spilmpns/outcast/RoofEventSystem.java || {
+grep -Fq 'phoneChoiceState.getChoice()' src/main/java/com/spilmpns/outcast/RoofEventSystem.java || {
   echo "The global phone decision is not persisted for future players and server restarts" >&2
   exit 1
 }
