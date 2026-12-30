@@ -4,13 +4,13 @@ Minecraft 1.21.1 · Fabric · Java 21
 
 OUTCAST makes the world treat the player as an outcast: mobs harass the player, bystanders mock and film the event, villages reject the player, and retaliation can escalate.
 
-## 0.10.0 milestone: hard movement lock, animated curl and approach behavior
+## 0.10.0 milestone: hard movement lock, instant curl pose and approach behavior
 
 - The movement lock targets the concrete `KeyboardInput` implementation and clears server velocity at the start of each world tick. The player cannot slowly walk during the scene.
 - Block breaking and block placement/interactions are blocked during a non-escalated bullying scene. Attacking the active bully remains available and triggers crowd retaliation.
 - Nearby mobs and the bully are put into AI-disabled idle during the scene; their original AI-disabled state is restored when the scene ends or escalates.
 - Each staged kick plays the player hurt animation and a hurt sound, but does not call the damage system or reduce health.
-- Curling now blends smoothly into a compact protective pose: torso folds, head tucks, forearms shield it, knees draw inward, and breathing continues while held. The pose eases back out when Z is released.
+- Pressing **Z** switches immediately to a fixed compact protective pose. Releasing **Z** restores the normal pose; the server-side curled state and related restrictions remain active.
 - If the bully cannot make progress toward a player on a ledge or behind an obstacle for three seconds, it calls the player over; the player is guided by movement velocity, not teleported.
 - Replaced the old phone icon with a custom 16×16 worn, cracked-screen pixel texture.
 
@@ -22,6 +22,14 @@ OUTCAST makes the world treat the player as an outcast: mobs harass the player, 
 - Hitting the active bully is the explicit trigger for crowd retaliation. The nearby crowd then joins the escalation.
 - Bully and bystander dialogue pools have been expanded to reduce repetition.
 - Biped mob models receive a stronger raised-arm, leg-extension kick pose. Models with custom non-biped animation systems may not display this pose.
+
+## Rooftop phone event
+
+- After 35 minutes of world age, Bob sends the rooftop invitation. The first eligible player to reach the school roof becomes the one decision-maker for the whole session.
+- The rooftop sequence includes Bob's speech and one shared iPhone 17 versus Samsung phone duel. The Samsung fighter is shared by all participants, not duplicated per player.
+- Choosing iPhone gives every participant the iPhone and assigns Samsung to Bob; choosing Samsung restores each participant's saved personal phone and assigns iPhone 17 to Bob.
+- The world-level choice is stored in persistent world data and is applied to players who join later.
+- Current implementation limitations: Bob does not yet inherit the complete player OUTCAST/bullying system after the iPhone choice; the passive “Дядька” still uses a temporary armor-based appearance rather than a dedicated custom outfit; phone inventory snapshots are in memory during the unfinished rooftop event and can be lost if the server stops before the choice is made. The phone duel has not been visually validated in a live Minecraft session.
 
 ## Existing gameplay systems
 
