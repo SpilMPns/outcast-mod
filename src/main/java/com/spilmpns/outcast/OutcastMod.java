@@ -432,6 +432,9 @@ public final class OutcastMod implements ModInitializer {
             }
             CURLED_PLAYERS.remove(playerId);
             CURL_ORIGINAL_POSES.remove(playerId);
+            // Respawn replaces the entity; clear the old UUID's remote curl pose
+            // on every connected client so it cannot remain stuck after death.
+            broadcastCurlState(newPlayer, false);
             boolean diedFromUrine = URINE_DEATHS.remove(playerId);
             if (diedFromUrine) URINE_STATES.remove(playerId);
             newPlayer.setPose(EntityPose.STANDING);
@@ -451,19 +454,28 @@ public final class OutcastMod implements ModInitializer {
         ServerPlayerEvents.LEAVE.register(player -> {
             RoofEventSystem.onLeave(player);
             ShameEventSystem.onLeave(player);
-            NEXT_MESSAGE.remove(player.getUuid());
-            NEXT_ATTEMPT.remove(player.getUuid());
-            CURLED_PLAYERS.remove(player.getUuid());
-            CURL_ORIGINAL_POSES.remove(player.getUuid());
-            Session session = SESSIONS.get(player.getUuid());
+            UUID leavingId = player.getUuid();
+            NEXT_MESSAGE.remove(leavingId);
+            NEXT_ATTEMPT.remove(leavingId);
+            if (CURLED_PLAYERS.contains(leavingId) && player.getServer() != null) {
+                broadcastCurlState(player, false);
+            }
+            CURLED_PLAYERS.remove(leavingId);
+            CURL_ORIGINAL_POSES.remove(leavingId);
+            if (URINE_STATES.remove(leavingId) != null) {
+                broadcastHumiliationStatus(player, false, 0, 0);
+            }
+            URINE_DEATHS.remove(leavingId);
+            Session session = SESSIONS.get(leavingId);
             if (session != null) {
                 if (player.getServer() != null) {
                     removePhonesFromSessionMobs(player.getServer(), session);
                     restoreMobStates(player.getServer(), session);
                 }
-                SESSIONS.remove(player.getUuid());
-                MOB_SESSION_OWNERS.entrySet().removeIf(entry -> entry.getValue().equals(player.getUuid()));
+                SESSIONS.remove(leavingId);
             }
+            // Remove stale mob ownership even if the session was already cleared.
+            MOB_SESSION_OWNERS.entrySet().removeIf(entry -> entry.getValue().equals(leavingId));
             VillageOutrageSystem.clear(player);
         });
     }
