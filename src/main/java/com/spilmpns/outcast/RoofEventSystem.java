@@ -438,7 +438,14 @@ public final class RoofEventSystem {
     private static void restorePersonalPhone(ServerPlayerEntity player) {
         List<PhoneSlotSnapshot> saved = PERSONAL_PHONES.get(player.getUuid());
         if (saved == null || saved.isEmpty()) {
-            player.getInventory().insertStack(new ItemStack(ModItems.PHONE));
+            boolean alreadyHasPhone = false;
+            for (int slot = 0; slot < player.getInventory().size(); slot++) {
+                if (player.getInventory().getStack(slot).isOf(ModItems.PHONE)) {
+                    alreadyHasPhone = true;
+                    break;
+                }
+            }
+            if (!alreadyHasPhone) player.giveItemStack(new ItemStack(ModItems.PHONE));
             player.getInventory().markDirty();
             return;
         }
@@ -456,7 +463,17 @@ public final class RoofEventSystem {
     }
 
     private static void giveIPhone(ServerPlayerEntity player) {
-        player.giveItemStack(new ItemStack(ModItems.BULLY_PHONE));
+        boolean hasIPhone = false;
+        for (int slot = 0; slot < player.getInventory().size(); slot++) {
+            ItemStack stack = player.getInventory().getStack(slot);
+            if (stack.isOf(ModItems.PHONE)) {
+                player.getInventory().setStack(slot, ItemStack.EMPTY);
+            } else if (stack.isOf(ModItems.BULLY_PHONE)) {
+                if (hasIPhone) player.getInventory().setStack(slot, ItemStack.EMPTY);
+                hasIPhone = true;
+            }
+        }
+        if (!hasIPhone) player.giveItemStack(new ItemStack(ModItems.BULLY_PHONE));
         player.getInventory().markDirty();
     }
 
