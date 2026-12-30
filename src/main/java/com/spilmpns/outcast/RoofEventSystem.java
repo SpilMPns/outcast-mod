@@ -282,6 +282,10 @@ public final class RoofEventSystem {
         } else {
             player.addCommandTag("outcast_samsung_choice");
         }
+        ServerPlayNetworking.send(player, new BobInvitePayload(true, false,
+            chooseBobPhone
+                ? "Ты выбрал iPhone 17. Боб больше не сможет заставить тебя участвовать в травле."
+                : "Ты оставил Samsung Galaxy S7 Edge Olympic Games Limited Edition. Теперь ты сам решаешь, как жить дальше."));
         player.sendMessage(Text.literal(chooseBobPhone
             ? "Ты выбрал iPhone 17. Решение сохранено."
             : "Ты оставил Samsung Galaxy S7 Edge Olympic Games Limited Edition. Решение сохранено.")
