@@ -341,7 +341,12 @@ public final class SchoolEventSystem {
         // The original hidden room was only cleared to 5x5, while the old
         // gathering seats extended beyond its walls and through classroom furniture.
         // Prepare a wider clear interior inside the existing room before seating NPCs.
-        for (int x = -5; x <= 5; x++) for (int z = -5; z <= 5; z++) {
+        // The hidden room is offset inside one of the four classrooms. Its
+        // north/south wall is not symmetrically placed around the room center.
+        // Keep the clearing strictly inside the existing walls.
+        int minRoomDz = hiddenClass.getZ() < origin.getZ() ? -5 : -4;
+        int maxRoomDz = hiddenClass.getZ() < origin.getZ() ? 4 : 5;
+        for (int x = -5; x <= 5; x++) for (int z = minRoomDz; z <= maxRoomDz; z++) {
             schoolWorld.setBlockState(hiddenClass.add(x, 0, z), Blocks.SMOOTH_STONE.getDefaultState(), 3);
             for (int y = 1; y <= 4; y++) {
                 schoolWorld.setBlockState(hiddenClass.add(x, y, z), Blocks.AIR.getDefaultState(), 3);
