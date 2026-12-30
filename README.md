@@ -44,6 +44,10 @@ OUTCAST makes the world treat the player as an outcast: mobs harass the player, 
 - Player-placed chests are tracked as player property. Mobs can steal one item from an owned chest.
 - Every block mined produces a short random insult.
 
+## School NPC visual status
+
+The school roster is currently spawned from vanilla villager entities. Names such as the male and female student names and “Учительница Елена” do not yet select dedicated character models or individual clothing/face textures. Bob is also still a named villager, not a fully custom character. The NPC avatar renderer and the generic mob-family textures are not a completed school-character art set. This visual requirement remains unfinished and must not be treated as implemented.
+
 ## Known limitations
 
 - Curling and knockdown are model-pose approximations, not full physical ragdoll physics.
