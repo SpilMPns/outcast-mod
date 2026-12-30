@@ -463,7 +463,7 @@ public final class SchoolEventSystem {
             w.setBlockState(o.add(x, 4, -15), Blocks.QUARTZ_SLAB.getDefaultState(), 3);
         for (int step = 1; step <= 3; step++) for (int x = -3; x <= 3; x++) {
             w.setBlockState(o.add(x, 0, -14 - step),
-                Blocks.QUARTZ_STAIRS.getDefaultState().with(StairsBlock.FACING, Direction.SOUTH), 3);
+                Blocks.QUARTZ_STAIRS.getDefaultState().with(StairsBlock.FACING, Direction.NORTH), 3);
         }
 
         // Continuous U-shaped staircase: five walkable steps per storey, alternating
@@ -509,7 +509,7 @@ public final class SchoolEventSystem {
         // Invisible perimeter boundary around the campus.
         for (int y = 0; y <= 4; y++) {
             for (int x = -19; x <= 19; x++) {
-                w.setBlockState(o.add(x, y, -16), Blocks.BARRIER.getDefaultState(), 3);
+                w.setBlockState(o.add(x, y, -16), Blocks.STRUCTURE_VOID.getDefaultState(), 3);
                 w.setBlockState(o.add(x, y, 33), Blocks.BARRIER.getDefaultState(), 3);
             }
             for (int z = -16; z <= 33; z++) {
