@@ -2,7 +2,6 @@ package com.spilmpns.outcast;
 
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
-import net.minecraft.entity.passive.VillagerEntity;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundCategory;
@@ -48,7 +47,7 @@ public final class BobOutcastSystem {
 
         ServerWorld world = SchoolEventSystem.getSchoolWorld();
         if (world == null) return;
-        VillagerEntity bob = findBob(world);
+        SchoolNpcEntity bob = findBob(world);
         if (bob == null) return;
 
         if (!bob.getCommandTags().contains(ROLE_TAG)) {
@@ -67,10 +66,10 @@ public final class BobOutcastSystem {
         // School NPCs visibly turn away from Bob. They remain passive and
         // inside their school campus; no NPC attacks or player data is shared.
         Box campus = new Box(bob.getBlockPos()).expand(36, 20, 36);
-        List<VillagerEntity> villagers = world.getEntitiesByClass(VillagerEntity.class,
+        List<SchoolNpcEntity> villagers = world.getEntitiesByClass(SchoolNpcEntity.class,
             campus, entity -> entity != bob && entity.hasCustomName()
                 && !entity.getCustomName().getString().equals("Дядька"));
-        for (VillagerEntity npc : villagers) {
+        for (SchoolNpcEntity npc : villagers) {
             double dx = npc.getX() - bob.getX();
             double dz = npc.getZ() - bob.getZ();
             float awayYaw = (float)(Math.toDegrees(Math.atan2(dz, dx)) - 90.0);
@@ -83,10 +82,10 @@ public final class BobOutcastSystem {
         server.getPlayerManager().broadcast(Text.literal(line).formatted(Formatting.GRAY), false);
     }
 
-    private static VillagerEntity findBob(ServerWorld world) {
+    private static SchoolNpcEntity findBob(ServerWorld world) {
         BlockPos schoolCenter = SchoolEventSystem.getRoofCenter();
         if (schoolCenter == null) return null;
-        return world.getEntitiesByClass(VillagerEntity.class,
+        return world.getEntitiesByClass(SchoolNpcEntity.class,
             new Box(schoolCenter).expand(64, 32, 64),
             entity -> entity.hasCustomName()
                 && entity.getCustomName().getString().equals("Задира Боб"))
