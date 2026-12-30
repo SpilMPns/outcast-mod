@@ -405,6 +405,10 @@ public final class ShameEventSystem {
         nextPhotoAt = now + 40L;
         ServerPlayNetworking.send(player, new ShameEventPayload(true,
             "МИРУ ОТВРАТИТЕЛЬНО ВАШЕ ПРИСУТСТВИЕ В НЁМ", (int) DURATION));
+        OutcastMod.showVanillaTitle(player,
+            Text.literal("МИРУ ОТВРАТИТЕЛЬНО ВАШЕ ПРИСУТСТВИЕ В НЁМ")
+                .formatted(Formatting.DARK_RED, Formatting.BOLD),
+            70);
         Vec3d lockPos = new Vec3d(arenaCenter.getX() + 0.5, arenaCenter.getY() + 5.0,
             arenaCenter.getZ() + 0.5);
         ARENA_LOCK_POSITIONS.put(player.getUuid(), lockPos);
