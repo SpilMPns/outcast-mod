@@ -183,18 +183,20 @@ public final class RoofEventSystem {
         // transformation/choice so reconnecting players receive the same global
         // outcome and their original personal phone data.
         if (id.equals(pendingLeaderId)) pendingLeaderId = null;
+        boolean wasLeader = id.equals(choiceLeaderId);
         if (!phoneTransformationStarted && !choicePhase) {
             PARTICIPANTS.remove(id);
-            if (id.equals(choiceLeaderId)) choiceLeaderId = null;
             CHOICES.remove(id);
             RETURNS.remove(id);
-        } else if (id.equals(choiceLeaderId)) {
-            // A disconnected leader must not softlock the global decision forever.
-            // Promote the first remaining online participant; there is still only one chooser.
+        }
+        if (wasLeader) {
+            // Promote a remaining participant in every phase, not only after
+            // phone removal. Otherwise a leader leaving during the speech/battle
+            // leaves choiceLeaderId null and nobody can submit the final choice.
             choiceLeaderId = null;
             if (server != null) {
                 for (ServerPlayerEntity candidate : server.getPlayerManager().getPlayerList()) {
-                    if (!candidate.getUuid().equals(id) && PARTICIPANTS.contains(candidate.getUuid())) {
+                    if (PARTICIPANTS.contains(candidate.getUuid())) {
                         choiceLeaderId = candidate.getUuid();
                         if (choicePhase) {
                             ServerPlayNetworking.send(candidate, new BobInvitePayload(true, true,
@@ -747,6 +749,20 @@ public final class RoofEventSystem {
     }
 
     private static void tickChoicePhase(MinecraftServer server) {
+        // A leader can disconnect before or during the choice phase. If no
+        // replacement was online at that instant, appoint the first participant
+        // who is online now so the world cannot become permanently undecidable.
+        if (choiceLeaderId == null) {
+            for (UUID id : PARTICIPANTS) {
+                if (server.getPlayerManager().getPlayer(id) != null) {
+                    choiceLeaderId = id;
+                    ServerPlayerEntity promoted = server.getPlayerManager().getPlayer(id);
+                    ServerPlayNetworking.send(promoted, new BobInvitePayload(true, true,
+                        "Теперь ты принимаешь решение за всех: iPhone 17 или Samsung."));
+                    break;
+                }
+            }
+        }
         // Late participants are added after their independent plaza/classroom
         // scene. They receive the choice directly and cannot be left behind.
         for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList()) {
