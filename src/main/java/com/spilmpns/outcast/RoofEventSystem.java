@@ -49,6 +49,7 @@ public final class RoofEventSystem {
     private static final Map<UUID, ItemStack> PERSONAL_PHONES = new HashMap<>();
     private static UUID choiceLeaderId;
     private static Boolean globalPhoneChoice;
+    private static final Set<UUID> PENDING_RECONNECT = new HashSet<>();
     private static final Map<UUID, ReturnPoint> RETURNS = new HashMap<>();
     private static boolean inviteSent;
     private static boolean performanceActive;
@@ -106,6 +107,12 @@ public final class RoofEventSystem {
     }
 
     public static void onJoin(ServerPlayerEntity player) {
+        if (globalPhoneChoice != null && PENDING_RECONNECT.remove(player.getUuid())) {
+            applyGlobalChoice(player, globalPhoneChoice);
+            PERSONAL_PHONES.remove(player.getUuid());
+            player.sendMessage(Text.literal("Ты получил итоговый телефон по решению главного игрока.")
+                .formatted(Formatting.AQUA), false);
+        }
         if (inviteSent && !player.getCommandTags().contains(INVITE_TAG)) {
             invite(player);
         } else if (player.getCommandTags().contains(INVITE_TAG)
@@ -144,6 +151,7 @@ public final class RoofEventSystem {
         // outcome and their original personal phone data.
         if (!phoneTransformationStarted && !choicePhase) {
             PARTICIPANTS.remove(id);
+            if (id.equals(choiceLeaderId)) choiceLeaderId = null;
             CHOICES.remove(id);
             RETURNS.remove(id);
         }
@@ -551,6 +559,7 @@ public final class RoofEventSystem {
             RETURNS.putIfAbsent(id, new ReturnPoint(player.getServerWorld(), player.getPos(),
                 player.getYaw(), player.getPitch()));
             PARTICIPANTS.add(id);
+            if (choiceLeaderId == null) choiceLeaderId = id;
             if (phoneTransformationStarted) PERSONAL_PHONES.put(id, removePersonalPhone(player));
             holdPlayer(player);
             sendDuelState(player, false, true, 0, 0, "НИЧЬЯ!");
@@ -563,6 +572,7 @@ public final class RoofEventSystem {
         drawPhase = false;
         removePhoneFighters(server);
         choicePhase = true;
+        if (choiceLeaderId == null && !PARTICIPANTS.isEmpty()) choiceLeaderId = PARTICIPANTS.iterator().next();
         if (choiceLeaderId == null && !PARTICIPANTS.isEmpty()) choiceLeaderId = PARTICIPANTS.iterator().next();
         for (UUID id : PARTICIPANTS) {
             ServerPlayerEntity player = server.getPlayerManager().getPlayer(id);
@@ -691,19 +701,11 @@ public final class RoofEventSystem {
         // for Samsung, or give everyone the iPhone item for the vanilla outcome.
         for (UUID id : new HashSet<>(PARTICIPANTS)) {
             ServerPlayerEntity participant = player.getServer().getPlayerManager().getPlayer(id);
-            if (participant == null) continue;
-            participant.addCommandTag(CHOICE_TAG);
-            if (chooseBobPhone) {
-                participant.addCommandTag("outcast_vanilla_choice");
-                participant.getCommandTags().remove("outcast_samsung_choice");
-                giveIPhone(participant);
-                OutcastMod.applyVanillaChoice(participant);
-            } else {
-                participant.addCommandTag("outcast_samsung_choice");
-                participant.getCommandTags().remove("outcast_vanilla_choice");
-                restorePersonalPhone(participant);
-                ShameEventSystem.onSamsungChoice(participant);
+            if (participant == null) {
+                PENDING_RECONNECT.add(id);
+                continue;
             }
+            applyGlobalChoice(participant, chooseBobPhone);
             ServerPlayNetworking.send(participant, new BobInvitePayload(true, false,
                 chooseBobPhone
                     ? "Главный игрок выбрал iPhone 17. Все игроки получили iPhone, а Боб — Samsung."
@@ -716,6 +718,21 @@ public final class RoofEventSystem {
         // Bob receives the opposite phone from the group.
         setBobPhone(player.getServer(), chooseBobPhone);
         finishChoice(player.getServer());
+    }
+
+    private static void applyGlobalChoice(ServerPlayerEntity participant, boolean chooseBobPhone) {
+        participant.addCommandTag(CHOICE_TAG);
+        if (chooseBobPhone) {
+            participant.addCommandTag("outcast_vanilla_choice");
+            participant.getCommandTags().remove("outcast_samsung_choice");
+            giveIPhone(participant);
+            OutcastMod.applyVanillaChoice(participant);
+        } else {
+            participant.addCommandTag("outcast_samsung_choice");
+            participant.getCommandTags().remove("outcast_vanilla_choice");
+            restorePersonalPhone(participant);
+            ShameEventSystem.onSamsungChoice(participant);
+        }
     }
 
     private static void finishChoice(MinecraftServer server) {
@@ -732,9 +749,10 @@ public final class RoofEventSystem {
         }
         PARTICIPANTS.clear();
         CHOICES.clear();
-        PERSONAL_PHONES.clear();
+        PERSONAL_PHONES.keySet().removeIf(id -> !PENDING_RECONNECT.contains(id));
+        PARTICIPANTS.clear();
+        CHOICES.clear();
         choiceLeaderId = null;
-        globalPhoneChoice = null;
         RETURNS.clear();
     }
 
@@ -756,6 +774,7 @@ public final class RoofEventSystem {
         PARTICIPANTS.clear();
         CHOICES.clear();
         PERSONAL_PHONES.clear();
+        PENDING_RECONNECT.clear();
         choiceLeaderId = null;
         globalPhoneChoice = null;
         RETURNS.clear();
