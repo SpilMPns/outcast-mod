@@ -46,19 +46,22 @@ public final class PhoneDuelModels {
         // iPhone 17 is slightly narrower; the Galaxy model keeps a wider body.
         float phoneWidth = iphone ? 9.0F : 10.0F;
         root.addChild("head", ModelPartBuilder.create()
-            .uv(0, 0).cuboid(-phoneWidth / 2.0F, -7.0F, -1.0F, phoneWidth, 14.0F, 2.0F),
+            .uv(0, 0).cuboid(-phoneWidth / 2.0F, -8.0F, -1.0F, phoneWidth, 12.0F, 2.0F),
             ModelTransform.NONE);
 
+        // Adjacent vertical ranges deliberately meet at y=4 and y=12.
+        // This avoids the floating/disconnected body-part appearance seen in
+        // earlier imported humanoid models.
         root.addChild("body", ModelPartBuilder.create()
-            .uv(28, 2).cuboid(-3.0F, 0.0F, -1.0F, 6.0F, 5.0F, 2.0F),
+            .uv(28, 2).cuboid(-3.0F, 4.0F, -1.0F, 6.0F, 8.0F, 2.0F),
             ModelTransform.NONE);
 
         root.addChild("right_arm", ModelPartBuilder.create()
             .uv(40, 2).cuboid(-1.0F, 0.0F, -1.0F, 2.0F, 8.0F, 2.0F),
-            ModelTransform.pivot(-5.0F, 1.0F, 0.0F));
+            ModelTransform.pivot(-5.0F, 4.0F, 0.0F));
         root.addChild("left_arm", ModelPartBuilder.create()
             .uv(46, 2).cuboid(-1.0F, 0.0F, -1.0F, 2.0F, 8.0F, 2.0F),
-            ModelTransform.pivot(5.0F, 1.0F, 0.0F));
+            ModelTransform.pivot(5.0F, 4.0F, 0.0F));
 
         root.addChild("right_leg", ModelPartBuilder.create()
             .uv(52, 2).cuboid(-1.0F, 0.0F, -1.0F, 2.0F, 8.0F, 2.0F),
