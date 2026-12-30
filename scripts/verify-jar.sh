@@ -22,7 +22,8 @@ if [ "$roof_lock_count" -lt 5 ]; then
   echo "Rooftop interaction lock is missing from one or more player callbacks" >&2
   exit 1
 fi
-grep -Fq 'RoofEventSystem.isLockedOnRoof(player) || ShameEventSystem.isActiveFor(player)' src/main/java/com/spilmpns/outcast/OutcastMod.java &&
+grep -Fq 'RoofEventSystem.isLockedOnRoof(player)' src/main/java/com/spilmpns/outcast/OutcastMod.java &&
+grep -Fq 'SchoolEventSystem.isLocked(player)' src/main/java/com/spilmpns/outcast/OutcastMod.java &&
 grep -Fq '|| RoofEventSystem.isLockedOnRoof(player)' src/main/java/com/spilmpns/outcast/MobBehaviorSystem.java &&
 grep -Fq 'RoofEventSystem.isLockedOnRoof(owner)' src/main/java/com/spilmpns/outcast/TheftSystem.java || {
   echo "Parallel mob, harassment, or theft systems can interrupt the rooftop event" >&2
@@ -164,8 +165,9 @@ grep -Fq 'BobOutcastSystem.class' <(jar tf "$JAR") || {
   echo "Bob does not receive the persistent outcast role" >&2
   exit 1
 }
-grep -Fq 'SoundEvents.ENTITY_GENERIC_EAT' src/main/java/com/spilmpns/outcast/SchoolEventSystem.java || {
-  echo "Uncle's periodic mouth-like sound is missing" >&2
+grep -Fq 'SoundEvents.ENTITY_GENERIC_EAT' src/main/java/com/spilmpns/outcast/SchoolEventSystem.java &&
+grep -Fq '!(mob instanceof SchoolNpcEntity)' src/main/java/com/spilmpns/outcast/ShameEventSystem.java || {
+  echo "Uncle's sound or school NPC isolation from plaza staging is missing" >&2
   exit 1
 }
 
@@ -178,7 +180,13 @@ grep -Fq 'ShameArenaLocationState.get(server).setLocation(arenaWorld, arenaCente
 }
 grep -Fq 'if (RoofEventSystem.isVanillaPlayer(player)) {' src/main/java/com/spilmpns/outcast/OutcastMod.java &&
 grep -Fq 'SchoolEventSystem.isProtected(schoolWorld, pos)) return false;' src/main/java/com/spilmpns/outcast/OutcastMod.java &&
-grep -Fq 'SchoolEventSystem.teleportNpcSafely(bob, schoolWorld' src/main/java/com/spilmpns/outcast/RoofEventSystem.java || {
+grep -Fq 'SchoolEventSystem.isProtected(schoolWorld, clickedPos.offset(hitResult.getSide()))' src/main/java/com/spilmpns/outcast/OutcastMod.java &&
+grep -Fq 'SchoolEventSystem.teleportNpcSafely(bob, schoolWorld' src/main/java/com/spilmpns/outcast/RoofEventSystem.java &&
+grep -Fq 'bringPlayerToRoof(player);' src/main/java/com/spilmpns/outcast/RoofEventSystem.java &&
+grep -Fq 'spawnNpcSafely(world, npc' src/main/java/com/spilmpns/outcast/SchoolEventSystem.java &&
+grep -Fq 'SchoolLocationState.get(server).setLessonCompleted();' src/main/java/com/spilmpns/outcast/SchoolEventSystem.java &&
+grep -Fq 'RoofEventSystem.isVanillaPlayer(player)' src/main/java/com/spilmpns/outcast/mixin/PlayerSleepRestrictionMixin.java &&
+grep -Fq 'RoofEventSystem.isVanillaPlayer(player)' src/main/java/com/spilmpns/outcast/mixin/PlayerComfortRestrictionMixin.java || {
   echo "Vanilla choice isolation, school protection, or safe Bob roaming is missing" >&2
   exit 1
 }
