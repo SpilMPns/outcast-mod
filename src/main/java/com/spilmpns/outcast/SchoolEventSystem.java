@@ -35,7 +35,7 @@ import java.util.UUID;
  * All event state is server-owned; each participant has an independent return point.
  */
 public final class SchoolEventSystem {
-    private static final long AUTO_START = 24_000L;
+    private static final long AUTO_START = 10L * 60L * 20L;
     private static final long LESSON_LENGTH = 3_600L;
     private static final long SHAME_DELAY_AFTER_LESSON = 2_400L;
     private static final String SCHOOL_TAG = "outcast_school;";
@@ -93,7 +93,6 @@ public final class SchoolEventSystem {
     private static ServerWorld schoolWorld;
     private static BlockPos origin;
     private static BlockPos hiddenClass;
-    private static long worldStartTick;
     private static long lessonEndsAt;
     private static long nextBuildRetryAt;
     private static boolean playerSeen;
@@ -107,9 +106,6 @@ public final class SchoolEventSystem {
     private SchoolEventSystem() {}
 
     public static void register() {
-        ServerLifecycleEvents.SERVER_STARTED.register(server -> {
-            worldStartTick = server.getTicks();
-        });
         ServerTickEvents.END_SERVER_TICK.register(SchoolEventSystem::tick);
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
             restoreParticipants(server);
@@ -182,7 +178,7 @@ public final class SchoolEventSystem {
             if (buildSchool(server.getOverworld())) saveSchoolTag(server);
             else nextBuildRetryAt = now + 200L;
         }
-        if (!lessonStarted && (now - worldStartTick >= AUTO_START || playerFoundHiddenClass(server))) {
+        if (!lessonStarted && (server.getOverworld().getTime() >= AUTO_START || playerFoundHiddenClass(server))) {
             startLesson(server, now);
         }
         if (!lessonActive) return;
