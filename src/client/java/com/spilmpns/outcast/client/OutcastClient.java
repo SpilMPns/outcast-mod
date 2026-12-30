@@ -177,6 +177,10 @@ public final class OutcastClient implements ClientModInitializer {
                 return;
             }
 
+            // Entity IDs are reused after despawns/chunk unloads. Remove stale
+            // pose entries so an unrelated mob can never inherit an old animation.
+            mobAnimationPoses.keySet().removeIf(id -> client.world.getEntityById(id) == null);
+
             Path worldDirectory = WorldPhoneStorage.directoryFor(client);
             if (!worldDirectory.equals(activeWorldPhoneDirectory)) {
                 activeWorldPhoneDirectory = worldDirectory;
