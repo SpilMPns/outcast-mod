@@ -636,6 +636,11 @@ public final class RoofEventSystem {
                 || CHOICES.containsKey(player.getUuid())) return;
         CHOICES.put(player.getUuid(), chooseBobPhone);
         player.addCommandTag(CHOICE_TAG);
+        // The shared Samsung fighter represents the participants' phones only
+        // during the duel. Once this player makes an individual choice, return
+        // their personal Samsung to the main hand instead of leaving them
+        // permanently without the phone that the event temporarily removed.
+        player.setStackInHand(Hand.MAIN_HAND, new net.minecraft.item.ItemStack(ModItems.PHONE));
         if (chooseBobPhone) {
             player.addCommandTag("outcast_vanilla_choice");
             OutcastMod.applyVanillaChoice(player);
