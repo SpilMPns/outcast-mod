@@ -73,11 +73,11 @@ public final class NpcHumanoidAvatars {
         float headHeight = name.equals("Дядька") ? 9.0F : 8.0F;
         float bodyHeight = name.equals("Дядька") ? 13.0F : name.equals("Учительница Елена") ? 12.0F : 11.0F;
         cube(head, "head", 0, 0, -headWidth / 2, -8, -4, headWidth, headHeight, 8);
-        cube(body, "body", 16, 16, -4, 0, -2, 8, bodyHeight, 4);
-        cube(rightArm, "right_arm", 40, 16, -4, -2, -2, 4, 11, 4);
-        cube(leftArm, "left_arm", 40, 16, -4, -2, -2, 4, 11, 4);
-        cube(rightLeg, "right_leg", 0, 16, -2, 0, -2, 4, 12, 4);
-        cube(leftLeg, "left_leg", 0, 16, -2, 0, -2, 4, 12, 4);
+        cube(body, "body", 0, 38, -4, 0, -2, 8, bodyHeight, 4);
+        cube(rightArm, "right_arm", 44, 22, -4, -2, -2, 4, 11, 4);
+        cube(leftArm, "left_arm", 52, 22, -4, -2, -2, 4, 11, 4);
+        cube(rightLeg, "right_leg", 0, 22, -2, 0, -2, 4, 12, 4);
+        cube(leftLeg, "left_leg", 4, 22, -2, 0, -2, 4, 12, 4);
 
         if (name.equals("Дядька")) {
             // Wide brim and tall crown are part of the actual head geometry.
