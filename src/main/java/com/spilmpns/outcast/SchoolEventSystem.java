@@ -145,7 +145,25 @@ public final class SchoolEventSystem {
     }
 
     public static void onRespawn(ServerPlayerEntity player) {
+        if (!lessonActive || player == null || player.getServer() == null) return;
         bringPlayerIntoActiveLesson(player);
+        if (!PARTICIPANTS.contains(player.getUuid())) return;
+
+        // Death intentionally restarts the shared lesson for all attendees.
+        // Keep the original return points so nobody is returned to the classroom.
+        long now = player.getServer().getTicks();
+        lessonEndsAt = now + LESSON_LENGTH;
+        lessonLineIndex = 0;
+        nextLessonLineAt = now;
+        gatherLessonClass();
+        for (UUID id : new HashSet<>(PARTICIPANTS)) {
+            ServerPlayerEntity participant = player.getServer().getPlayerManager().getPlayer(id);
+            if (participant == null) continue;
+            ServerPlayNetworking.send(participant, new ShameEventPayload(true,
+                LESSON_TITLE, (int) LESSON_LENGTH));
+            OutcastMod.showVanillaTitle(participant, Text.literal(LESSON_TITLE)
+                .formatted(Formatting.GOLD, Formatting.BOLD), 70);
+        }
     }
 
     private static void bringPlayerIntoActiveLesson(ServerPlayerEntity player) {
@@ -387,7 +405,8 @@ public final class SchoolEventSystem {
             }
             LESSON_NPC_AI_STATES.putIfAbsent(student.getUuid(), student.isAiDisabled());
             student.getNavigation().stop();
-            student.setAiDisabled(true);
+            // Keep navigation enabled so students can move during the lesson.
+            student.setAiDisabled(false);
             student.refreshPositionAndAngles(safe.x, safe.y, safe.z,
                 student.getYaw(), student.getPitch());
             student.setVelocity(Vec3d.ZERO);
@@ -403,7 +422,7 @@ public final class SchoolEventSystem {
                 if (safe == null) continue;
                 LESSON_NPC_AI_STATES.putIfAbsent(npc.getUuid(), npc.isAiDisabled());
                 npc.getNavigation().stop();
-                npc.setAiDisabled(true);
+                npc.setAiDisabled(false);
                 npc.refreshPositionAndAngles(safe.x, safe.y, safe.z, npc.getYaw(), npc.getPitch());
             } else if (name.equals("Учительница Елена")) {
                 Vec3d safe = findSafeNpcPosition(npc, schoolWorld,
@@ -461,6 +480,7 @@ public final class SchoolEventSystem {
             ServerPlayerEntity player = server.getPlayerManager().getPlayer(id);
             ReturnPoint point = RETURNS.remove(id);
             if (player != null && point != null && point.world.getServer() != null) {
+                TheftSystem.clearPlayerEffects(player);
                 player.teleport(point.world, point.pos.x, point.pos.y, point.pos.z, point.yaw, point.pitch);
                 player.setVelocity(Vec3d.ZERO);
                 player.velocityModified = true;
