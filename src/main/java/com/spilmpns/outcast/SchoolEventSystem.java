@@ -528,7 +528,6 @@ public final class SchoolEventSystem {
             npc.setCustomName(Text.literal(names[i]));
             npc.setCustomNameVisible(true);
             npc.setAiDisabled(true);
-            npc.setStackInHand(net.minecraft.util.Hand.MAIN_HAND, new ItemStack(ModItems.BULLY_PHONE));
             world.spawnEntity(npc);
             registerNpc(npc);
         }
@@ -542,7 +541,6 @@ public final class SchoolEventSystem {
             student.setCustomName(Text.literal(classmates[i]));
             student.setCustomNameVisible(true);
             student.setAiDisabled(true);
-            student.setStackInHand(net.minecraft.util.Hand.MAIN_HAND, new ItemStack(ModItems.BULLY_PHONE));
             world.spawnEntity(student);
             registerNpc(student);
         }
@@ -562,7 +560,6 @@ public final class SchoolEventSystem {
             teacher.setCustomName(Text.literal("Учительница Елена"));
             teacher.setCustomNameVisible(true);
             teacher.setAiDisabled(true);
-            teacher.setStackInHand(net.minecraft.util.Hand.MAIN_HAND, new ItemStack(ModItems.BULLY_PHONE));
             world.spawnEntity(teacher);
             registerNpc(teacher);
         }
