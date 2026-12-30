@@ -309,7 +309,8 @@ public final class SchoolEventSystem {
         // The rooftop sequence is a single shared world event. Do not start a
         // second global scene halfway through it; retry on the next server tick.
         if (lessonStarted || hiddenClass == null || schoolWorld == null
-                || RoofEventSystem.isEventActive()) return;
+                || RoofEventSystem.isEventActive()
+                || ShameEventSystem.hasPendingOrActiveEvent()) return;
         lessonStarted = true;
         schoolWorld.setBlockState(hiddenClass.down(), Blocks.LODESTONE.getDefaultState(), 3);
         lessonActive = true;
