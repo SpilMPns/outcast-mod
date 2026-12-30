@@ -203,7 +203,8 @@ public final class RoofEventSystem {
     }
 
     private static void tickBobRoaming(MinecraftServer server) {
-        if (performanceActive || choicePhase || server.getTicks() < nextBobTeleportAt) return;
+        if (performanceActive || battleActive || drawPhase || choicePhase
+                || server.getTicks() < nextBobTeleportAt) return;
         ServerWorld schoolWorld = SchoolEventSystem.getSchoolWorld();
         BlockPos roof = SchoolEventSystem.getRoofCenter();
         if (schoolWorld == null || roof == null) return;
