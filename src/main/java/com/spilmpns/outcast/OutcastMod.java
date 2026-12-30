@@ -387,7 +387,7 @@ public final class OutcastMod implements ModInitializer {
                 SESSIONS.remove(player.getUuid());
                 MOB_SESSION_OWNERS.entrySet().removeIf(entry -> entry.getValue().equals(player.getUuid()));
             }
-            VillageOutrageSystem.clear(player.getUuid());
+            VillageOutrageSystem.clear(player);
         });
     }
 
