@@ -61,6 +61,17 @@ public abstract class MobNpcRendererMixin<T extends LivingEntity, M extends Enti
             || mob.getMainHandStack().isOf(ModItems.BULLY_PHONE);
     }
 
+    @Unique
+    private boolean outcast$isFemaleSchoolCharacter(MobEntity mob) {
+        if (!mob.hasCustomName()) return false;
+        return switch (mob.getCustomName().getString()) {
+            case "Анна Волкова", "София Белова", "Ева Миронова",
+                 "Мария Лебедева", "Алиса Павлова", "Вера Смирнова",
+                 "Учительница Елена" -> true;
+            default -> false;
+        };
+    }
+
     // Override the render layer directly instead of redirecting an inherited getTexture call.
     // This avoids relying on the bytecode owner chosen for the inherited invocation.
     @Inject(method = "method_24302", remap = false, at = @At("HEAD"), cancellable = true)
@@ -116,9 +127,10 @@ public abstract class MobNpcRendererMixin<T extends LivingEntity, M extends Enti
             // All NPC mobs use the vanilla Steve/Alex humanoid geometry.
             // Their identity is carried by their own 64x64 skin texture, not
             // by the original animal/monster model of the underlying entity.
+            boolean slimArms = outcast$isFemaleSchoolCharacter(mob);
             var root = MinecraftClient.getInstance().getEntityModelLoader()
-                .getModelPart(EntityModelLayers.PLAYER);
-            return new PlayerEntityModel<>(root, false);
+                .getModelPart(slimArms ? EntityModelLayers.PLAYER_SLIM : EntityModelLayers.PLAYER);
+            return new PlayerEntityModel<>(root, slimArms);
         });
         if (npcModel == null) {
             var root = MinecraftClient.getInstance().getEntityModelLoader()
