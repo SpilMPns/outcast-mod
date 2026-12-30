@@ -605,7 +605,9 @@ public final class ShameEventSystem {
     }
 
     private static void restoreMobs(MinecraftServer server) {
-        if (server != null) for (Map.Entry<UUID, MobSnapshot> entry : MOB_SNAPSHOTS.entrySet()) {
+        // Snapshots hold their original ServerWorld, so restoration does not
+        // depend on the disconnect callback still having a non-null server ref.
+        for (Map.Entry<UUID, MobSnapshot> entry : MOB_SNAPSHOTS.entrySet()) {
             MobSnapshot snap = entry.getValue();
             Entity entity = snap.world.getEntity(entry.getKey());
             if (entity instanceof MobEntity mob) {
