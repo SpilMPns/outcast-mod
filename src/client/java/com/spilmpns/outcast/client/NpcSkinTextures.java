@@ -2,13 +2,40 @@ package com.spilmpns.outcast.client;
 
 import net.minecraft.util.Identifier;
 
-/**
- * Purpose-made 64x64 Steve-layout skins for OUTCAST scene NPCs.
- * The textures are authored for the player UV layout; mob textures are never stretched.
- */
+import java.util.Map;
+
+/** Textures for generic mob avatars and individually designed school characters. */
 public final class NpcSkinTextures {
     private static final String ROOT = "textures/entity/npc/";
+    private static final Map<String, String> SCHOOL_SKINS = Map.ofEntries(
+        Map.entry("Анна Волкова", "anna_volkova"),
+        Map.entry("Максим Орлов", "maksim_orlov"),
+        Map.entry("София Белова", "sofia_belova"),
+        Map.entry("Даниил Крылов", "daniil_krylov"),
+        Map.entry("Ева Миронова", "eva_mironova"),
+        Map.entry("Илья Соколов", "ilya_sokolov"),
+        Map.entry("Мария Лебедева", "maria_lebedeva"),
+        Map.entry("Артём Фомин", "artem_fomin"),
+        Map.entry("Кирилл Егоров", "kirill_egorov"),
+        Map.entry("Алиса Павлова", "alisa_pavlova"),
+        Map.entry("Никита Жуков", "nikita_zhukov"),
+        Map.entry("Вера Смирнова", "vera_smirnova"),
+        Map.entry("Задира Боб", "bob"),
+        Map.entry("Учительница Елена", "elena"),
+        Map.entry("Дядька", "uncle")
+    );
+
     private NpcSkinTextures() {}
+
+    public static boolean isSchoolCharacter(String name) {
+        return name != null && SCHOOL_SKINS.containsKey(name);
+    }
+
+    public static Identifier forSchoolCharacter(String name) {
+        String file = SCHOOL_SKINS.get(name);
+        return file == null ? forTranslationKey("entity.minecraft.villager")
+            : Identifier.of("outcast", ROOT + file + ".png");
+    }
 
     public static Identifier forTranslationKey(String key) {
         String file;
