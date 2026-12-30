@@ -422,7 +422,14 @@ public final class OutcastMod implements ModInitializer {
             }
             ServerPlayNetworking.send(player, new HarassmentStatePayload(false, true));
             ServerPlayNetworking.send(player, new RecordingStatePayload(false));
-            ServerPlayNetworking.send(player, new HumiliationStatusPayload(player.getUuid(), false, 0, 0));
+        }
+        // Humiliation status is intentionally broadcast to every viewer. Clear every
+        // affected UUID on every client, not only the UUID of the receiving player.
+        for (UUID affectedPlayerId : new HashSet<>(URINE_STATES.keySet())) {
+            HumiliationStatusPayload cleared = new HumiliationStatusPayload(affectedPlayerId, false, 0, 0);
+            for (ServerPlayerEntity viewer : server.getPlayerManager().getPlayerList()) {
+                ServerPlayNetworking.send(viewer, cleared);
+            }
         }
         SESSIONS.clear();
         MOB_SESSION_OWNERS.clear();
