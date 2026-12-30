@@ -155,7 +155,14 @@ public final class RoofEventSystem {
         // pulled into the plaza as soon as the previous participant finishes.
         if (SchoolEventSystem.isLessonActive() || ShameEventSystem.hasPendingOrActiveEvent()) return;
         for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList()) {
-            if (SchoolEventSystem.isLocked(player)) return;
+            // Do not interrupt a player halfway through another OUTCAST scene:
+            // harassment, curling, theft knockdown, village punishment, school,
+            // or plaza. The rooftop cutscene starts only when everyone is free.
+            if (SchoolEventSystem.isLocked(player)
+                    || OutcastMod.hasActiveSession(player)
+                    || OutcastMod.isCurled(player)
+                    || TheftSystem.isKnockedDown(player)
+                    || VillageOutrageSystem.isPunishing(player.getUuid())) return;
         }
         // Never start the cutscene without its single named Bob entity.
         // If his chunk/entity is not available yet, the roof trigger retries on the next tick.
