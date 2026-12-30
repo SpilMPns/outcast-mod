@@ -117,6 +117,7 @@ public final class OutcastClient implements ClientModInitializer {
     public void onInitializeClient() {
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             if (client.world == null || client.player == null) {
+                PhonePhotoCapture.cancelCapture();
                 if (activeWorldPhoneDirectory != null) {
                     activeWorldPhoneDirectory = null;
                     PhoneHistory.clear();
@@ -269,6 +270,7 @@ public final class OutcastClient implements ClientModInitializer {
         });
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             if (client.player == null) {
+                PhonePhotoCapture.cancelCapture();
                 mobAnimationPoses.clear();
                 setRecordingLoop(false);
                 previousCurlKey = false;
