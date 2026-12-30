@@ -713,6 +713,13 @@ public final class SchoolEventSystem {
         for (ServerPlayerEntity p : server.getPlayerManager().getPlayerList()) p.addCommandTag(tag);
     }
 
+    private static boolean hasCurrentSchoolTag(MinecraftServer server) {
+        for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList())
+            for (String tag : player.getCommandTags())
+                if (tag.startsWith(SCHOOL_TAG)) return true;
+        return false;
+    }
+
     private static boolean loadSchool(MinecraftServer server) {
         // Migrate worlds containing the earlier, broken school layout. Remove only
         // the old generated campus volume and its named school NPCs, then let the
@@ -722,6 +729,12 @@ public final class SchoolEventSystem {
                 String legacyTag = tag.startsWith("outcast_school_v2;") ? "outcast_school_v2;"
                     : tag.startsWith("outcast_school;") ? "outcast_school;" : null;
                 if (legacyTag != null) {
+                    // Another online player may already carry the upgraded campus
+                    // marker. In that case this is only a stale per-player tag.
+                    if (hasCurrentSchoolTag(server)) {
+                        p.removeCommandTag(tag);
+                        continue;
+                    }
                     String[] old = tag.substring(legacyTag.length()).split(";");
                     if (old.length == 4) {
                         try {
