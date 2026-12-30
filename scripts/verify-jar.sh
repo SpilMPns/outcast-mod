@@ -83,7 +83,7 @@ grep -Fq 'WorldPhoneChoiceState.get(world).getChoice()' src/main/java/com/spilmp
   echo "The global phone decision is not persisted for future players and server restarts" >&2
   exit 1
 }
-grep -Fq 'private static void setBobPhone(MinecraftServer server, boolean bobGetsSamsung)' src/main/java/com/spilmpns/outcast/RoofEventSystem.java || {
+grep -Fq 'private static boolean setBobPhone(MinecraftServer server, boolean bobGetsSamsung)' src/main/java/com/spilmpns/outcast/RoofEventSystem.java || {
   echo "Bob's final phone assignment is missing" >&2
   exit 1
 }
