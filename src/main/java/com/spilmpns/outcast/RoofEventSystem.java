@@ -236,8 +236,11 @@ public final class RoofEventSystem {
     }
 
     private static void tickChoicePhase(MinecraftServer server) {
-        // Everyone remains on the roof until the entire group has made a choice.
+        // A player is released as soon as they make their own choice. Other
+        // participants remain held until they choose, matching the per-player
+        // exit rule and preventing one player's decision from trapping another.
         for (UUID id : PARTICIPANTS) {
+            if (CHOICES.containsKey(id)) continue;
             ServerPlayerEntity player = server.getPlayerManager().getPlayer(id);
             if (player != null) holdPlayer(player);
         }
@@ -263,7 +266,9 @@ public final class RoofEventSystem {
     }
 
     public static boolean isLockedOnRoof(ServerPlayerEntity player) {
-        return (performanceActive || choicePhase) && PARTICIPANTS.contains(player.getUuid());
+        UUID id = player.getUuid();
+        return PARTICIPANTS.contains(id)
+            && (performanceActive || (choicePhase && !CHOICES.containsKey(id)));
     }
 
     public static boolean isSamsungPlayer(ServerPlayerEntity player) {
