@@ -42,7 +42,7 @@ import java.util.UUID;
 public final class SchoolEventSystem {
     private static final long AUTO_START = 20L * 60L * 20L;
     private static final long LESSON_LENGTH = 3_600L;
-    private static final String SCHOOL_TAG = "outcast_school_v5;";
+    private static final String SCHOOL_TAG = "outcast_school_v6;";
     private static final String LESSON_MARKER = "outcast_school_lesson_done";
     private static final String LESSON_TITLE = "УРОК: КАК ТРАВИТЬ ИЗГОЯ";
     private static final String[] LESSON_LINES = {
@@ -843,12 +843,13 @@ public final class SchoolEventSystem {
     }
 
     private static boolean loadSchool(MinecraftServer server) {
-        // Migrate worlds containing the earlier, broken school layout. Remove only
+        // Migrate worlds containing an older school layout. Remove only
         // the old generated campus volume and its named school NPCs, then let the
         // current generator rebuild it at the same spawn-side location.
         for (ServerPlayerEntity p : server.getPlayerManager().getPlayerList()) {
             for (String tag : new HashSet<>(p.getCommandTags())) {
-                String legacyTag = tag.startsWith("outcast_school_v4;") ? "outcast_school_v4;"
+                String legacyTag = tag.startsWith("outcast_school_v5;") ? "outcast_school_v5;"
+                    : tag.startsWith("outcast_school_v4;") ? "outcast_school_v4;"
                     : tag.startsWith("outcast_school_v3;") ? "outcast_school_v3;"
                     : tag.startsWith("outcast_school_v2;") ? "outcast_school_v2;"
                     : tag.startsWith("outcast_school;") ? "outcast_school;" : null;
