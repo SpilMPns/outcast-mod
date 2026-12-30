@@ -158,6 +158,14 @@ public final class OutcastClient implements ClientModInitializer {
                     PhoneHistory.clear();
                     PhonePhotoCapture.clearPhotos();
                 }
+                // Reset every transient local-player flag when the connection closes.
+                // Otherwise a dropped connection can leave movement locked or the
+                // recording loop playing after returning to the title screen.
+                curling = false;
+                forcedCurl = false;
+                harassmentActive = false;
+                previousCurlKey = false;
+                setRecordingLoop(false);
                 // Do not leak Bob's app/choice state from one world or server into another.
                 bobInviteAvailable = false;
                 bobChoicePhase = false;
