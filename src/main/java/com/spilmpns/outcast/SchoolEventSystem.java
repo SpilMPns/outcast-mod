@@ -760,7 +760,7 @@ public final class SchoolEventSystem {
                     schoolWorld = w;
                     origin = new BlockPos(Integer.parseInt(a[1]), Integer.parseInt(a[2]), Integer.parseInt(a[3]));
                     // Reconstruct the hidden-room coordinate from the persistent world seed.
-                    int[][] rooms = {{-13,-10},{-13,10},{13,-10},{13,10},{-7,10},{7,-10},{7,10}};
+                    int[][] rooms = {{-9,-6},{9,-6},{-9,6},{9,6}};
                     int[] chosen = rooms[Math.floorMod(w.getSeed(), rooms.length)];
                     hiddenClass = origin.add(chosen[0], 6, chosen[1]);
                     schoolBuilt = true;
