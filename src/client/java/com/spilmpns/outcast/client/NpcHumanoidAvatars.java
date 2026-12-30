@@ -81,7 +81,6 @@ public final class NpcHumanoidAvatars {
             cube(rightArm, "uncle_cloak_right", 0, 38, -4, -2, -2, 4, 13, 4);
             cube(leftArm, "uncle_cloak_left", 0, 38, -4, -2, -2, 4, 13, 4);
         } else {
-            cube(body, "school_body", 16, 16, -4, 0, -2, 8, 12, 4);
             cube(rightArm, "school_right_arm", 40, 16, -2, -2, -2, 4, 12, 4);
             cube(leftArm, "school_left_arm", 32, 48, -2, -2, -2, 4, 12, 4);
         }
@@ -223,7 +222,6 @@ public final class NpcHumanoidAvatars {
                 cube(body, "elena_skirt", 16, 48, -4.7F, 9, -2.7F, 9.4F, 3, 5.4F);
             }
             case "Дядька" -> {
-                cube(body, "uncle_outer_cloak", 0, 38, -5.4F, 0, -3.4F, 10.8F, 13, 6.8F);
                 cube(body, "uncle_cloak_collar", 0, 38, -4.0F, -1, -3.6F, 8, 3, 1.2F);
                 cube(body, "uncle_clasp", 0, 38, -0.7F, 2, -4.0F, 1.4F, 2, 0.7F);
             }
