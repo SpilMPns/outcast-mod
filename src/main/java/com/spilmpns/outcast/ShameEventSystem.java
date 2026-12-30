@@ -345,7 +345,11 @@ public final class ShameEventSystem {
             if (slot >= 16) break;
             if (mob.isTouchingWater() || !mob.isOnGround()) continue;
             MOB_SNAPSHOTS.put(mob.getUuid(), new MobSnapshot((ServerWorld) mob.getWorld(), mob.getPos(),
-                mob.getYaw(), mob.getPitch(), mob.isAiDisabled(), mob.getMainHandStack().copy()));
+                mob.getYaw(), mob.getPitch(), mob.isAiDisabled(), mob.isInvulnerable(),
+                mob.getMainHandStack().copy()));
+            // Event mobs are protected from outside projectiles and attacks while
+            // staged, then their original invulnerability state is restored.
+            mob.setInvulnerable(true);
             mob.setTarget(null);
             mob.getNavigation().stop();
             mob.setAiDisabled(true);
@@ -482,6 +486,7 @@ public final class ShameEventSystem {
                 mob.teleport(snap.world, snap.pos.x, snap.pos.y, snap.pos.z,
                     java.util.Set.of(), snap.yaw, snap.pitch);
                 mob.setAiDisabled(snap.aiDisabled);
+                mob.setInvulnerable(snap.invulnerable);
                 mob.setStackInHand(Hand.MAIN_HAND, snap.mainHand.copy());
                 mob.setTarget(null);
                 mob.getNavigation().stop();
@@ -493,5 +498,6 @@ public final class ShameEventSystem {
     }
 
     private record ReturnPoint(ServerWorld world, Vec3d pos, float yaw, float pitch) {}
-    private record MobSnapshot(ServerWorld world, Vec3d pos, float yaw, float pitch, boolean aiDisabled, ItemStack mainHand) {}
+    private record MobSnapshot(ServerWorld world, Vec3d pos, float yaw, float pitch,
+                               boolean aiDisabled, boolean invulnerable, ItemStack mainHand) {}
 }
