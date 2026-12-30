@@ -46,6 +46,16 @@ grep -Fq 'restorePersonalPhone(participant);' src/main/java/com/spilmpns/outcast
   echo "Samsung choice does not restore each player's original phone" >&2
   exit 1
 }
+grep -Fq 'private static List<PhoneSlotSnapshot> removePersonalPhone' src/main/java/com/spilmpns/outcast/RoofEventSystem.java &&
+grep -Fq 'new PhoneSlotSnapshot(slot, stack.copy())' src/main/java/com/spilmpns/outcast/RoofEventSystem.java &&
+grep -Fq 'player.getInventory().setStack(slot, copy)' src/main/java/com/spilmpns/outcast/RoofEventSystem.java || {
+  echo "Personal Samsung stacks are not restored to their original inventory slots" >&2
+  exit 1
+}
+grep -Fq 'choiceLeaderId = candidate.getUuid();' src/main/java/com/spilmpns/outcast/RoofEventSystem.java || {
+  echo "A leader disconnect can leave the global choice permanently blocked" >&2
+  exit 1
+}
 grep -Fq 'giveIPhone(participant);' src/main/java/com/spilmpns/outcast/RoofEventSystem.java || {
   echo "iPhone choice does not give the iPhone to all participants" >&2
   exit 1
