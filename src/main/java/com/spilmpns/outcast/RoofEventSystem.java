@@ -51,6 +51,7 @@ public final class RoofEventSystem {
     private static boolean choicePhase;
     private static boolean battleActive;
     private static boolean drawPhase;
+    private static boolean phoneTransformationStarted;
     private static long drawEndsAt;
     private static UUID iphoneFighterId;
     private static UUID samsungFighterId;
@@ -288,16 +289,10 @@ public final class RoofEventSystem {
      * a draw when either actor is defeated or unexpectedly disappears.
      */
     private static void startPhoneBattle(MinecraftServer server) {
-        // Every participant's personal phone disappears as the shared phone
-        // fighters enter the scene. This is deliberately per-player inventory
-        // cleanup; it does not create one Samsung entity per participant.
-        for (UUID id : PARTICIPANTS) {
-            ServerPlayerEntity player = server.getPlayerManager().getPlayer(id);
-            if (player != null) removePersonalPhone(player);
-        }
         performanceActive = false;
         battleActive = true;
         drawPhase = false;
+        phoneTransformationStarted = false;
         clearBossBars();
         ServerWorld schoolWorld = SchoolEventSystem.getSchoolWorld();
         BlockPos roof = SchoolEventSystem.getRoofCenter();
@@ -319,6 +314,14 @@ public final class RoofEventSystem {
                     .formatted(Formatting.GOLD, Formatting.BOLD), false);
             }
             return;
+        }
+        // Only remove personal phones after both shared fighters have spawned.
+        // If entity creation fails, preserve everyone's phone instead of consuming
+        // it without the promised transformation.
+        phoneTransformationStarted = true;
+        for (UUID id : PARTICIPANTS) {
+            ServerPlayerEntity player = server.getPlayerManager().getPlayer(id);
+            if (player != null) removePersonalPhone(player);
         }
         // spawnPhoneFighters clears stale actors and their previous attack timer.
         // Set the first strike only after spawning, otherwise it would fire immediately.
@@ -508,7 +511,7 @@ public final class RoofEventSystem {
             RETURNS.putIfAbsent(id, new ReturnPoint(player.getServerWorld(), player.getPos(),
                 player.getYaw(), player.getPitch()));
             PARTICIPANTS.add(id);
-            removePersonalPhone(player);
+            if (phoneTransformationStarted) removePersonalPhone(player);
             holdPlayer(player);
             sendDuelState(player, false, true, 0, 0, "НИЧЬЯ!");
         }
@@ -547,7 +550,7 @@ public final class RoofEventSystem {
             RETURNS.putIfAbsent(id, new ReturnPoint(player.getServerWorld(), player.getPos(),
                 player.getYaw(), player.getPitch()));
             PARTICIPANTS.add(id);
-            removePersonalPhone(player);
+            if (phoneTransformationStarted) removePersonalPhone(player);
             holdPlayer(player);
             ServerPlayNetworking.send(player, new BobInvitePayload(true, true,
                 "Боб закончил разговор. Выбери iPhone 17 или свой Samsung Galaxy S7 Edge Olympic Games Limited Edition."));
@@ -693,6 +696,7 @@ public final class RoofEventSystem {
         choicePhase = false;
         battleActive = false;
         drawPhase = false;
+        phoneTransformationStarted = false;
         clearBossBars();
         drawEndsAt = 0L;
         performanceEndsAt = 0L;
