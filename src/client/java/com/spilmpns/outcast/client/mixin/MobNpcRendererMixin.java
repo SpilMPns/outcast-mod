@@ -50,11 +50,15 @@ public abstract class MobNpcRendererMixin<T extends LivingEntity, M extends Enti
         MinecraftClient client = MinecraftClient.getInstance();
         PlayerEntity player = client.player;
         if (player == null || client.world == null || mob.getWorld() != player.getWorld()) return false;
+        // School characters must keep their individual appearance at every render
+        // distance; the short radius is only an optimization for temporary scene mobs.
+        if (mob.hasCustomName() && NpcSkinTextures.isSchoolCharacter(mob.getCustomName().getString())) {
+            return true;
+        }
         if (mob.squaredDistanceTo(player) > OUTCAST_SCENE_RADIUS_SQUARED) return false;
         return PhoneDuelModels.isPhoneFighter(mob)
             || OutcastClient.getMobAnimationPose(mob) > 0
-            || mob.getMainHandStack().isOf(ModItems.BULLY_PHONE)
-            || (mob.hasCustomName() && NpcSkinTextures.isSchoolCharacter(mob.getCustomName().getString()));
+            || mob.getMainHandStack().isOf(ModItems.BULLY_PHONE);
     }
 
     // Override the render layer directly instead of redirecting an inherited getTexture call.
