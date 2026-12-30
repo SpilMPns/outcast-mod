@@ -91,14 +91,13 @@ grep -Fq 'ModelTransform.pivot(4.0F, 4.0F, 0.0F)' \
     echo "Phone fighter arm pivots leave a visible gap beside the torso" >&2
     exit 1
   }
-grep -Fq 'iphone.damage(schoolWorld.getDamageSources().mobAttack(samsung), 1.0F)' \
+grep -Fq 'movePhoneFighterToward(iphone, samsung);' \
+  src/main/java/com/spilmpns/outcast/RoofEventSystem.java &&
+grep -Fq 'movePhoneFighterToward(samsung, iphone);' \
+  src/main/java/com/spilmpns/outcast/RoofEventSystem.java &&
+grep -Fq 'target.damage(world.getDamageSources().mobAttack(attacker), 1.0F)' \
   src/main/java/com/spilmpns/outcast/RoofEventSystem.java || {
-    echo "iPhone fighter has no server-side melee damage" >&2
-    exit 1
-  }
-grep -Fq 'samsung.damage(schoolWorld.getDamageSources().mobAttack(iphone), 1.0F)' \
-  src/main/java/com/spilmpns/outcast/RoofEventSystem.java || {
-    echo "Samsung fighter has no server-side melee damage" >&2
+    echo "Phone fighters do not approach and strike each other at melee range" >&2
     exit 1
   }
 grep -Fq 'if (iphoneHealth > 0 && samsungHealth > 0) return;' \
