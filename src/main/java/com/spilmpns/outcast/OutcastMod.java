@@ -721,7 +721,8 @@ public final class OutcastMod implements ModInitializer {
         for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList()) {
             // The rooftop cutscene owns participant state until the global choice.
             // Do not start a parallel harassment session while the player is held there.
-            if (RoofEventSystem.isLockedOnRoof(player) || ShameEventSystem.isActiveFor(player)) continue;
+            if (RoofEventSystem.isLockedOnRoof(player) || ShameEventSystem.isActiveFor(player)
+                    || SchoolEventSystem.isLocked(player)) continue;
             // The iPhone outcome is a permanent end to OUTCAST harassment for
             // this player. Do not send news or start new sessions after the choice.
             if (RoofEventSystem.isVanillaPlayer(player)) {
