@@ -276,6 +276,7 @@ public final class ShameEventSystem {
     }
 
     private static void saveArenaForOnlinePlayers(MinecraftServer server) {
+        ShameArenaLocationState.get(server).setLocation(arenaWorld, arenaCenter);
         String tag = ARENA_TAG_PREFIX + arenaWorld.getRegistryKey().getValue() + ";"
             + arenaCenter.getX() + ";" + arenaCenter.getY() + ";" + arenaCenter.getZ();
         for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList()) {
@@ -287,6 +288,15 @@ public final class ShameEventSystem {
     }
 
     private static void loadArenaFromPlayerTags(ServerPlayerEntity player) {
+        // Use the world-level record first. Player tags are only a legacy fallback,
+        // because the first player to join after a restart may be a new player.
+        ShameArenaLocationState.Location saved =
+            ShameArenaLocationState.get(player.getServer()).getLocation(player.getServer());
+        if (saved != null) {
+            arenaWorld = saved.world();
+            arenaCenter = saved.center();
+            return;
+        }
         for (String tag : player.getCommandTags()) {
             if (!tag.startsWith(ARENA_TAG_PREFIX)) continue;
             String[] parts = tag.substring(ARENA_TAG_PREFIX.length()).split(";");
