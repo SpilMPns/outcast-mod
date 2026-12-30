@@ -23,6 +23,7 @@ import com.spilmpns.outcast.MobAnimationPayload;
 import com.spilmpns.outcast.ShameEventPayload;
 import com.spilmpns.outcast.BobInvitePayload;
 import com.spilmpns.outcast.PhoneChoicePayload;
+import com.spilmpns.outcast.PhoneDuelPayload;
 import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.sound.AbstractSoundInstance;
@@ -46,6 +47,11 @@ public final class OutcastClient implements ClientModInitializer {
     private static boolean bobInviteAvailable;
     private static boolean bobChoicePhase;
     private static String bobMessage = "";
+    private static boolean phoneDuelActive;
+    private static boolean phoneDuelDraw;
+    private static int iphoneDuelHealth;
+    private static int samsungDuelHealth;
+    private static String phoneDuelMessage = "";
     private static int bobNotificationTicks;
     private static String shameEventTitle = "";
     private static final Map<UUID, UrineEffect> urineEffects = new HashMap<>();
@@ -128,6 +134,11 @@ public final class OutcastClient implements ClientModInitializer {
                 bobChoicePhase = false;
                 bobMessage = "";
                 bobNotificationTicks = 0;
+                phoneDuelActive = false;
+                phoneDuelDraw = false;
+                iphoneDuelHealth = 0;
+                samsungDuelHealth = 0;
+                phoneDuelMessage = "";
                 shameEventActive = false;
                 shameEventTitle = "";
                 // Per-player visual states must not leak into another server/world.
@@ -156,6 +167,15 @@ public final class OutcastClient implements ClientModInitializer {
                 bobChoicePhase = payload.choicePhase();
                 bobMessage = payload.message();
                 if (payload.active()) bobNotificationTicks = 200;
+            })
+        );
+        ClientPlayNetworking.registerGlobalReceiver(PhoneDuelPayload.ID, (payload, context) ->
+            context.client().execute(() -> {
+                phoneDuelActive = payload.active();
+                phoneDuelDraw = payload.draw();
+                iphoneDuelHealth = Math.max(0, Math.min(100, payload.iphoneHealth()));
+                samsungDuelHealth = Math.max(0, Math.min(100, payload.samsungHealth()));
+                phoneDuelMessage = payload.message();
             })
         );
         ClientPlayNetworking.registerGlobalReceiver(RecordingStatePayload.ID, (payload, context) ->
@@ -224,6 +244,38 @@ public final class OutcastClient implements ClientModInitializer {
                 drawContext.drawTextWithShadow(client.textRenderer, "Боб", left + 42, 21, 0xFFFFC5A8);
                 drawContext.drawTextWithShadow(client.textRenderer, "Новое сообщение", left + 42, 36, 0xFFE7EAF0);
             }
+            if (phoneDuelActive || phoneDuelDraw) {
+                int centerX = drawContext.getScaledWindowWidth() / 2;
+                int centerY = drawContext.getScaledWindowHeight() / 2;
+                int panelWidth = 250;
+                int panelLeft = centerX - panelWidth / 2;
+                int panelTop = centerY - 66;
+                drawContext.fill(panelLeft, panelTop, panelLeft + panelWidth, panelTop + 132, 0xE8171D27);
+                drawContext.fill(panelLeft, panelTop, panelLeft + panelWidth, panelTop + 3, 0xFFB63B36);
+                drawContext.drawCenteredTextWithShadow(client.textRenderer,
+                    net.minecraft.text.Text.literal(phoneDuelDraw ? "РЕЗУЛЬТАТ БОЯ" : "БИТВА ТЕЛЕФОНОВ"),
+                    centerX, panelTop + 10, 0xFFFFD56A);
+                Identifier iphoneTexture = Identifier.of("outcast", "textures/item/bully_phone.png");
+                Identifier samsungTexture = Identifier.of("outcast", "textures/item/phone.png");
+                drawContext.drawTexture(iphoneTexture, centerX - 92, panelTop + 32, 30, 30,
+                    0.0F, 0.0F, 16, 16, 16, 16);
+                drawContext.drawTexture(samsungTexture, centerX + 62, panelTop + 32, 30, 30,
+                    0.0F, 0.0F, 16, 16, 16, 16);
+                drawContext.drawTextWithShadow(client.textRenderer, "iPhone 17",
+                    centerX - 104, panelTop + 66, 0xFFFFB8B8);
+                drawContext.drawTextWithShadow(client.textRenderer, "Samsung S7 Edge",
+                    centerX + 42, panelTop + 66, 0xFFB9D8FF);
+                int barWidth = 102;
+                drawContext.fill(centerX - 112, panelTop + 82, centerX - 10, panelTop + 89, 0xFF30343C);
+                drawContext.fill(centerX + 10, panelTop + 82, centerX + 112, panelTop + 89, 0xFF30343C);
+                drawContext.fill(centerX - 112, panelTop + 82,
+                    centerX - 112 + barWidth * iphoneDuelHealth / 100, panelTop + 89, 0xFFCB4545);
+                drawContext.fill(centerX + 10, panelTop + 82,
+                    centerX + 10 + barWidth * samsungDuelHealth / 100, panelTop + 89, 0xFF4A9CD8);
+                drawContext.drawCenteredTextWithShadow(client.textRenderer,
+                    net.minecraft.text.Text.literal(phoneDuelMessage), centerX, panelTop + 105,
+                    phoneDuelDraw ? 0xFFFFD56A : 0xFFE9EDF2);
+            }
             if (shameEventActive && !shameEventTitle.isBlank()) {
                 int width = client.textRenderer.getWidth(shameEventTitle);
                 int x = (drawContext.getScaledWindowWidth() - width) / 2;
@@ -285,6 +337,11 @@ public final class OutcastClient implements ClientModInitializer {
                 bobInviteAvailable = false;
                 bobChoicePhase = false;
                 bobMessage = "";
+                phoneDuelActive = false;
+                phoneDuelDraw = false;
+                iphoneDuelHealth = 0;
+                samsungDuelHealth = 0;
+                phoneDuelMessage = "";
                 urineEffects.clear();
                 mobAnimationPoses.clear();
                 return;
