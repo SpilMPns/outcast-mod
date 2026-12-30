@@ -10,7 +10,11 @@ import net.minecraft.block.enums.DoubleBlockHalf;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.item.ItemStack;
-import net.minecraft.entity.passive.VillagerEntity;
+import net.minecraft.entity.EntityType;
+import net.minecraft.entity.mob.PathAwareEntity;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.entity.decoration.DisplayEntity;
+import net.minecraft.entity.decoration.TextDisplayEntity;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
@@ -39,7 +43,7 @@ import java.util.UUID;
 public final class SchoolEventSystem {
     private static final long AUTO_START = 20L * 60L * 20L;
     private static final long LESSON_LENGTH = 3_600L;
-    private static final String SCHOOL_TAG = "outcast_school_v4;";
+    private static final String SCHOOL_TAG = "outcast_school_v5;";
     private static final String LESSON_MARKER = "outcast_school_lesson_done";
     private static final String LESSON_TITLE = "УРОК: КАК ТРАВИТЬ ИЗГОЯ";
     private static final String[] LESSON_LINES = {
@@ -234,9 +238,7 @@ public final class SchoolEventSystem {
         for (UUID id : PARTICIPANTS) {
             ServerPlayerEntity player = server.getPlayerManager().getPlayer(id);
             if (player == null) continue;
-            player.setVelocity(Vec3d.ZERO);
-            player.velocityModified = true;
-            player.setSprinting(false);
+            // Players are free to move during the lesson; only the event HUD and dialogue continue.
         }
         if (now >= nextLessonLineAt && lessonLineIndex < LESSON_LINES.length) {
             Text line = Text.literal("[Учительница Елена] " + LESSON_LINES[lessonLineIndex])
@@ -253,7 +255,7 @@ public final class SchoolEventSystem {
     private static void playUncleMouthSound(MinecraftServer server, long now) {
         if (schoolWorld == null || !schoolWorld.getRegistryKey().equals(server.getOverworld().getRegistryKey())
                 && schoolWorld.getPlayers().isEmpty()) return;
-        for (VillagerEntity npc : schoolWorld.getEntitiesByClass(VillagerEntity.class,
+        for (SchoolNpcEntity npc : schoolWorld.getEntitiesByClass(SchoolNpcEntity.class,
                 new Box(origin).expand(64, 32, 64),
                 entity -> entity.hasCustomName()
                     && entity.getCustomName().getString().equals("Дядька"))) {
@@ -287,7 +289,7 @@ public final class SchoolEventSystem {
             if (RoofEventSystem.isVanillaPlayer(player) || RoofEventSystem.isSamsungPlayer(player)
                     || RoofEventSystem.isEventParticipant(player) || ShameEventSystem.isActiveFor(player)) continue;
             ServerPlayNetworking.send(player, new ShameEventPayload(true,
-                "УРОК: КАК НЕ СТАТЬ ЧАСТЬЮ ТРАВЛИ", (int) LESSON_LENGTH));
+                LESSON_TITLE, (int) LESSON_LENGTH));
             player.playSound(SoundEvents.BLOCK_BELL_USE, 1.0F, 1.0F);
             if (player.isCreative() || player.isSpectator() || !player.isAlive()) continue;
             RETURNS.put(player.getUuid(), new ReturnPoint(player.getServerWorld(), player.getPos(),
@@ -309,7 +311,7 @@ public final class SchoolEventSystem {
 
     private static void gatherLessonClass() {
         if (schoolWorld == null || hiddenClass == null || origin == null) return;
-        List<VillagerEntity> students = schoolWorld.getEntitiesByClass(VillagerEntity.class,
+        List<SchoolNpcEntity> students = schoolWorld.getEntitiesByClass(SchoolNpcEntity.class,
             new Box(origin.getX() - 18, origin.getY(), origin.getZ() - 15,
                 origin.getX() + 19, origin.getY() + 23, origin.getZ() + 33),
             npc -> npc.isAlive() && npc.hasCustomName()
@@ -320,7 +322,7 @@ public final class SchoolEventSystem {
                          {-4,0},{-2,0},{0,0},{2,0},{4,0}};
         int count = Math.min(10, students.size());
         for (int i = 0; i < count; i++) {
-            VillagerEntity student = students.get(i);
+            SchoolNpcEntity student = students.get(i);
             student.getNavigation().stop();
             student.setAiDisabled(true);
             student.teleport(schoolWorld, hiddenClass.getX() + seats[i][0] + 0.5,
@@ -328,7 +330,7 @@ public final class SchoolEventSystem {
             student.setVelocity(Vec3d.ZERO);
             student.velocityModified = true;
         }
-        for (VillagerEntity npc : schoolWorld.getEntitiesByClass(VillagerEntity.class,
+        for (SchoolNpcEntity npc : schoolWorld.getEntitiesByClass(SchoolNpcEntity.class,
                 new Box(hiddenClass).expand(24, 8, 24), entity -> entity.hasCustomName())) {
             String name = npc.getCustomName().getString();
             if (name.equals("Задира Боб")) {
@@ -361,7 +363,7 @@ public final class SchoolEventSystem {
         if (schoolWorld == null) return;
         for (UUID id : STUDENT_ROUTES.keySet()) {
             net.minecraft.entity.Entity entity = schoolWorld.getEntity(id);
-            if (!(entity instanceof VillagerEntity student) || !student.isAlive()) continue;
+            if (!(entity instanceof SchoolNpcEntity student) || !student.isAlive()) continue;
             NpcHome home = NPC_HOMES.get(id);
             student.getNavigation().stop();
             if (home != null && home.world == schoolWorld) {
@@ -607,6 +609,21 @@ public final class SchoolEventSystem {
                 w.setBlockState(o.add(doorX, y + 2, doorZ),
                     lowerDoor.with(DoorBlock.HALF, DoubleBlockHalf.UPPER), 3);
 
+                // Fixed wooden plaque above every classroom entrance.
+                int classNumber = floor * 4 + java.util.Arrays.asList(rooms).indexOf(room) + 1;
+                TextDisplayEntity classPlaque = EntityType.TEXT_DISPLAY.create(w);
+                if (classPlaque != null) {
+                    classPlaque.setText(Text.literal("КЛАСС " + classNumber)
+                        .formatted(Formatting.WHITE, Formatting.BOLD));
+                    classPlaque.setBackground(0xB52B1B12);
+                    classPlaque.setTextOpacity((byte) 255);
+                    classPlaque.setLineWidth(120);
+                    classPlaque.setBillboardMode(DisplayEntity.BillboardMode.FIXED);
+                    classPlaque.refreshPositionAndAngles(o.getX() + doorX + 0.5,
+                        o.getY() + y + 3.15, o.getZ() + doorZ + 0.5, 0.0F, 0.0F);
+                    w.spawnEntity(classPlaque);
+                }
+
                 // Full classroom set: rows of desks and chairs, teacher desk,
                 // blackboard and storage cabinet in every room on all three floors.
                 for (int row = 0; row < 3; row++) for (int col = 0; col < 3; col++) {
@@ -701,7 +718,7 @@ public final class SchoolEventSystem {
     }
 
     private static void spawnUncle(ServerWorld world, BlockPos o) {
-        VillagerEntity uncle = EntityType.VILLAGER.create(world);
+        SchoolNpcEntity uncle = EntityType.VILLAGER.create(world);
         if (uncle == null) return;
         uncle.refreshPositionAndAngles(o.getX() + 0.5, o.getY() + 1, o.getZ() + 24.5, 180.0F, 0.0F);
         uncle.setCustomName(Text.literal("Дядька"));
@@ -716,7 +733,7 @@ public final class SchoolEventSystem {
         String[] names = {"Анна Волкова", "Максим Орлов", "София Белова", "Даниил Крылов",
             "Ева Миронова", "Илья Соколов", "Мария Лебедева", "Артём Фомин"};
         for (int i = 0; i < names.length; i++) {
-            VillagerEntity npc = EntityType.VILLAGER.create(world);
+            SchoolNpcEntity npc = EntityType.VILLAGER.create(world);
             if (npc == null) continue;
             int floor = i % 3;
             int x = (i % 2 == 0) ? -12 : 12;
@@ -737,7 +754,7 @@ public final class SchoolEventSystem {
         String[] classmates = {"Кирилл Егоров", "Алиса Павлова", "Никита Жуков", "Вера Смирнова"};
         int[][] seats = {{-1,-1},{1,-1},{-1,1},{1,1}};
         for (int i = 0; i < classmates.length; i++) {
-            VillagerEntity student = EntityType.VILLAGER.create(world);
+            SchoolNpcEntity student = EntityType.VILLAGER.create(world);
             if (student == null) continue;
             student.refreshPositionAndAngles(hiddenClass.getX() + seats[i][0] + 0.5,
                 hiddenClass.getY() + 1, hiddenClass.getZ() + seats[i][1] + 0.5, 180, 0);
@@ -752,7 +769,7 @@ public final class SchoolEventSystem {
                 new Vec3d(o.getX(), o.getY() + 7, o.getZ() - 5.5)
             });
         }
-        VillagerEntity bob = EntityType.VILLAGER.create(world);
+        SchoolNpcEntity bob = EntityType.VILLAGER.create(world);
         if (bob != null) {
             bob.refreshPositionAndAngles(hiddenClass.getX() + 1.5, hiddenClass.getY() + 1, hiddenClass.getZ() + 0.5, 180, 0);
             bob.setCustomName(Text.literal("Задира Боб"));
@@ -762,7 +779,7 @@ public final class SchoolEventSystem {
             world.spawnEntity(bob);
             registerNpc(bob);
         }
-        VillagerEntity teacher = EntityType.VILLAGER.create(world);
+        SchoolNpcEntity teacher = EntityType.VILLAGER.create(world);
         if (teacher != null) {
             teacher.refreshPositionAndAngles(hiddenClass.getX() + 0.5, hiddenClass.getY() + 1, hiddenClass.getZ() - 1.5, 180, 0);
             teacher.setCustomName(Text.literal("Учительница Елена"));
@@ -817,7 +834,8 @@ public final class SchoolEventSystem {
         // current generator rebuild it at the same spawn-side location.
         for (ServerPlayerEntity p : server.getPlayerManager().getPlayerList()) {
             for (String tag : new HashSet<>(p.getCommandTags())) {
-                String legacyTag = tag.startsWith("outcast_school_v3;") ? "outcast_school_v3;"
+                String legacyTag = tag.startsWith("outcast_school_v4;") ? "outcast_school_v4;"
+                    : tag.startsWith("outcast_school_v3;") ? "outcast_school_v3;"
                     : tag.startsWith("outcast_school_v2;") ? "outcast_school_v2;"
                     : tag.startsWith("outcast_school;") ? "outcast_school;" : null;
                 if (legacyTag != null) {
@@ -837,15 +855,13 @@ public final class SchoolEventSystem {
                                 int ox = Integer.parseInt(old[1]);
                                 int oy = Integer.parseInt(old[2]);
                                 int oz = Integer.parseInt(old[3]);
-                                Box oldCampus = new Box(ox - 20, oy, oz - 17, ox + 21, oy + 24, oz + 35);
-                                for (VillagerEntity npc : oldWorld.getEntitiesByClass(VillagerEntity.class, oldCampus,
+                                Box oldCampus = new Box(ox - 20, oy, oz - 17, ox + 21, oy + 24, oz + 46);
+                                for (SchoolNpcEntity npc : oldWorld.getEntitiesByClass(SchoolNpcEntity.class, oldCampus,
                                         entity -> entity.hasCustomName())) npc.discard();
-                                for (int x = -18; x <= 18; x++) for (int z = -15; z <= 15; z++)
+                                for (TextDisplayEntity plaque : oldWorld.getEntitiesByClass(TextDisplayEntity.class,
+                                        oldCampus, entity -> true)) plaque.discard();
+                                for (int x = -19; x <= 19; x++) for (int z = -16; z <= 44; z++)
                                     for (int y = oy; y <= oy + 22; y++)
-                                        oldWorld.setBlockState(new BlockPos(ox + x, y, oz + z),
-                                            Blocks.AIR.getDefaultState(), 3);
-                                for (int x = -9; x <= 9; x++) for (int z = 17; z <= 31; z++)
-                                    for (int y = oy; y <= oy + 5; y++)
                                         oldWorld.setBlockState(new BlockPos(ox + x, y, oz + z),
                                             Blocks.AIR.getDefaultState(), 3);
                             }
@@ -872,7 +888,7 @@ public final class SchoolEventSystem {
                     lessonStarted = w.getBlockState(hiddenClass.down()).isOf(Blocks.LODESTONE);
                     registerExistingSchoolNpcs();
                     // Rebuild route data for already-generated student NPCs after restart.
-                    for (VillagerEntity npc : schoolWorld.getEntitiesByClass(VillagerEntity.class,
+                    for (SchoolNpcEntity npc : schoolWorld.getEntitiesByClass(SchoolNpcEntity.class,
                             new Box(origin.getX() - 16, origin.getY(), origin.getZ() - 14,
                                 origin.getX() + 17, origin.getY() + 20, origin.getZ() + 15),
                             entity -> entity.hasCustomName() && !entity.getCustomName().getString().equals("Задира Боб")
@@ -895,7 +911,7 @@ public final class SchoolEventSystem {
         if (schoolWorld == null || origin == null) return;
         for (Map.Entry<UUID, Vec3d[]> entry : new HashMap<>(STUDENT_ROUTES).entrySet()) {
             net.minecraft.entity.Entity entity = schoolWorld.getEntity(entry.getKey());
-            if (!(entity instanceof VillagerEntity student) || !student.isAlive()) continue;
+            if (!(entity instanceof SchoolNpcEntity student) || !student.isAlive()) continue;
             if (student.getNavigation().isIdle()) {
                 Vec3d[] route = entry.getValue();
                 int index = STUDENT_ROUTE_INDEX.getOrDefault(entry.getKey(), 0);
@@ -906,7 +922,7 @@ public final class SchoolEventSystem {
         }
     }
 
-    private static void registerNpc(VillagerEntity npc) {
+    private static void registerNpc(SchoolNpcEntity npc) {
         NPC_HOMES.put(npc.getUuid(), new NpcHome(schoolWorld, npc.getPos(), npc.getYaw(), npc.getPitch()));
     }
 
@@ -914,7 +930,7 @@ public final class SchoolEventSystem {
         if (schoolWorld == null || origin == null) return;
         Box campus = new Box(origin.getX() - 18, origin.getY(), origin.getZ() - 15,
             origin.getX() + 19, origin.getY() + 21, origin.getZ() + 33);
-        for (VillagerEntity villager : schoolWorld.getEntitiesByClass(VillagerEntity.class, campus,
+        for (SchoolNpcEntity villager : schoolWorld.getEntitiesByClass(SchoolNpcEntity.class, campus,
                 entity -> entity.hasCustomName())) {
             NPC_HOMES.putIfAbsent(villager.getUuid(),
                 new NpcHome(schoolWorld, villager.getPos(), villager.getYaw(), villager.getPitch()));
@@ -932,7 +948,7 @@ public final class SchoolEventSystem {
             }
             // Unloaded entities must keep their saved home record until their chunk is loaded again.
             if (entity == null) continue;
-            if (!(entity instanceof VillagerEntity npc)) {
+            if (!(entity instanceof SchoolNpcEntity npc)) {
                 NPC_HOMES.remove(entry.getKey());
                 continue;
             }
