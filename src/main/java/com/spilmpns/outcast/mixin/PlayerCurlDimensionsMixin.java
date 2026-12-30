@@ -17,7 +17,7 @@ public abstract class PlayerCurlDimensionsMixin {
     private void outcast$compactServerCurlDimensions(EntityPose pose,
             CallbackInfoReturnable<EntityDimensions> cir) {
         if ((Object) this instanceof ServerPlayerEntity player && OutcastMod.isCurled(player)) {
-            cir.setReturnValue(EntityDimensions.changing(0.6F, 0.6F));
+            cir.setReturnValue(EntityDimensions.changing(0.6F, 0.6F).withEyeHeight(1.27F));
         }
     }
 }
