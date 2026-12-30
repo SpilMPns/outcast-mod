@@ -348,10 +348,38 @@ public final class ShameEventSystem {
         }
     }
 
+    private static void keepBystandersOut(ServerPlayerEntity active) {
+        if (arenaWorld == null || arenaCenter == null) return;
+        Vec3d center = arenaCenter.toCenterPos();
+        for (ServerPlayerEntity bystander : active.getServer().getPlayerManager().getPlayerList()) {
+            if (bystander.getUuid().equals(active.getUuid()) || bystander.getServerWorld() != arenaWorld
+                    || bystander.squaredDistanceTo(center) >= 13.0 * 13.0) continue;
+            Vec3d direction = bystander.getPos().subtract(center);
+            direction = new Vec3d(direction.x, 0.0, direction.z);
+            if (direction.lengthSquared() < 0.01) direction = new Vec3d(1.0, 0.0, 0.0);
+            direction = direction.normalize();
+            for (int radius = 15; radius <= 20; radius++) {
+                BlockPos feet = arenaWorld.getTopPosition(
+                    net.minecraft.world.Heightmap.Type.MOTION_BLOCKING_NO_LEAVES,
+                    arenaCenter.add((int)Math.round(direction.x * radius), 0,
+                        (int)Math.round(direction.z * radius)));
+                BlockPos floor = feet.down();
+                if (!arenaWorld.getBlockState(floor).isSolidBlock(arenaWorld, floor)
+                        || !arenaWorld.getFluidState(floor).isEmpty()
+                        || !arenaWorld.getBlockState(feet).isAir()
+                        || !arenaWorld.getBlockState(feet.up()).isAir()) continue;
+                bystander.teleport(arenaWorld, feet.getX() + 0.5, feet.getY(), feet.getZ() + 0.5,
+                    bystander.getYaw(), bystander.getPitch());
+                break;
+            }
+        }
+    }
+
     private static void tickActive(ServerPlayerEntity player, long now) {
         player.setVelocity(Vec3d.ZERO);
         player.velocityModified = true;
         player.setSprinting(false);
+        keepBystandersOut(player);
         for (UUID mobId : BULLIES) {
             Entity entity = arenaWorld.getEntity(mobId);
             if (entity instanceof MobEntity mob) mob.lookAtEntity(player, 360.0F, 360.0F);
