@@ -7,6 +7,7 @@ import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.text.Text;
 import net.minecraft.util.math.MathHelper;
+import net.minecraft.util.Identifier;
 import java.util.List;
 
 public final class PhoneScreen extends Screen {
@@ -58,7 +59,10 @@ public final class PhoneScreen extends Screen {
             int by = y + 150;
             rounded(c,tx,by,tw,66,10,0xFF392027);
             rounded(c,tx+9,by+9,34,34,17,0xFFB63B36);
-            c.drawCenteredTextWithShadow(textRenderer,Text.literal("Б"),tx+26,by+20,0xFFFFFFFF);
+            // Bob is rendered as a villager NPC; use the actual vanilla villager head-face UV
+            // instead of a placeholder letter so the tile shows a portrait.
+            c.drawTexture(Identifier.ofVanilla("textures/entity/villager/villager.png"),
+                tx+12,by+10,28,32,8,8,8,10,64,64);
             c.drawText(textRenderer,"Боб",tx+50,by+12,0xFFFFB6A8,false);
             c.drawText(textRenderer,"Новое сообщение",tx+50,by+27,0xFFE6D9D9,false);
             c.drawText(textRenderer,"Открыть",tx+50,by+44,0xFFFFC5A8,false);
