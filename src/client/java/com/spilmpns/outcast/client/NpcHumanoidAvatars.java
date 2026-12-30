@@ -149,6 +149,89 @@ public final class NpcHumanoidAvatars {
             cube(head, "default_hair", 32, 0, -4.5F, -9, -3.5F, 9, 2, 7);
         }
 
+        // Individual outfit silhouettes: these are separate authored meshes,
+        // not just recolours of the same Steve-shaped body. Every addition is
+        // attached to the torso or limb pivot so no part floats away while animating.
+        switch (name) {
+            case "Анна Волкова" -> {
+                cube(body, "anna_cardigan", 16, 16, -4.5F, 1, -2.6F, 9, 10, 5);
+                cube(body, "anna_collar_left", 0, 38, -3.5F, 0, -3.0F, 3, 3, 1);
+                cube(body, "anna_collar_right", 0, 38, 0.5F, 0, -3.0F, 3, 3, 1);
+            }
+            case "Максим Орлов" -> {
+                cube(body, "maksim_hoodie", 16, 16, -4.8F, 0, -2.8F, 9.6F, 12, 5.6F);
+                cube(body, "maksim_hood", 32, 0, -4.8F, -1, 1.5F, 9.6F, 4, 2.5F);
+                cube(body, "maksim_pocket", 16, 16, -2, 7, -3.1F, 4, 3, 0.6F);
+            }
+            case "София Белова" -> {
+                cube(body, "sofia_sweater", 16, 16, -4.6F, 1, -2.6F, 9.2F, 10, 5.2F);
+                cube(body, "sofia_scarf", 0, 38, -4.7F, 0, -3.1F, 9.4F, 2, 0.8F);
+                cube(body, "sofia_skirt_front", 16, 48, -4.5F, 9, -2.7F, 9, 3, 5.4F);
+            }
+            case "Даниил Крылов" -> {
+                cube(body, "daniil_jacket", 16, 16, -4.7F, 0, -2.7F, 9.4F, 12, 5.4F);
+                cube(body, "daniil_zipper", 0, 38, -0.3F, 1, -3.0F, 0.6F, 10, 0.5F);
+                cube(rightArm, "daniil_right_cuff", 40, 16, -2.2F, 8, -2.2F, 4.4F, 2, 4.4F);
+                cube(leftArm, "daniil_left_cuff", 32, 48, -2.2F, 8, -2.2F, 4.4F, 2, 4.4F);
+            }
+            case "Ева Миронова" -> {
+                cube(body, "eva_long_coat", 16, 16, -4.7F, 0, -2.7F, 9.4F, 12, 5.4F);
+                cube(body, "eva_belt", 0, 38, -4.8F, 7, -3.0F, 9.6F, 1.2F, 0.6F);
+                cube(body, "eva_coat_hem", 16, 48, -4.9F, 10, -2.9F, 9.8F, 2, 5.8F);
+            }
+            case "Илья Соколов" -> {
+                cube(body, "ilya_sport_jacket", 16, 16, -4.6F, 0, -2.6F, 9.2F, 12, 5.2F);
+                cube(body, "ilya_shoulder_stripe", 0, 38, -4.8F, 1, -3.0F, 9.6F, 1.5F, 0.7F);
+                cube(rightLeg, "ilya_right_trouser_stripe", 0, 16, -2.2F, 1, -2.2F, 0.6F, 9, 4.4F);
+            }
+            case "Мария Лебедева" -> {
+                cube(body, "maria_dress", 16, 16, -4.8F, 0, -2.8F, 9.6F, 12, 5.6F);
+                cube(body, "maria_dress_hem", 16, 48, -5.0F, 9, -3.0F, 10, 3, 6);
+                cube(body, "maria_bow", 0, 38, -1.5F, -1, -3.3F, 3, 2, 1);
+            }
+            case "Артём Фомин" -> {
+                cube(body, "artem_vest", 16, 16, -4.5F, 0, -2.5F, 9, 12, 5);
+                cube(body, "artem_shoulder_left", 0, 38, 0.5F, -0.5F, -2.8F, 4, 2, 5.6F);
+                cube(body, "artem_shoulder_right", 0, 38, -4.5F, -0.5F, -2.8F, 4, 2, 5.6F);
+            }
+            case "Кирилл Егоров" -> {
+                cube(body, "kirill_puffer", 16, 16, -5.0F, 0, -3.0F, 10, 12, 6);
+                cube(body, "kirill_high_collar", 0, 38, -4.8F, -1, -3.2F, 9.6F, 3, 6.4F);
+            }
+            case "Алиса Павлова" -> {
+                cube(body, "alisa_tunic", 16, 16, -4.7F, 0, -2.7F, 9.4F, 12, 5.4F);
+                cube(body, "alisa_bow_front", 0, 38, -1.5F, 1, -3.2F, 3, 3, 0.8F);
+                cube(body, "alisa_skirt", 16, 48, -4.8F, 9, -2.8F, 9.6F, 3, 5.6F);
+            }
+            case "Никита Жуков" -> {
+                cube(body, "nikita_oversized_hoodie", 16, 16, -5.0F, -0.5F, -3.0F, 10, 13, 6);
+                cube(body, "nikita_front_pocket", 16, 48, -2.5F, 7, -3.2F, 5, 3, 0.6F);
+            }
+            case "Вера Смирнова" -> {
+                cube(body, "vera_blazer", 16, 16, -4.6F, 0, -2.6F, 9.2F, 12, 5.2F);
+                cube(body, "vera_lapel_left", 0, 38, -3.5F, 0, -3.0F, 2.5F, 4, 0.7F);
+                cube(body, "vera_lapel_right", 1, 38, 1.0F, 0, -3.0F, 2.5F, 4, 0.7F);
+            }
+            case "Задира Боб" -> {
+                cube(body, "bob_bomber_jacket", 16, 16, -4.8F, 0, -2.8F, 9.6F, 12, 5.6F);
+                cube(body, "bob_bomber_band", 0, 38, -4.9F, 9, -3.0F, 9.8F, 2, 6);
+                cube(rightArm, "bob_right_sleeve_band", 40, 16, -2.2F, 7, -2.2F, 4.4F, 1.5F, 4.4F);
+            }
+            case "Учительница Елена" -> {
+                cube(body, "elena_formal_jacket", 16, 16, -4.8F, 0, -2.8F, 9.6F, 12, 5.6F);
+                cube(body, "elena_neck_scarf", 0, 38, -2.0F, -1, -3.2F, 4, 4, 0.8F);
+                cube(body, "elena_skirt", 16, 48, -4.7F, 9, -2.7F, 9.4F, 3, 5.4F);
+            }
+            case "Дядька" -> {
+                cube(body, "uncle_outer_cloak", 0, 38, -5.4F, 0, -3.4F, 10.8F, 13, 6.8F);
+                cube(body, "uncle_cloak_collar", 0, 38, -4.0F, -1, -3.6F, 8, 3, 1.2F);
+                cube(body, "uncle_clasp", 0, 38, -0.7F, 2, -4.0F, 1.4F, 2, 0.7F);
+            }
+            default -> {
+                cube(body, "school_uniform_outer", 16, 16, -4.5F, 0, -2.5F, 9, 12, 5);
+            }
+        }
+
         root.addChild("hat", ModelPartBuilder.create(), ModelTransform.NONE);
         root.addChild("jacket", ModelPartBuilder.create(), ModelTransform.NONE);
         root.addChild("right_sleeve", ModelPartBuilder.create(), ModelTransform.pivot(-5, 2, 0));
