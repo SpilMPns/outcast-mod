@@ -327,6 +327,12 @@ public final class RoofEventSystem {
                 }
             }
         }
+        // Keep every participant on the roof every server tick, not only when
+        // the displayed health integer changes.
+        for (UUID id : PARTICIPANTS) {
+            ServerPlayerEntity player = server.getPlayerManager().getPlayer(id);
+            if (player != null) holdPlayer(player);
+        }
         if (remaining > 0L) return;
 
         battleActive = false;
