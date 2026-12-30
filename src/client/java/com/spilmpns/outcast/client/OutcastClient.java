@@ -280,46 +280,6 @@ public final class OutcastClient implements ClientModInitializer {
                 drawContext.drawTextWithShadow(client.textRenderer, "Боб", left + 42, 21, 0xFFFFC5A8);
                 drawContext.drawTextWithShadow(client.textRenderer, "Новое сообщение", left + 42, 36, 0xFFE7EAF0);
             }
-            if (phoneDuelActive || phoneDuelDraw) {
-                int centerX = drawContext.getScaledWindowWidth() / 2;
-                int centerY = drawContext.getScaledWindowHeight() / 2;
-                int panelWidth = 250;
-                int panelLeft = centerX - panelWidth / 2;
-                int panelTop = centerY - 66;
-                drawContext.fill(panelLeft, panelTop, panelLeft + panelWidth, panelTop + 132, 0xE8171D27);
-                drawContext.fill(panelLeft, panelTop, panelLeft + panelWidth, panelTop + 3, 0xFFB63B36);
-                drawContext.drawCenteredTextWithShadow(client.textRenderer,
-                    net.minecraft.text.Text.literal(phoneDuelDraw ? "РЕЗУЛЬТАТ БОЯ" : "БИТВА ТЕЛЕФОНОВ"),
-                    centerX, panelTop + 10, 0xFFFFD56A);
-                Identifier iphoneTexture = Identifier.of("outcast", "textures/item/bully_phone.png");
-                Identifier samsungTexture = Identifier.of("outcast", "textures/item/phone.png");
-                drawContext.drawTexture(iphoneTexture, centerX - 92, panelTop + 32, 30, 30,
-                    0.0F, 0.0F, 16, 16, 16, 16);
-                drawContext.drawTexture(samsungTexture, centerX + 62, panelTop + 32, 30, 30,
-                    0.0F, 0.0F, 16, 16, 16, 16);
-                drawContext.drawTextWithShadow(client.textRenderer, "iPhone 17",
-                    centerX - 104, panelTop + 66, 0xFFFFB8B8);
-                drawContext.drawTextWithShadow(client.textRenderer, "Samsung S7 Edge",
-                    centerX + 42, panelTop + 66, 0xFFB9D8FF);
-                int barWidth = 102;
-                drawContext.fill(centerX - 112, panelTop + 82, centerX - 10, panelTop + 89, 0xFF30343C);
-                drawContext.fill(centerX + 10, panelTop + 82, centerX + 112, panelTop + 89, 0xFF30343C);
-                drawContext.fill(centerX - 112, panelTop + 82,
-                    centerX - 112 + barWidth * iphoneDuelHealth / 100, panelTop + 89, 0xFFCB4545);
-                drawContext.fill(centerX + 10, panelTop + 82,
-                    centerX + 10 + barWidth * samsungDuelHealth / 100, panelTop + 89, 0xFF4A9CD8);
-                drawContext.drawCenteredTextWithShadow(client.textRenderer,
-                    net.minecraft.text.Text.literal(phoneDuelMessage), centerX, panelTop + 105,
-                    phoneDuelDraw ? 0xFFFFD56A : 0xFFE9EDF2);
-            }
-            if (shameEventActive && !shameEventTitle.isBlank()) {
-                int width = client.textRenderer.getWidth(shameEventTitle);
-                int x = (drawContext.getScaledWindowWidth() - width) / 2;
-                int y = drawContext.getScaledWindowHeight() / 2 - 6;
-                drawContext.fill(x - 18, y - 10, x + width + 18, y + 22, 0xD9000000);
-                drawContext.fill(x - 18, y - 10, x + width + 18, y - 7, 0xFF9E1717);
-                drawContext.drawTextWithShadow(client.textRenderer, shameEventTitle, x, y, 0xFFFF5555);
-            }
             if (!harassmentActive) return;
 
             String hint = "Не бейте, лучше обоссыте! Z";
