@@ -48,6 +48,13 @@ grep -Fq 'if (iphoneHealth > 0 && samsungHealth > 0) return;' \
     echo "Phone duel can stall when only one fighter is defeated" >&2
     exit 1
   }
+
+# A failed phone-entity spawn must still advance to the draw/choice sequence.
+sed -n '/private static void startPhoneBattle/,/private static void tickPhoneBattle/p' \
+  src/main/java/com/spilmpns/outcast/RoofEventSystem.java | grep -Fq 'drawPhase = true;' || {
+    echo "Failed phone fighter spawn can strand rooftop participants" >&2
+    exit 1
+  }
 sed -n '/private static void tickChoicePhase/,/private static boolean hasPendingPlayers/p' \
   src/main/java/com/spilmpns/outcast/RoofEventSystem.java | grep -Fq 'holdPlayer(player);' || {
     echo "Late rooftop choice participants are not held on the roof" >&2
