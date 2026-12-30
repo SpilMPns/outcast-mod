@@ -76,6 +76,12 @@ grep -Fq 'player.giveItemStack(new ItemStack(ModItems.BULLY_PHONE));' src/main/j
   echo "Global iPhone assignment overwrites the player's held item instead of adding it to inventory" >&2
   exit 1
 }
+grep -Fq 'if (stack.isOf(ModItems.PHONE)) {' src/main/java/com/spilmpns/outcast/RoofEventSystem.java &&
+grep -Fq 'boolean vanillaChoice = RoofEventSystem.isVanillaPlayer(player);' src/main/java/com/spilmpns/outcast/OutcastMod.java &&
+grep -Fq 'vanillaChoice ? ModItems.BULLY_PHONE : ModItems.PHONE' src/main/java/com/spilmpns/outcast/OutcastMod.java || {
+  echo "Players joining after the world choice can receive the wrong or duplicate phone" >&2
+  exit 1
+}
 grep -Fq 'pos.getY() <= origin.getY() + 22' src/main/java/com/spilmpns/outcast/SchoolEventSystem.java || {
   echo "The top of the school roof is not protected" >&2
   exit 1
