@@ -23,19 +23,35 @@ if [ "$roof_lock_count" -lt 5 ]; then
   exit 1
 fi
 
-# Each participant loses their personal phone when the one shared duel starts.
-# The shared Samsung fighter is spawned once, not once per participant.
-grep -Fq 'removePersonalPhone(player);' src/main/java/com/spilmpns/outcast/RoofEventSystem.java || {
-  echo "Participant phone is not removed for the shared duel" >&2
+# Exactly one leader chooses for all participants. Each player's original
+# ItemStack is snapshotted (preserving NBT/history) and restored on Samsung;
+# the iPhone outcome is global and Bob receives the opposite phone.
+grep -Fq 'private static UUID choiceLeaderId;' src/main/java/com/spilmpns/outcast/RoofEventSystem.java || {
+  echo "A single rooftop decision-maker is not configured" >&2
   exit 1
 }
-grep -Fq 'private static void removePersonalPhone(ServerPlayerEntity player)' src/main/java/com/spilmpns/outcast/RoofEventSystem.java || {
-  echo "Personal phone removal helper is missing" >&2
+grep -Fq '!choiceLeaderId.equals(chooserId)' src/main/java/com/spilmpns/outcast/RoofEventSystem.java || {
+  echo "Non-leader players can still submit the rooftop choice" >&2
   exit 1
 }
-grep -Fq 'player.setStackInHand(Hand.MAIN_HAND, new net.minecraft.item.ItemStack(ModItems.PHONE));' \
-  src/main/java/com/spilmpns/outcast/RoofEventSystem.java || {
-  echo "A participant's personal Samsung is not restored after their individual choice" >&2
+grep -Fq 'PERSONAL_PHONES.put(id, removePersonalPhone(player));' src/main/java/com/spilmpns/outcast/RoofEventSystem.java || {
+  echo "Players' personal phone ItemStacks are not saved before removal" >&2
+  exit 1
+}
+grep -Fq 'restorePersonalPhone(participant);' src/main/java/com/spilmpns/outcast/RoofEventSystem.java || {
+  echo "Samsung choice does not restore each player's original phone" >&2
+  exit 1
+}
+grep -Fq 'giveIPhone(participant);' src/main/java/com/spilmpns/outcast/RoofEventSystem.java || {
+  echo "iPhone choice does not give the iPhone to all participants" >&2
+  exit 1
+}
+grep -Fq 'setBobPhone(player.getServer(), chooseBobPhone);' src/main/java/com/spilmpns/outcast/RoofEventSystem.java || {
+  echo "Bob does not receive the phone opposite to the global choice" >&2
+  exit 1
+}
+grep -Fq 'private static void setBobPhone' src/main/java/com/spilmpns/outcast/RoofEventSystem.java || {
+  echo "Bob's final phone assignment is missing" >&2
   exit 1
 }
 grep -Fq 'configurePhoneFighter(samsung,' src/main/java/com/spilmpns/outcast/RoofEventSystem.java || {
