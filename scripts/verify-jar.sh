@@ -48,7 +48,7 @@ grep -Fq 'if (iphoneHealth > 0 && samsungHealth > 0) return;' \
     echo "Phone duel can stall when only one fighter is defeated" >&2
     exit 1
   }
-grep -A1 -F 'PARTICIPANTS.add(id);' \
+sed -n '/private static void tickChoicePhase/,/private static boolean hasPendingPlayers/p' \
   src/main/java/com/spilmpns/outcast/RoofEventSystem.java | grep -Fq 'holdPlayer(player);' || {
     echo "Late rooftop choice participants are not held on the roof" >&2
     exit 1
