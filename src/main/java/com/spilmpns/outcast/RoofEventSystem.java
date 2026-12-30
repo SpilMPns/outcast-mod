@@ -247,7 +247,7 @@ public final class RoofEventSystem {
 
     private static void beginPerformance(MinecraftServer server, ServerWorld world, BlockPos roof,
                                          ServerPlayerEntity leader) {
-        if (performanceActive) return;
+        if (performanceActive || WorldPhoneChoiceState.get(server.getOverworld()).getChoice() != null) return;
         // The rooftop scene is global: every online player must receive the
         // complete one-minute speech, not a late choice screen. Wait until
         // already-running private plaza/classroom scenes have released their
