@@ -705,7 +705,7 @@ public final class SchoolEventSystem {
         // current generator rebuild it at the same spawn-side location.
         final String legacyTag = "outcast_school;";
         for (ServerPlayerEntity p : server.getPlayerManager().getPlayerList()) {
-            for (String tag : p.getCommandTags()) {
+            for (String tag : new HashSet<>(p.getCommandTags())) {
                 if (tag.startsWith(legacyTag)) {
                     String[] old = tag.substring(legacyTag.length()).split(";");
                     if (old.length == 4) {
