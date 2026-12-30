@@ -1078,7 +1078,7 @@ public final class OutcastMod implements ModInitializer {
         URINE_STATES.remove(playerId);
         URINE_DEATHS.remove(playerId);
         broadcastHumiliationStatus(player, false, 0, 0);
-        VillageOutrageSystem.clear(playerId);
+        VillageOutrageSystem.clear(player);
         TheftSystem.clearPlayerEffects(player);
         NEXT_ATTEMPT.remove(playerId);
         NEXT_MESSAGE.remove(playerId);
