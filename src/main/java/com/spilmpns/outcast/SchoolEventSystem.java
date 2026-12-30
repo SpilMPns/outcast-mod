@@ -809,8 +809,10 @@ public final class SchoolEventSystem {
         uncle.setCustomNameVisible(true);
         uncle.setAiDisabled(true);
         uncle.setInvulnerable(true);
-        world.spawnEntity(uncle);
-        registerNpc(uncle);
+        if (!spawnNpcSafely(world, uncle, new Vec3d(o.getX() + 0.5, o.getY() + 1,
+                o.getZ() + 24.5), 180.0F, 0.0F)) {
+            OutcastMod.LOGGER.warn("Could not spawn Uncle at a collision-free campus position.");
+        }
     }
 
     private static void spawnSchoolPeople(ServerWorld world, BlockPos o) {
@@ -823,13 +825,15 @@ public final class SchoolEventSystem {
             int floor = i % 3;
             int x = (i % 2 == 0) ? -12 : 12;
             int z = (i / 2) * 5 - 7;
-            npc.refreshPositionAndAngles(o.getX() + x + 0.5, o.getY() + floor * 6 + 1,
-                o.getZ() + z + 0.5, i * 43.0F, 0.0F);
             npc.setCustomName(Text.literal(names[i]));
             npc.setCustomNameVisible(true);
             npc.setAiDisabled(false);
-            world.spawnEntity(npc);
-            registerNpc(npc);
+            if (!spawnNpcSafely(world, npc,
+                    new Vec3d(o.getX() + x + 0.5, o.getY() + floor * 6 + 1,
+                        o.getZ() + z + 0.5), i * 43.0F, 0.0F)) {
+                OutcastMod.LOGGER.warn("Could not spawn school student {} at a collision-free position.", names[i]);
+                continue;
+            }
             STUDENT_ROUTES.put(npc.getUuid(), new Vec3d[]{
                 new Vec3d(o.getX() - 9.5, o.getY() + floor * 6 + 1, o.getZ() - 6.5),
                 new Vec3d(o.getX() + 9.5, o.getY() + floor * 6 + 1, o.getZ() + 6.5),
@@ -842,13 +846,16 @@ public final class SchoolEventSystem {
             SchoolNpcEntity student = SchoolNpcEntity.TYPE.create(world);
             if (student == null) continue;
             student.setPersistent();
-            student.refreshPositionAndAngles(hiddenClass.getX() + seats[i][0] + 0.5,
-                hiddenClass.getY() + 1, hiddenClass.getZ() + seats[i][1] + 0.5, 180, 0);
             student.setCustomName(Text.literal(classmates[i]));
             student.setCustomNameVisible(true);
             student.setAiDisabled(false);
-            world.spawnEntity(student);
-            registerNpc(student);
+            if (!spawnNpcSafely(world, student,
+                    new Vec3d(hiddenClass.getX() + seats[i][0] + 0.5,
+                        hiddenClass.getY() + 1, hiddenClass.getZ() + seats[i][1] + 0.5),
+                    180.0F, 0.0F)) {
+                OutcastMod.LOGGER.warn("Could not spawn school student {} at a collision-free position.", classmates[i]);
+                continue;
+            }
             STUDENT_ROUTES.put(student.getUuid(), new Vec3d[]{
                 new Vec3d(o.getX() - 9.5, o.getY() + 7, o.getZ() - 6.5),
                 new Vec3d(o.getX() + 9.5, o.getY() + 7, o.getZ() + 6.5),
@@ -858,23 +865,27 @@ public final class SchoolEventSystem {
         SchoolNpcEntity bob = SchoolNpcEntity.TYPE.create(world);
         if (bob != null) {
             bob.setPersistent();
-            bob.refreshPositionAndAngles(hiddenClass.getX() + 1.5, hiddenClass.getY() + 1, hiddenClass.getZ() + 0.5, 180, 0);
             bob.setCustomName(Text.literal("Задира Боб"));
             bob.setCustomNameVisible(true);
             bob.setAiDisabled(true);
             bob.setStackInHand(net.minecraft.util.Hand.MAIN_HAND, new ItemStack(ModItems.BULLY_PHONE));
-            world.spawnEntity(bob);
-            registerNpc(bob);
+            if (!spawnNpcSafely(world, bob,
+                    new Vec3d(hiddenClass.getX() + 1.5, hiddenClass.getY() + 1,
+                        hiddenClass.getZ() + 0.5), 180.0F, 0.0F)) {
+                OutcastMod.LOGGER.error("Could not spawn Bob at a collision-free school position.");
+            }
         }
         SchoolNpcEntity teacher = SchoolNpcEntity.TYPE.create(world);
         if (teacher != null) {
             teacher.setPersistent();
-            teacher.refreshPositionAndAngles(hiddenClass.getX() + 0.5, hiddenClass.getY() + 1, hiddenClass.getZ() - 1.5, 180, 0);
             teacher.setCustomName(Text.literal("Учительница Елена"));
             teacher.setCustomNameVisible(true);
             teacher.setAiDisabled(true);
-            world.spawnEntity(teacher);
-            registerNpc(teacher);
+            if (!spawnNpcSafely(world, teacher,
+                    new Vec3d(hiddenClass.getX() + 0.5, hiddenClass.getY() + 1,
+                        hiddenClass.getZ() - 1.5), 180.0F, 0.0F)) {
+                OutcastMod.LOGGER.error("Could not spawn the teacher at a collision-free school position.");
+            }
         }
     }
 
@@ -1040,6 +1051,16 @@ public final class SchoolEventSystem {
                 student.getNavigation().startMovingTo(target.x, target.y, target.z, 0.65);
             }
         }
+    }
+
+    private static boolean spawnNpcSafely(ServerWorld world, SchoolNpcEntity npc,
+                                             Vec3d preferred, float yaw, float pitch) {
+        Vec3d safe = findSafeNpcPosition(npc, world, preferred);
+        if (safe == null) return false;
+        npc.refreshPositionAndAngles(safe.x, safe.y, safe.z, yaw, pitch);
+        if (!world.spawnEntity(npc)) return false;
+        registerNpc(npc);
+        return true;
     }
 
     private static void registerNpc(SchoolNpcEntity npc) {
