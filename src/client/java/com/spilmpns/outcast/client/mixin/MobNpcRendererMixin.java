@@ -2,6 +2,7 @@ package com.spilmpns.outcast.client.mixin;
 
 import com.spilmpns.outcast.ModItems;
 import com.spilmpns.outcast.client.NpcHumanoidAvatars;
+import com.spilmpns.outcast.client.NpcSkinTextures;
 import com.spilmpns.outcast.client.DuelCatalogModelLoader;
 import com.spilmpns.outcast.client.PhoneDuelModels;
 import com.spilmpns.outcast.client.OutcastClient;
@@ -52,7 +53,8 @@ public abstract class MobNpcRendererMixin<T extends LivingEntity, M extends Enti
         if (mob.squaredDistanceTo(player) > OUTCAST_SCENE_RADIUS_SQUARED) return false;
         return PhoneDuelModels.isPhoneFighter(mob)
             || OutcastClient.getMobAnimationPose(mob) > 0
-            || mob.getMainHandStack().isOf(ModItems.BULLY_PHONE);
+            || mob.getMainHandStack().isOf(ModItems.BULLY_PHONE)
+            || (mob.hasCustomName() && NpcSkinTextures.isSchoolCharacter(mob.getCustomName().getString()));
     }
 
     // Override the render layer directly instead of redirecting an inherited getTexture call.
@@ -65,7 +67,9 @@ public abstract class MobNpcRendererMixin<T extends LivingEntity, M extends Enti
             String key = mob.getType().getTranslationKey();
             Identifier texture = PhoneDuelModels.isPhoneFighter(mob)
                 ? PhoneDuelModels.textureFor(mob)
-                : DuelCatalogModelLoader.hasDefinition(key)
+                : (mob.hasCustomName() && NpcSkinTextures.isSchoolCharacter(mob.getCustomName().getString()))
+                    ? NpcSkinTextures.forSchoolCharacter(mob.getCustomName().getString())
+                    : DuelCatalogModelLoader.hasDefinition(key)
                     ? DuelCatalogModelLoader.textureFor(key,
                         ((EntityRendererTextureInvoker) (Object) this).outcast$invokeGetTexture(entity))
                     : NpcHumanoidAvatars.textureFor(NpcHumanoidAvatars.kindForTranslationKey(key), key);
@@ -82,16 +86,32 @@ public abstract class MobNpcRendererMixin<T extends LivingEntity, M extends Enti
         if (PhoneDuelModels.isPhoneFighter(mob)) {
             // The phone fighters are intentionally larger than ordinary school NPCs.
             matrices.scale(1.4F, 1.4F, 1.4F);
-        } else if (mob.hasCustomName() && "Задира Боб".equals(mob.getCustomName().getString())) {
-            matrices.scale(1.35F, 1.35F, 1.35F);
+        } else if (mob.hasCustomName() && NpcSkinTextures.isSchoolCharacter(mob.getCustomName().getString())) {
+            // Small per-character height differences keep the school roster from looking cloned.
+            String name = mob.getCustomName().getString();
+            float scale = switch (name) {
+                case "Задира Боб" -> 1.35F;
+                case "Дядька" -> 1.12F;
+                case "Учительница Елена" -> 1.04F;
+                case "Максим Орлов", "Даниил Крылов", "Илья Соколов", "Артём Фомин",
+                     "Кирилл Егоров", "Никита Жуков" -> 1.02F;
+                default -> 0.98F;
+            };
+            matrices.scale(scale, scale, scale);
         }
         String translationKey = mob.getType().getTranslationKey();
         String modelKey = PhoneDuelModels.isPhoneFighter(mob)
             ? (PhoneDuelModels.isIphone(mob) ? "outcast:phone_iphone" : "outcast:phone_samsung")
-            : translationKey;
+            : mob.hasCustomName() && NpcSkinTextures.isSchoolCharacter(mob.getCustomName().getString())
+                ? "outcast:school:" + mob.getCustomName().getString()
+                : translationKey;
         PlayerEntityModel<T> npcModel = outcast$npcModels.computeIfAbsent(modelKey, key -> {
             if (PhoneDuelModels.isPhoneFighter(mob)) {
                 return PhoneDuelModels.createModel(PhoneDuelModels.isIphone(mob));
+            }
+            if (key.startsWith("outcast:school:")) {
+                // A separate model instance is cached for each named character.
+                return NpcHumanoidAvatars.createModel(NpcHumanoidAvatars.Kind.VILLAGER);
             }
             PlayerEntityModel<T> imported = DuelCatalogModelLoader.createModel(key);
             return imported != null ? imported
