@@ -82,6 +82,13 @@ public final class ShameEventSystem {
             && activePlayer != null && activePlayer.equals(player.getUuid());
     }
 
+    /** Prevents bystanders from changing the shared plaza while one player's private event is running. */
+    public static boolean blocksNonParticipantInteraction(ServerPlayerEntity player, ServerWorld world, BlockPos pos) {
+        return activePlayer != null && arenaWorld == world && arenaCenter != null
+            && !activePlayer.equals(player.getUuid())
+            && pos.isWithinDistance(arenaCenter, 13.0);
+    }
+
     public static void onJoin(ServerPlayerEntity player) {
         if (arenaCenter == null) loadArenaFromPlayerTags(player);
         if (arenaCenter != null && arenaWorld != null) {
