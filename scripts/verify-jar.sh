@@ -30,7 +30,8 @@ grep -Fq 'private static UUID choiceLeaderId;' src/main/java/com/spilmpns/outcas
   echo "A single rooftop decision-maker is not configured" >&2
   exit 1
 }
-grep -Fq 'beginPerformance(server, schoolWorld, roof, player);' src/main/java/com/spilmpns/outcast/RoofEventSystem.java || {
+grep -Fq 'beginPerformance(server, schoolWorld, roof, leader);' src/main/java/com/spilmpns/outcast/RoofEventSystem.java &&
+grep -Fq 'if (pendingLeaderId == null) pendingLeaderId = player.getUuid();' src/main/java/com/spilmpns/outcast/RoofEventSystem.java || {
   echo "The first player reaching the roof is not assigned as the global decision-maker" >&2
   exit 1
 }
@@ -63,6 +64,14 @@ grep -Fq 'movePhoneFighterToward(iphone, samsung);' src/main/java/com/spilmpns/o
 }
 grep -Fq 'giveIPhone(participant);' src/main/java/com/spilmpns/outcast/RoofEventSystem.java || {
   echo "iPhone choice does not give the iPhone to all participants" >&2
+  exit 1
+}
+grep -Fq 'player.giveItemStack(new ItemStack(ModItems.BULLY_PHONE));' src/main/java/com/spilmpns/outcast/RoofEventSystem.java || {
+  echo "Global iPhone assignment overwrites the player's held item instead of adding it to inventory" >&2
+  exit 1
+}
+grep -Fq 'pos.getY() <= origin.getY() + 22' src/main/java/com/spilmpns/outcast/SchoolEventSystem.java || {
+  echo "The top of the school roof is not protected" >&2
   exit 1
 }
 grep -Fq 'setBobPhone(player.getServer(), chooseBobPhone);' src/main/java/com/spilmpns/outcast/RoofEventSystem.java || {
