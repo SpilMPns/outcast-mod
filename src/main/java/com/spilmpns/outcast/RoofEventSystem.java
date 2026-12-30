@@ -504,7 +504,7 @@ public final class RoofEventSystem {
     private static boolean setBobPhone(MinecraftServer server, boolean bobGetsSamsung) {
         ServerWorld world = SchoolEventSystem.getSchoolWorld();
         if (world == null) return false;
-        VillagerEntity bob = findBob(world);
+        SchoolNpcEntity bob = findBob(world);
         if (bob == null) return false;
         bob.setStackInHand(Hand.MAIN_HAND,
             new ItemStack(bobGetsSamsung ? ModItems.PHONE : ModItems.BULLY_PHONE));
