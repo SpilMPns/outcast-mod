@@ -268,10 +268,12 @@ public final class RoofEventSystem {
         globalPhoneChoice = null;
         RETURNS.clear();
 
-        bob.teleport(world, roof.getX() + 0.5, roof.getY(), roof.getZ() + 2.5,
-            Set.of(), bob.getYaw(), bob.getPitch());
-        bob.setTarget(null);
-        bob.setAttacking(false);
+        if (!SchoolEventSystem.teleportNpcSafely(bob, world,
+                new Vec3d(roof.getX() + 0.5, roof.getY(), roof.getZ() + 2.5),
+                bob.getYaw(), bob.getPitch())) {
+            OutcastMod.LOGGER.warn("Could not find a collision-free rooftop position for Bob; delaying the scene.");
+            return;
+        }
         bob.setAiDisabled(true);
 
         for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList()) {
@@ -310,14 +312,14 @@ public final class RoofEventSystem {
             {12, 13, 8}
         };
         int[] stop = stops[bobLocationIndex++ % stops.length];
-        bob.teleport(schoolWorld, origin.getX() + stop[0] + 0.5,
-            origin.getY() + stop[1], origin.getZ() + stop[2] + 0.5,
-            Set.of(), bob.getYaw(), bob.getPitch());
-        bob.setVelocity(Vec3d.ZERO);
-        bob.velocityModified = true;
-        bob.setTarget(null);
-        bob.setAttacking(false);
-        bob.getNavigation().stop();
+        Vec3d preferred = new Vec3d(origin.getX() + stop[0] + 0.5,
+            origin.getY() + stop[1], origin.getZ() + stop[2] + 0.5);
+        if (!SchoolEventSystem.teleportNpcSafely(bob, schoolWorld, preferred,
+                bob.getYaw(), bob.getPitch())) {
+            OutcastMod.LOGGER.warn("Could not find a collision-free roaming position for Bob.");
+            nextBobTeleportAt = server.getTicks() + 10L * 20L;
+            return;
+        }
         nextBobTeleportAt = server.getTicks() + 50L * 20L;
     }
 
