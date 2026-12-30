@@ -1,6 +1,7 @@
 package com.spilmpns.outcast.mixin;
 
 import com.spilmpns.outcast.RoofEventSystem;
+import com.spilmpns.outcast.SchoolNpcEntity;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.damage.DamageSource;
 import net.minecraft.entity.mob.MobEntity;
