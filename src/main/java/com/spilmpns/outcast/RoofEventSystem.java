@@ -18,7 +18,6 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
-import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -129,6 +128,10 @@ public final class RoofEventSystem {
 
     private static void beginPerformance(MinecraftServer server, ServerWorld world, BlockPos roof) {
         if (performanceActive) return;
+        // Never start the cutscene without its single named Bob entity.
+        // If his chunk/entity is not available yet, the roof trigger retries on the next tick.
+        VillagerEntity bob = findBob(world);
+        if (bob == null) return;
         performanceActive = true;
         choicePhase = false;
         performanceEndsAt = server.getTicks() + PERFORMANCE_LENGTH;
@@ -138,14 +141,11 @@ public final class RoofEventSystem {
         CHOICES.clear();
         RETURNS.clear();
 
-        VillagerEntity bob = findBob(world);
-        if (bob != null) {
-            bob.teleport(world, roof.getX() + 0.5, roof.getY(), roof.getZ() + 2.5,
-                Set.of(), bob.getYaw(), bob.getPitch());
-            bob.setTarget(null);
-            bob.setAttacking(false);
-            bob.setAiDisabled(true);
-        }
+        bob.teleport(world, roof.getX() + 0.5, roof.getY(), roof.getZ() + 2.5,
+            Set.of(), bob.getYaw(), bob.getPitch());
+        bob.setTarget(null);
+        bob.setAttacking(false);
+        bob.setAiDisabled(true);
 
         for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList()) {
             if (player.getCommandTags().contains(CHOICE_TAG)) continue;
