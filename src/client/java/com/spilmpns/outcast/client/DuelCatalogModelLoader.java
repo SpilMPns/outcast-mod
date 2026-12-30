@@ -43,21 +43,19 @@ public final class DuelCatalogModelLoader {
             try (var input = new GZIPInputStream(resource.getInputStream());
                  var reader = new InputStreamReader(input)) {
                 JsonArray entries = JsonParser.parseReader(reader).getAsJsonArray();
-                int skippedWithoutTexture = 0;
+                int skippedInvalidOrUntextured = 0;
                 for (JsonElement element : entries) {
                     JsonArray definition = element.getAsJsonArray();
                     // Custom-texture models are intentionally deferred until their source
                     // textures and UV/material data are ported together.
-                    if (definition.size() < 5 || definition.get(0).isJsonNull()
-                            || definition.get(1).isJsonNull()
-                            || !isValidCubeList(definition.get(4))) {
-                        skippedWithoutTexture++;
+                    if (!isValidDefinition(definition)) {
+                        skippedInvalidOrUntextured++;
                         continue;
                     }
                     DEFINITIONS.put(definition.get(0).getAsString(), definition);
                 }
-                System.out.println("[OUTCAST] Deferred " + skippedWithoutTexture
-                    + " duel avatar definitions without ported textures");
+                System.out.println("[OUTCAST] Deferred " + skippedInvalidOrUntextured
+                    + " invalid or untextured duel avatar definitions");
             }
             System.out.println("[OUTCAST] Loaded " + DEFINITIONS.size() + " duel avatar definitions");
         } catch (Exception exception) {
@@ -184,6 +182,26 @@ public final class DuelCatalogModelLoader {
             .createModel(), false);
     }
 
+    private static boolean isValidDefinition(JsonArray definition) {
+        if (definition.size() < 5 || definition.get(0).isJsonNull()
+                || definition.get(1).isJsonNull()
+                || !isPositiveInteger(definition.get(2))
+                || !isPositiveInteger(definition.get(3))) {
+            return false;
+        }
+        return isValidCubeList(definition.get(4));
+    }
+
+    private static boolean isPositiveInteger(JsonElement element) {
+        if (element == null || !element.isJsonPrimitive()
+                || !element.getAsJsonPrimitive().isNumber()) return false;
+        try {
+            return element.getAsInt() > 0;
+        } catch (NumberFormatException exception) {
+            return false;
+        }
+    }
+
     private static boolean isValidCubeList(JsonElement element) {
         if (element == null || !element.isJsonArray()) return false;
         JsonArray cubes = element.getAsJsonArray();
@@ -191,16 +209,29 @@ public final class DuelCatalogModelLoader {
             if (!cubeElement.isJsonArray()) return false;
             JsonArray cube = cubeElement.getAsJsonArray();
             if (cube.size() < 7 || cube.get(0).isJsonNull()
-                    || !cube.get(1).isJsonArray() || cube.get(1).getAsJsonArray().size() < 6
-                    || !cube.get(2).isJsonArray() || cube.get(2).getAsJsonArray().size() < 2) {
+                    || !isNumericArray(cube.get(1), 6)
+                    || !isNumericArray(cube.get(2), 2)
+                    || !cube.get(6).isJsonPrimitive()
+                    || !cube.get(6).getAsJsonPrimitive().isBoolean()) {
                 return false;
             }
             for (int index : new int[] {3, 4, 5, 7, 8}) {
-                if (cube.size() > index && !cube.get(index).isJsonNull()) {
-                    JsonElement vector = cube.get(index);
-                    if (!vector.isJsonArray() || vector.getAsJsonArray().size() < 3) return false;
+                if (cube.size() > index && !cube.get(index).isJsonNull()
+                        && !isNumericArray(cube.get(index), 3)) {
+                    return false;
                 }
             }
+        }
+        return true;
+    }
+
+    private static boolean isNumericArray(JsonElement element, int minimumSize) {
+        if (element == null || !element.isJsonArray()) return false;
+        JsonArray values = element.getAsJsonArray();
+        if (values.size() < minimumSize) return false;
+        for (int index = 0; index < minimumSize; index++) {
+            if (!values.get(index).isJsonPrimitive()
+                    || !values.get(index).getAsJsonPrimitive().isNumber()) return false;
         }
         return true;
     }
