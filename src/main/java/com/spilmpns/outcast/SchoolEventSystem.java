@@ -720,6 +720,7 @@ public final class SchoolEventSystem {
     private static void spawnUncle(ServerWorld world, BlockPos o) {
         SchoolNpcEntity uncle = SchoolNpcEntity.TYPE.create(world);
         if (uncle == null) return;
+        uncle.setPersistent();
         uncle.refreshPositionAndAngles(o.getX() + 0.5, o.getY() + 1, o.getZ() + 24.5, 180.0F, 0.0F);
         uncle.setCustomName(Text.literal("Дядька"));
         uncle.setCustomNameVisible(true);
@@ -735,6 +736,7 @@ public final class SchoolEventSystem {
         for (int i = 0; i < names.length; i++) {
             SchoolNpcEntity npc = SchoolNpcEntity.TYPE.create(world);
             if (npc == null) continue;
+            npc.setPersistent();
             int floor = i % 3;
             int x = (i % 2 == 0) ? -12 : 12;
             int z = (i / 2) * 5 - 7;
@@ -756,6 +758,7 @@ public final class SchoolEventSystem {
         for (int i = 0; i < classmates.length; i++) {
             SchoolNpcEntity student = SchoolNpcEntity.TYPE.create(world);
             if (student == null) continue;
+            student.setPersistent();
             student.refreshPositionAndAngles(hiddenClass.getX() + seats[i][0] + 0.5,
                 hiddenClass.getY() + 1, hiddenClass.getZ() + seats[i][1] + 0.5, 180, 0);
             student.setCustomName(Text.literal(classmates[i]));
@@ -771,6 +774,7 @@ public final class SchoolEventSystem {
         }
         SchoolNpcEntity bob = SchoolNpcEntity.TYPE.create(world);
         if (bob != null) {
+            bob.setPersistent();
             bob.refreshPositionAndAngles(hiddenClass.getX() + 1.5, hiddenClass.getY() + 1, hiddenClass.getZ() + 0.5, 180, 0);
             bob.setCustomName(Text.literal("Задира Боб"));
             bob.setCustomNameVisible(true);
@@ -781,6 +785,7 @@ public final class SchoolEventSystem {
         }
         SchoolNpcEntity teacher = SchoolNpcEntity.TYPE.create(world);
         if (teacher != null) {
+            teacher.setPersistent();
             teacher.refreshPositionAndAngles(hiddenClass.getX() + 0.5, hiddenClass.getY() + 1, hiddenClass.getZ() - 1.5, 180, 0);
             teacher.setCustomName(Text.literal("Учительница Елена"));
             teacher.setCustomNameVisible(true);
