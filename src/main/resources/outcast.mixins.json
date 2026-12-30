@@ -10,6 +10,7 @@
     "PhoneRespawnMixin",
     "PhoneSlotProtectionMixin",
     "PlayerMobDamageImmunityMixin",
+    "PlayerCurlDimensionsMixin",
     "PlayerComfortRestrictionMixin",
     "PlayerSleepRestrictionMixin"
   ],
