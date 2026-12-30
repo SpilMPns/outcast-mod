@@ -355,16 +355,9 @@ public final class SchoolEventSystem {
             dz = (long) level.getZ() - spawn.getZ();
             if (dx * dx + dz * dz < 28L * 28L) return false;
         }
-        // Raise the entire campus above the highest terrain point in its footprint.
-        // This prevents hills and trees from intersecting the floors and rooms.
-        int highestGround = level.getY();
-        for (int x = -19; x <= 19; x++) for (int z = -17; z <= 33; z++) {
-            BlockPos surface = world.getTopPosition(net.minecraft.world.Heightmap.Type.MOTION_BLOCKING_NO_LEAVES,
-                level.add(x, 0, z)).down();
-            if (world.getBlockState(surface).isSolidBlock(world, surface)
-                    && world.getFluidState(surface).isEmpty()) highestGround = Math.max(highestGround, surface.getY());
-        }
-        origin = new BlockPos(level.getX(), highestGround + 1, level.getZ());
+        // Build only on a naturally level site. Do not lift the entire campus to
+        // the highest nearby hill: that created the visible quartz podium.
+        origin = new BlockPos(level.getX(), level.getY() + 1, level.getZ());
         schoolWorld = world;
         prepareCampusTerrain(world, origin);
         buildShellAndFloors(world, origin);
@@ -389,7 +382,19 @@ public final class SchoolEventSystem {
                 BlockPos floor = top.down();
                 if (!world.getBlockState(floor).isSolidBlock(world, floor)
                         || !world.getFluidState(floor).isEmpty()) continue;
-                int score = Math.abs(dx) + Math.abs(dz);
+                int minY = Integer.MAX_VALUE, maxY = Integer.MIN_VALUE;
+                boolean dry = true;
+                for (int sx = -17; sx <= 17; sx += 4) for (int sz = -14; sz <= 14; sz += 4) {
+                    BlockPos sample = world.getTopPosition(
+                        net.minecraft.world.Heightmap.Type.MOTION_BLOCKING_NO_LEAVES,
+                        floor.add(sx, 0, sz)).down();
+                    if (!world.getBlockState(sample).isSolidBlock(world, sample)
+                            || !world.getFluidState(sample).isEmpty()) { dry = false; continue; }
+                    minY = Math.min(minY, sample.getY());
+                    maxY = Math.max(maxY, sample.getY());
+                }
+                if (!dry || maxY - minY > 2) continue;
+                int score = (Math.abs(dx) + Math.abs(dz)) * 4 + (maxY - minY) * 100;
                 if (score < bestScore) { best = floor.toImmutable(); bestScore = score; }
             }
         }
@@ -397,28 +402,11 @@ public final class SchoolEventSystem {
     }
 
     private static void prepareCampusTerrain(ServerWorld world, BlockPos o) {
-        // Make the campus a genuinely level site instead of leaving hills around or
-        // above the building. This also removes trees and terrain that would intersect
-        // the classrooms, windows, entrance and playground.
-        int targetY = o.getY() - 1;
-        for (int x = -20; x <= 20; x++) for (int z = -17; z <= 34; z++) {
-            BlockPos column = o.add(x, 0, z);
-            int surfaceY = world.getTopPosition(
-                net.minecraft.world.Heightmap.Type.MOTION_BLOCKING_NO_LEAVES, column).getY() - 1;
-            if (surfaceY > targetY) {
-                for (int y = targetY + 1; y <= surfaceY; y++)
-                    world.setBlockState(o.add(x, y - o.getY(), z), Blocks.AIR.getDefaultState(), 3);
-            } else {
-                for (int y = surfaceY + 1; y <= targetY; y++)
-                    world.setBlockState(new BlockPos(o.getX() + x, y, o.getZ() + z),
-                        Blocks.SMOOTH_QUARTZ.getDefaultState(), 3);
-            }
-            world.setBlockState(new BlockPos(o.getX() + x, targetY, o.getZ() + z),
-                Blocks.SMOOTH_QUARTZ.getDefaultState(), 3);
-            for (int y = o.getY(); y <= o.getY() + 22; y++)
-                world.setBlockState(new BlockPos(o.getX() + x, y, o.getZ() + z),
-                    Blocks.AIR.getDefaultState(), 3);
-        }
+        // Preserve the natural terrain around the school. Only clear the building
+        // volume; the foundation is confined to the actual footprint.
+        for (int x = -18; x <= 18; x++) for (int z = -15; z <= 15; z++)
+            for (int y = 1; y <= 21; y++)
+                world.setBlockState(o.add(x, y, z), Blocks.AIR.getDefaultState(), 3);
     }
 
     private static void buildShellAndFloors(ServerWorld w, BlockPos o) {
@@ -426,11 +414,9 @@ public final class SchoolEventSystem {
         for (int x = -19; x <= 19; x++) for (int z = -16; z <= 16; z++)
             for (int y = 1; y <= 21; y++) w.setBlockState(o.add(x, y, z), Blocks.AIR.getDefaultState(), 3);
 
-        // Raised, level foundation with light-coloured floors on all three storeys.
-        for (int x = -18; x <= 18; x++) for (int z = -15; z <= 15; z++) {
+        // Single-slab-depth foundation under the building only; no broad podium.
+        for (int x = -17; x <= 17; x++) for (int z = -14; z <= 14; z++)
             w.setBlockState(o.add(x, 0, z), Blocks.SMOOTH_QUARTZ.getDefaultState(), 3);
-            w.setBlockState(o.add(x, -1, z), Blocks.QUARTZ_BLOCK.getDefaultState(), 3);
-        }
         for (int y : new int[]{6, 12, 18}) {
             for (int x = -17; x <= 17; x++) for (int z = -14; z <= 14; z++)
                 w.setBlockState(o.add(x, y, z), Blocks.SMOOTH_QUARTZ.getDefaultState(), 3);
