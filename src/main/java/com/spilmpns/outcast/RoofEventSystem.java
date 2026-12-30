@@ -50,6 +50,7 @@ public final class RoofEventSystem {
     private static final Map<UUID, Boolean> CHOICES = new HashMap<>();
     private static final Map<UUID, List<PhoneSlotSnapshot>> PERSONAL_PHONES = new HashMap<>();
     private static UUID choiceLeaderId;
+    private static UUID pendingLeaderId;
     private static Boolean globalPhoneChoice;
     private static final Set<UUID> PENDING_RECONNECT = new HashSet<>();
     private static final Map<UUID, ReturnPoint> RETURNS = new HashMap<>();
@@ -102,7 +103,12 @@ public final class RoofEventSystem {
             // would make coordinates in the Nether/End look like roof coordinates.
             if (!player.getCommandTags().contains(CHOICE_TAG)
                     && SchoolEventSystem.isOnRoof(player.getServerWorld(), player.getBlockPos())) {
-                beginPerformance(server, schoolWorld, roof, player);
+                // Capture the first eligible roof entrant even if another event
+                // temporarily delays the cutscene. Do not silently replace them
+                // with whichever player happens to be first in the online list.
+                if (pendingLeaderId == null) pendingLeaderId = player.getUuid();
+                ServerPlayerEntity leader = server.getPlayerManager().getPlayer(pendingLeaderId);
+                if (leader != null) beginPerformance(server, schoolWorld, roof, leader);
                 return;
             }
         }
@@ -151,6 +157,7 @@ public final class RoofEventSystem {
         // Keep a disconnected participant and their exact phone snapshot during
         // transformation/choice so reconnecting players receive the same global
         // outcome and their original personal phone data.
+        if (id.equals(pendingLeaderId)) pendingLeaderId = null;
         if (!phoneTransformationStarted && !choicePhase) {
             PARTICIPANTS.remove(id);
             if (id.equals(choiceLeaderId)) choiceLeaderId = null;
@@ -222,6 +229,7 @@ public final class RoofEventSystem {
         VillagerEntity bob = findBob(world);
         if (bob == null) return;
         performanceActive = true;
+        pendingLeaderId = null;
         choicePhase = false;
         performanceEndsAt = server.getTicks() + PERFORMANCE_LENGTH;
         nextLineAt = server.getTicks();
@@ -846,6 +854,7 @@ public final class RoofEventSystem {
         PERSONAL_PHONES.clear();
         PENDING_RECONNECT.clear();
         choiceLeaderId = null;
+        pendingLeaderId = null;
         globalPhoneChoice = null;
         RETURNS.clear();
         inviteSent = false;
