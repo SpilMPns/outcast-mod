@@ -145,10 +145,13 @@ public final class SchoolEventSystem {
 
     private static void bringPlayerIntoActiveLesson(ServerPlayerEntity player) {
         if (!lessonActive || hiddenClass == null || player.isCreative() || player.isSpectator()
-                || RoofEventSystem.isVanillaPlayer(player) || !player.isAlive()) return;
+                || RoofEventSystem.isVanillaPlayer(player) || RoofEventSystem.isLockedOnRoof(player)
+                || ShameEventSystem.isActiveFor(player) || !player.isAlive()
+                || PARTICIPANTS.contains(player.getUuid())) return;
         RETURNS.putIfAbsent(player.getUuid(), new ReturnPoint(player.getServerWorld(), player.getPos(),
             player.getYaw(), player.getPitch()));
         PARTICIPANTS.add(player.getUuid());
+        player.addCommandTag(LESSON_MARKER);
         player.teleport(schoolWorld, hiddenClass.getX() + 0.5, hiddenClass.getY() + 1.0,
             hiddenClass.getZ() + 0.5, player.getYaw(), player.getPitch());
         player.setVelocity(Vec3d.ZERO);
@@ -198,7 +201,10 @@ public final class SchoolEventSystem {
             enforceNpcCampusBounds();
             nextNpcBoundaryCheckAt = now + 20L;
         }
-        if (!lessonStarted && !ShameEventSystem.hasPendingOrActiveEvent()
+        // The 20-minute hidden-class fallback is independent of the 10-minute
+        // plaza queue. Start on time; temporarily occupied players join after
+        // their own plaza/rooftop scene instead of delaying everyone else.
+        if (!lessonStarted
                 && (server.getOverworld().getTime() >= AUTO_START || playerFoundHiddenClass(server))) {
             startLesson(server, now);
         }
@@ -207,6 +213,13 @@ public final class SchoolEventSystem {
         if (now >= lessonEndsAt) {
             finishLesson(server, now);
             return;
+        }
+
+        // Pick up players who were finishing an independent event when the
+        // lesson began. This prevents either event from teleporting the same
+        // player at the same time.
+        for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList()) {
+            if (!PARTICIPANTS.contains(player.getUuid())) bringPlayerIntoActiveLesson(player);
         }
 
         for (UUID id : PARTICIPANTS) {
@@ -246,7 +259,8 @@ public final class SchoolEventSystem {
         lessonLineIndex = 0;
         nextLessonLineAt = now;
         for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList()) {
-            if (RoofEventSystem.isVanillaPlayer(player)) continue;
+            if (RoofEventSystem.isVanillaPlayer(player) || RoofEventSystem.isLockedOnRoof(player)
+                    || ShameEventSystem.isActiveFor(player)) continue;
             ServerPlayNetworking.send(player, new ShameEventPayload(true,
                 "УРОК: КАК НЕ СТАТЬ ЧАСТЬЮ ТРАВЛИ", (int) LESSON_LENGTH));
             player.playSound(SoundEvents.BLOCK_BELL_USE, 1.0F, 1.0F);
