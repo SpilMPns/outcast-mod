@@ -146,8 +146,7 @@ public final class SchoolEventSystem {
     private static void bringPlayerIntoActiveLesson(ServerPlayerEntity player) {
         if (!lessonActive || hiddenClass == null || player.isCreative() || player.isSpectator()
                 || RoofEventSystem.isVanillaPlayer(player) || RoofEventSystem.isLockedOnRoof(player)
-                || ShameEventSystem.isActiveFor(player) || !player.isAlive()
-                || PARTICIPANTS.contains(player.getUuid())) return;
+                || ShameEventSystem.isActiveFor(player) || !player.isAlive()) return;
         RETURNS.putIfAbsent(player.getUuid(), new ReturnPoint(player.getServerWorld(), player.getPos(),
             player.getYaw(), player.getPitch()));
         PARTICIPANTS.add(player.getUuid());
