@@ -161,6 +161,10 @@ public final class SchoolEventSystem {
         return lessonActive && PARTICIPANTS.contains(player.getUuid());
     }
 
+    public static boolean isLessonActive() {
+        return lessonActive;
+    }
+
     public static boolean isProtected(ServerWorld world, BlockPos pos) {
         return schoolBuilt && schoolWorld == world
             && pos.getX() >= origin.getX() - 18 && pos.getX() <= origin.getX() + 18
@@ -178,7 +182,8 @@ public final class SchoolEventSystem {
             enforceNpcCampusBounds();
             nextNpcBoundaryCheckAt = now + 20L;
         }
-        if (!lessonStarted && (server.getOverworld().getTime() >= AUTO_START || playerFoundHiddenClass(server))) {
+        if (!lessonStarted && !ShameEventSystem.hasPendingOrActiveEvent()
+                && (server.getOverworld().getTime() >= AUTO_START || playerFoundHiddenClass(server))) {
             startLesson(server, now);
         }
         if (!lessonActive) return;
