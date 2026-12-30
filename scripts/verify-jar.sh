@@ -112,7 +112,7 @@ with zipfile.ZipFile(jar_path) as jar:
         "assets/outcast/textures/entity/phone_samsung.png",
     ):
         data = jar.read(texture)
-        if data[:8] != b"\\x89PNG\\r\\n\\x1a\\n":
+        if data[:8] != b"\x89PNG\r\n\x1a\n":
             raise SystemExit(f"Invalid PNG signature: {texture}")
         dimensions = struct.unpack(">II", data[16:24])
         if dimensions != (64, 64):
