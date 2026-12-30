@@ -332,6 +332,17 @@ public final class SchoolEventSystem {
 
     private static void gatherLessonClass() {
         if (schoolWorld == null || hiddenClass == null || origin == null) return;
+
+        // The original hidden room was only cleared to 5x5, while the old
+        // gathering seats extended beyond its walls and through classroom furniture.
+        // Prepare a wider clear interior inside the existing room before seating NPCs.
+        for (int x = -5; x <= 5; x++) for (int z = -3; z <= 3; z++) {
+            schoolWorld.setBlockState(hiddenClass.add(x, 0, z), Blocks.SMOOTH_STONE.getDefaultState(), 3);
+            for (int y = 1; y <= 4; y++) {
+                schoolWorld.setBlockState(hiddenClass.add(x, y, z), Blocks.AIR.getDefaultState(), 3);
+            }
+        }
+
         List<SchoolNpcEntity> students = schoolWorld.getEntitiesByClass(SchoolNpcEntity.class,
             new Box(origin.getX() - 18, origin.getY(), origin.getZ() - 15,
                 origin.getX() + 19, origin.getY() + 23, origin.getZ() + 33),
@@ -339,8 +350,8 @@ public final class SchoolEventSystem {
                 && !npc.getCustomName().getString().equals("Задира Боб")
                 && !npc.getCustomName().getString().equals("Учительница Елена")
                 && !npc.getCustomName().getString().equals("Дядька"));
-        int[][] seats = {{-4,-3},{-2,-3},{0,-3},{2,-3},{4,-3},
-                         {-4,0},{-2,0},{0,0},{2,0},{4,0}};
+        int[][] seats = {{-4,-1},{-2,-1},{0,-1},{2,-1},{4,-1},
+                         {-4,1},{-2,1},{0,1},{2,1},{4,1}};
         int count = Math.min(10, students.size());
         for (int i = 0; i < count; i++) {
             SchoolNpcEntity student = students.get(i);
@@ -358,13 +369,13 @@ public final class SchoolEventSystem {
             if (name.equals("Задира Боб")) {
                 npc.getNavigation().stop();
                 npc.setAiDisabled(true);
-                npc.refreshPositionAndAngles(hiddenClass.getX() + 5.0, hiddenClass.getY() + 1,
-                    hiddenClass.getZ() + 1.5, npc.getYaw(), npc.getPitch());
+                npc.refreshPositionAndAngles(hiddenClass.getX() + 4.5, hiddenClass.getY() + 1,
+                    hiddenClass.getZ() + 2.5, npc.getYaw(), npc.getPitch());
             } else if (name.equals("Учительница Елена")) {
                 npc.getNavigation().stop();
                 npc.setAiDisabled(true);
                 npc.refreshPositionAndAngles(hiddenClass.getX() + 0.5, hiddenClass.getY() + 1,
-                    hiddenClass.getZ() + 4.0, npc.getYaw(), npc.getPitch());
+                    hiddenClass.getZ() + 2.5, npc.getYaw(), npc.getPitch());
             }
         }
     }
