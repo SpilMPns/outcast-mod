@@ -30,6 +30,10 @@ grep -Fq 'private static UUID choiceLeaderId;' src/main/java/com/spilmpns/outcas
   echo "A single rooftop decision-maker is not configured" >&2
   exit 1
 }
+grep -Fq 'beginPerformance(server, schoolWorld, roof, player);' src/main/java/com/spilmpns/outcast/RoofEventSystem.java || {
+  echo "The first player reaching the roof is not assigned as the global decision-maker" >&2
+  exit 1
+}
 grep -Fq '!choiceLeaderId.equals(chooserId)' src/main/java/com/spilmpns/outcast/RoofEventSystem.java || {
   echo "Non-leader players can still submit the rooftop choice" >&2
   exit 1
