@@ -38,7 +38,6 @@ import java.util.UUID;
 public final class SchoolEventSystem {
     private static final long AUTO_START = 20L * 60L * 20L;
     private static final long LESSON_LENGTH = 3_600L;
-    private static final long SHAME_DELAY_AFTER_LESSON = 2_400L;
     private static final String SCHOOL_TAG = "outcast_school;";
     private static final String LESSON_MARKER = "outcast_school_lesson_done";
     private static final String[] LESSON_LINES = {
@@ -98,7 +97,6 @@ public final class SchoolEventSystem {
     private static long lessonEndsAt;
     private static long nextBuildRetryAt;
     private static boolean playerSeen;
-    private static long shameHoldUntil;
     private static long nextLessonLineAt;
     private static int lessonLineIndex;
     private static boolean lessonActive;
@@ -117,7 +115,6 @@ public final class SchoolEventSystem {
             schoolWorld = null;
             origin = null;
             hiddenClass = null;
-            shameHoldUntil = 0L;
             nextBuildRetryAt = 0L;
             playerSeen = false;
             NPC_HOMES.clear();
@@ -169,10 +166,6 @@ public final class SchoolEventSystem {
             && pos.getX() >= origin.getX() - 18 && pos.getX() <= origin.getX() + 18
             && pos.getZ() >= origin.getZ() - 15 && pos.getZ() <= origin.getZ() + 32
             && pos.getY() >= origin.getY() && pos.getY() <= origin.getY() + 20;
-    }
-
-    public static boolean shouldHoldShame(long now) {
-        return !lessonStarted || lessonActive || now < shameHoldUntil;
     }
 
     private static void tick(MinecraftServer server) {
@@ -259,8 +252,7 @@ public final class SchoolEventSystem {
         }
         restoreParticipants(server);
         openClassDoors();
-        shameHoldUntil = now + SHAME_DELAY_AFTER_LESSON;
-        server.getPlayerManager().broadcast(Text.literal("Урок окончен. Через две минуты начнётся следующее событие.")
+        server.getPlayerManager().broadcast(Text.literal("Урок окончен.")
             .formatted(Formatting.GRAY), false);
     }
 
