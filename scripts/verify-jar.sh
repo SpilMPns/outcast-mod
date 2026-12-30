@@ -163,7 +163,7 @@ grep -Fq 'BobOutcastSystem.class' <(jar tf "$JAR") || {
   echo "Bob does not receive the persistent outcast role" >&2
   exit 1
 }
-grep -Fq 'SoundEvents.ENTITY_VILLAGER_AMBIENT' src/main/java/com/spilmpns/outcast/SchoolEventSystem.java || {
+grep -Fq 'SoundEvents.ENTITY_GENERIC_EAT' src/main/java/com/spilmpns/outcast/SchoolEventSystem.java || {
   echo "Uncle's periodic mouth-like sound is missing" >&2
   exit 1
 }
