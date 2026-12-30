@@ -229,6 +229,8 @@ required_entries=(
   "assets/outcast/textures/item/bully_phone.png"
   "com/spilmpns/outcast/client/mixin/BipedCurlPoseMixin.class"
   "com/spilmpns/outcast/client/mixin/PlayerCurlPoseMixin.class"
+  "com/spilmpns/outcast/mixin/PlayerCurlDimensionsMixin.class"
+  "com/spilmpns/outcast/client/mixin/PlayerCurlDimensionsClientMixin.class"
 )
 for entry in "${required_entries[@]}"; do
   grep -Fxq "$entry" /tmp/outcast-jar-contents.txt || {
@@ -259,8 +261,11 @@ with zipfile.ZipFile(jar_path) as jar:
     common = json.loads(jar.read("outcast.mixins.json"))
     if "DamageTrackerDeathMessageMixin" not in common.get("mixins", []):
         raise SystemExit("DamageTrackerDeathMessageMixin missing from common mixin config")
+    if "PlayerCurlDimensionsMixin" not in common.get("mixins", []):
+        raise SystemExit("Server curl collision dimensions mixin missing from common config")
 
-    for name in ("BipedCurlPoseMixin", "PlayerCurlPoseMixin", "KeyboardInputLockMixin"):
+    for name in ("BipedCurlPoseMixin", "PlayerCurlPoseMixin",
+                 "PlayerCurlDimensionsClientMixin", "KeyboardInputLockMixin"):
         if name not in client.get("client", []):
             raise SystemExit(f"{name} missing from client mixin config")
 
