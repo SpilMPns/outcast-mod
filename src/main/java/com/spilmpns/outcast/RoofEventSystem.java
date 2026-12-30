@@ -106,12 +106,15 @@ public final class RoofEventSystem {
 
     public static void onLeave(ServerPlayerEntity player) {
         UUID id = player.getUuid();
+        MinecraftServer server = player.getServer();
         PARTICIPANTS.remove(id);
         CHOICES.remove(id);
         RETURNS.remove(id);
-         if (choicePhase && CHOICES.keySet().containsAll(PARTICIPANTS)
-                && !hasPendingPlayers(player.getServer())) {
-            finishChoice(player.getServer());
+        // Disconnect callbacks can run while the player is being detached.
+        // Never dereference a missing server just to close the shared choice phase.
+        if (server != null && choicePhase && CHOICES.keySet().containsAll(PARTICIPANTS)
+                && !hasPendingPlayers(server)) {
+            finishChoice(server);
         }
     }
 
