@@ -74,8 +74,13 @@ grep -Fq 'pos.getY() <= origin.getY() + 22' src/main/java/com/spilmpns/outcast/S
   echo "The top of the school roof is not protected" >&2
   exit 1
 }
-grep -Fq 'setBobPhone(player.getServer(), chooseBobPhone);' src/main/java/com/spilmpns/outcast/RoofEventSystem.java || {
+grep -Fq 'bobPhoneApplied = setBobPhone(player.getServer(), chooseBobPhone);' src/main/java/com/spilmpns/outcast/RoofEventSystem.java || {
   echo "Bob does not receive the phone opposite to the global choice" >&2
+  exit 1
+}
+grep -Fq 'WorldPhoneChoiceState.get(player.getServer().getOverworld()).setChoice(chooseBobPhone);' src/main/java/com/spilmpns/outcast/RoofEventSystem.java &&
+grep -Fq 'WorldPhoneChoiceState.get(world).getChoice()' src/main/java/com/spilmpns/outcast/RoofEventSystem.java || {
+  echo "The global phone decision is not persisted for future players and server restarts" >&2
   exit 1
 }
 grep -Fq 'private static void setBobPhone(MinecraftServer server, boolean bobGetsSamsung)' src/main/java/com/spilmpns/outcast/RoofEventSystem.java || {
@@ -145,6 +150,7 @@ required_entries=(
   "com/spilmpns/outcast/BobInvitePayload.class"
   "com/spilmpns/outcast/PhoneChoicePayload.class"
   "com/spilmpns/outcast/PhoneDuelPayload.class"
+  "com/spilmpns/outcast/WorldPhoneChoiceState.class"
   "com/spilmpns/outcast/client/PhoneDuelModels.class"
   "assets/outcast/textures/entity/phone_iphone.png"
   "assets/outcast/textures/entity/phone_samsung.png"
