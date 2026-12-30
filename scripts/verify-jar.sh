@@ -148,6 +148,35 @@ sed -n '/private static void tickChoicePhase/,/private static boolean hasPending
     echo "Late rooftop choice participants are not held on the roof" >&2
     exit 1
   }
+# The four previously missing rooftop/school features must ship together.
+grep -Fq 'WorldPhoneSnapshotState.get(player.getServer().getOverworld()).save' \
+  src/main/java/com/spilmpns/outcast/RoofEventSystem.java &&
+grep -Fq 'WorldPhoneSnapshotState.get(player.getServer().getOverworld()).remove' \
+  src/main/java/com/spilmpns/outcast/RoofEventSystem.java &&
+grep -Fq 'WorldPhoneSnapshotState.class' <(jar tf "$JAR") || {
+  echo "Durable per-player phone snapshots are missing" >&2
+  exit 1
+}
+grep -Fq 'BobOutcastSystem.register();' src/main/java/com/spilmpns/outcast/OutcastMod.java &&
+grep -Fq 'outcast_bob_is_outcast' src/main/java/com/spilmpns/outcast/BobOutcastSystem.java &&
+grep -Fq 'BobOutcastSystem.class' <(jar tf "$JAR") || {
+  echo "Bob does not receive the persistent outcast role" >&2
+  exit 1
+}
+grep -Fq 'SoundEvents.ENTITY_VILLAGER_AMBIENT' src/main/java/com/spilmpns/outcast/SchoolEventSystem.java || {
+  echo "Uncle's periodic mouth-like sound is missing" >&2
+  exit 1
+}
+for character in 'Анна Волкова' 'Максим Орлов' 'София Белова' 'Даниил Крылов' \
+                 'Ева Миронова' 'Илья Соколов' 'Мария Лебедева' 'Артём Фомин' \
+                 'Кирилл Егоров' 'Алиса Павлова' 'Никита Жуков' 'Вера Смирнова' \
+                 'Задира Боб' 'Учительница Елена' 'Дядька'; do
+  grep -Fq "case \"$character\"" src/client/java/com/spilmpns/outcast/client/NpcHumanoidAvatars.java || {
+    echo "Missing individualized school model geometry for $character" >&2
+    exit 1
+  }
+done
+
 jar tf "$JAR" > /tmp/outcast-jar-contents.txt
 
 required_entries=(
@@ -163,6 +192,8 @@ required_entries=(
   "com/spilmpns/outcast/PhoneChoicePayload.class"
   "com/spilmpns/outcast/PhoneDuelPayload.class"
   "com/spilmpns/outcast/WorldPhoneChoiceState.class"
+  "com/spilmpns/outcast/WorldPhoneSnapshotState.class"
+  "com/spilmpns/outcast/BobOutcastSystem.class"
   "com/spilmpns/outcast/client/PhoneDuelModels.class"
   "assets/outcast/textures/entity/phone_iphone.png"
   "assets/outcast/textures/entity/phone_samsung.png"
