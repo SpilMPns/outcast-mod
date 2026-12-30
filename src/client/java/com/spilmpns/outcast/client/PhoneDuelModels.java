@@ -86,11 +86,11 @@ public final class PhoneDuelModels {
         root.addChild("right_arm", ModelPartBuilder.create()
             .uv(0, 16).cuboid(-1.15F, 0.0F, -1.15F, 2.3F, 5.8F, 2.3F)
             .uv(12, 16).cuboid(-1.35F, 5.2F, -1.3F, 2.7F, 1.1F, 2.7F),
-            ModelTransform.pivot(-width / 2.0F - 0.9F, -1.0F, 0.0F));
+            ModelTransform.pivot(-4.0F, 4.0F, 0.0F));
         root.addChild("left_arm", ModelPartBuilder.create()
             .uv(0, 16).cuboid(-1.15F, 0.0F, -1.15F, 2.3F, 5.8F, 2.3F)
             .uv(12, 16).cuboid(-1.35F, 5.2F, -1.3F, 2.7F, 1.1F, 2.7F),
-            ModelTransform.pivot(width / 2.0F + 0.9F, -1.0F, 0.0F));
+            ModelTransform.pivot(4.0F, 4.0F, 0.0F));
 
         root.addChild("right_leg", ModelPartBuilder.create()
             .uv(20, 16).cuboid(-1.15F, 0.0F, -1.15F, 2.3F, 5.0F, 2.3F),
