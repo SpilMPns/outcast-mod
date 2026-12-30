@@ -882,14 +882,9 @@ public final class RoofEventSystem {
         if (player.getServerWorld() == schoolWorld
                 && SchoolEventSystem.isOnRoof(schoolWorld, player.getBlockPos())) return;
 
-        // Returning to a safe central roof tile also catches players who try to
-        // descend through the stairwell or leave the school roof horizontally.
-        BlockPos safe = roof.add(0, 0, 6);
-        player.teleport(schoolWorld, safe.getX() + 0.5, safe.getY(), safe.getZ() + 0.5,
-            player.getYaw(), player.getPitch());
-        player.setVelocity(Vec3d.ZERO);
-        player.velocityModified = true;
-        player.fallDistance = 0.0F;
+        // Reuse the collision-checked spread placement so several players
+        // returning from the stairs cannot be stacked into the same tile.
+        bringPlayerToRoof(player);
     }
 
     public static boolean isEventActive() {
