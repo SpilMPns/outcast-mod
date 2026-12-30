@@ -84,7 +84,14 @@ public final class RoofEventSystem {
     }
 
     public static void onJoin(ServerPlayerEntity player) {
-        if (inviteSent && !player.getCommandTags().contains(INVITE_TAG)) invite(player);
+        if (inviteSent && !player.getCommandTags().contains(INVITE_TAG)) {
+            invite(player);
+        } else if (player.getCommandTags().contains(INVITE_TAG)
+                && !player.getCommandTags().contains(CHOICE_TAG)) {
+            // Rehydrate the client-side app tile after reconnect/restart; the persistent
+            // command tag proves the invitation was already delivered.
+            ServerPlayNetworking.send(player, new BobInvitePayload(true, false, invitationMessage()));
+        }
         if (choicePhase && PARTICIPANTS.contains(player.getUuid())
                 && !CHOICES.containsKey(player.getUuid())) {
             ServerPlayNetworking.send(player, new BobInvitePayload(true, true,
@@ -109,10 +116,13 @@ public final class RoofEventSystem {
         }
     }
 
+    private static String invitationMessage() {
+        return "Боб: «Я хочу тебе кое в чём признаться. Не подумай, что это очередная подстава. Есть одна вещь, которую я давно хотел показать. Встретимся на крыше школы».";
+    }
+
     private static void invite(ServerPlayerEntity player) {
         player.addCommandTag(INVITE_TAG);
-        String message = "Боб: «Я хочу тебе кое в чём признаться. Не подумай, что это очередная подстава. Есть одна вещь, которую я давно хотел показать. Встретимся на крыше школы».";
-        ServerPlayNetworking.send(player, new BobInvitePayload(true, false, message));
+        ServerPlayNetworking.send(player, new BobInvitePayload(true, false, invitationMessage()));
         player.sendMessage(Text.literal("На телефон пришло уведомление от Боба.")
             .formatted(Formatting.GOLD), false);
     }
