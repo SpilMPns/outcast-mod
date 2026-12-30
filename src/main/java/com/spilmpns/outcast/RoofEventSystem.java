@@ -292,6 +292,10 @@ public final class RoofEventSystem {
         player.setSprinting(false);
     }
 
+    public static boolean isEventActive() {
+        return performanceActive || choicePhase;
+    }
+
     public static boolean isVanillaPlayer(ServerPlayerEntity player) {
         return player.getCommandTags().contains("outcast_vanilla_choice")
             && !isLockedOnRoof(player);
