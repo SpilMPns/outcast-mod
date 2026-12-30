@@ -30,6 +30,13 @@ public abstract class PlayerMobDamageImmunityMixin {
         PlayerEntity projectileOwner = source.getSource() instanceof ProjectileEntity projectile
             && projectile.getOwner() instanceof PlayerEntity player ? player : null;
 
+        // Named school characters are protected story NPCs in every outcome.
+        if (mob instanceof SchoolNpcEntity && (directAttacker != null || projectileOwner != null)) {
+            mob.getWorld().sendEntityStatus(mob, (byte) 2);
+            cir.setReturnValue(true);
+            return;
+        }
+
         // Once a player chooses the iPhone outcome, ordinary mob combat returns
         // to vanilla. Creative/spectator players are also never restricted.
         if (directAttacker instanceof ServerPlayerEntity player
