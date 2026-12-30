@@ -103,6 +103,7 @@ public final class OutcastMod implements ModInitializer {
     public void onInitialize() {
         LOGGER.info("OUTCAST 0.10.0 initializing");
         ModItems.initialize();
+        SchoolNpcEntity.initialize();
         PayloadTypeRegistry.playC2S().register(CurlPayload.ID, CurlPayload.CODEC);
         PayloadTypeRegistry.playS2C().register(HarassmentStatePayload.ID, HarassmentStatePayload.CODEC);
         PayloadTypeRegistry.playS2C().register(CurlStatePayload.ID, CurlStatePayload.CODEC);
@@ -184,8 +185,8 @@ public final class OutcastMod implements ModInitializer {
             if (player.isCreative() || player.isSpectator()) return ActionResult.PASS;
             if (!world.isClient() && player instanceof ServerPlayerEntity roofPlayer
                     && RoofEventSystem.isLockedOnRoof(roofPlayer)) return ActionResult.FAIL;
-            if (entity instanceof VillagerEntity named && named.hasCustomName()
-                    && named.getCustomName().getString().equals("Дядька")) return ActionResult.FAIL;
+            if ((entity instanceof VillagerEntity || entity instanceof SchoolNpcEntity)
+                    && entity.hasCustomName() && entity.getCustomName().getString().equals("Дядька")) return ActionResult.FAIL;
             if (!world.isClient() && player instanceof ServerPlayerEntity serverPlayer && (isSessionLocked(serverPlayer) || ShameEventSystem.isActiveFor(serverPlayer) || SchoolEventSystem.isLocked(serverPlayer))) return ActionResult.FAIL;
             if (entity instanceof MobEntity mob && isTamingAttempt(player, mob, hand)
                     && !isMobAlreadyTamed(mob)) {
@@ -246,8 +247,8 @@ public final class OutcastMod implements ModInitializer {
             if (!world.isClient() && world instanceof ServerWorld serverWorld
                     && player instanceof ServerPlayerEntity serverPlayer) {
                 if (isCurled(serverPlayer) || ShameEventSystem.isActiveFor(serverPlayer) || SchoolEventSystem.isLocked(serverPlayer)) return ActionResult.FAIL;
-                if (target instanceof VillagerEntity named && named.hasCustomName()
-                        && named.getCustomName().getString().equals("Дядька")) return ActionResult.FAIL;
+                if ((target instanceof VillagerEntity || target instanceof SchoolNpcEntity)
+                        && target.hasCustomName() && target.getCustomName().getString().equals("Дядька")) return ActionResult.FAIL;
                 if (target instanceof VillagerEntity villager) {
                     VillageOutrageSystem.onVillagerAttacked(serverWorld, serverPlayer, villager);
                 }
