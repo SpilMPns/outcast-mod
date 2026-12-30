@@ -453,6 +453,7 @@ public final class ShameEventSystem {
         List<MobEntity> nearby = arenaWorld.getEntitiesByClass(MobEntity.class,
             player.getBoundingBox().expand(28.0),
             mob -> mob.isAlive() && mob.isOnGround() && !mob.isTouchingWater()
+                && !(mob instanceof SchoolNpcEntity)
                 && mob.getType().getSpawnGroup() != SpawnGroup.WATER_CREATURE
                 && mob.getType().getSpawnGroup() != SpawnGroup.WATER_AMBIENT
                 && mob.getType().getSpawnGroup() != SpawnGroup.UNDERGROUND_WATER_CREATURE
