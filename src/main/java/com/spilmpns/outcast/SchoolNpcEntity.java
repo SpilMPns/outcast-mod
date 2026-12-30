@@ -28,14 +28,13 @@ public final class SchoolNpcEntity extends PathAwareEntity {
     }
 
     public static void initialize() {
-        net.minecraft.registry.Registries.ENTITY_TYPE.getId(TYPE);
         net.minecraft.registry.Registry.register(net.minecraft.registry.Registries.ENTITY_TYPE,
             net.minecraft.util.Identifier.of("outcast", "school_npc"), TYPE);
         FabricDefaultAttributeRegistry.register(TYPE, createAttributes());
     }
 
     private static DefaultAttributeContainer.Builder createAttributes() {
-        return PathAwareEntity.createMobAttributes()
+        return net.minecraft.entity.mob.MobEntity.createMobAttributes()
             .add(EntityAttributes.MAX_HEALTH, 20.0)
             .add(EntityAttributes.MOVEMENT_SPEED, 0.25)
             .add(EntityAttributes.FOLLOW_RANGE, 32.0);
