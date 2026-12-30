@@ -145,8 +145,10 @@ public final class ShameEventSystem {
     /** Starts the existing plaza sequence immediately for phone-based testing. */
     public static void startTest(ServerPlayerEntity player) {
         if (activePlayer != null || queuePrepared || RoofEventSystem.isEventActive()
-                || SchoolEventSystem.isLessonActive() || OutcastMod.hasActiveSession(player)
-                || OutcastMod.isCurled(player) || SchoolEventSystem.isLocked(player)) {
+                || SchoolEventSystem.isLessonActive() || player.isCreative() || player.isSpectator()
+                || !player.isAlive() || OutcastMod.hasActiveSession(player)
+                || OutcastMod.isCurled(player) || TheftSystem.isKnockedDown(player)
+                || VillageOutrageSystem.isPunishing(player.getUuid()) || SchoolEventSystem.isLocked(player)) {
             player.sendMessage(Text.literal("Сейчас нельзя запустить Площадь позора: другая сцена уже занята."), false); return;
         }
         if (arenaCenter == null && !createArenaNear(player)) return;
@@ -229,7 +231,9 @@ public final class ShameEventSystem {
                 if ((!samsungRepeat && (player.getCommandTags().contains(DONE_TAG)
                         || QUEUED_OR_DONE.contains(player.getUuid())))
                         || (samsungRepeat && worldAge < getNextRepeatAt(player))
-                        || RoofEventSystem.isVanillaPlayer(player) || OutcastMod.hasActiveSession(player)) continue;
+                        || RoofEventSystem.isVanillaPlayer(player) || player.isCreative() || player.isSpectator()
+                        || !player.isAlive() || OutcastMod.hasActiveSession(player) || OutcastMod.isCurled(player)
+                        || TheftSystem.isKnockedDown(player) || VillageOutrageSystem.isPunishing(player.getUuid())) continue;
                 eligible.add(player);
             }
             if (!eligible.isEmpty()) {
@@ -261,6 +265,12 @@ public final class ShameEventSystem {
                 continue;
             }
             if (player.getCommandTags().contains(DONE_TAG)) continue;
+            if (OutcastMod.hasActiveSession(player) || OutcastMod.isCurled(player)
+                    || TheftSystem.isKnockedDown(player) || VillageOutrageSystem.isPunishing(player.getUuid())) {
+                // Keep this participant queued until their independent event ends.
+                queueIndex--;
+                return;
+            }
             startFor(player, now);
             return;
         }
