@@ -808,7 +808,7 @@ public final class SchoolEventSystem {
                             new Box(origin.getX() - 16, origin.getY(), origin.getZ() - 14,
                                 origin.getX() + 17, origin.getY() + 20, origin.getZ() + 15),
                             entity -> entity.hasCustomName() && !entity.getCustomName().getString().equals("Задира Боб")
-                                && !entity.getCustomName().getString().equals("Учительница Елена")) {
+                                && !entity.getCustomName().getString().equals("Учительница Елена"))) {
                         npc.setAiDisabled(false);
                         STUDENT_ROUTES.put(npc.getUuid(), new Vec3d[]{
                             new Vec3d(origin.getX() - 9.5, npc.getY(), origin.getZ() - 6.5),
