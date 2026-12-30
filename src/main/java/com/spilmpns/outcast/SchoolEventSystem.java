@@ -321,8 +321,9 @@ public final class SchoolEventSystem {
             SchoolNpcEntity student = students.get(i);
             student.getNavigation().stop();
             student.setAiDisabled(true);
-            student.teleport(schoolWorld, hiddenClass.getX() + seats[i][0] + 0.5,
-                hiddenClass.getY() + 1, hiddenClass.getZ() + seats[i][1] + 0.5);
+            student.refreshPositionAndAngles(hiddenClass.getX() + seats[i][0] + 0.5,
+                hiddenClass.getY() + 1, hiddenClass.getZ() + seats[i][1] + 0.5,
+                student.getYaw(), student.getPitch());
             student.setVelocity(Vec3d.ZERO);
             student.velocityModified = true;
         }
@@ -332,13 +333,13 @@ public final class SchoolEventSystem {
             if (name.equals("Задира Боб")) {
                 npc.getNavigation().stop();
                 npc.setAiDisabled(true);
-                npc.teleport(schoolWorld, hiddenClass.getX() + 5.0, hiddenClass.getY() + 1,
-                    hiddenClass.getZ() + 1.5);
+                npc.refreshPositionAndAngles(hiddenClass.getX() + 5.0, hiddenClass.getY() + 1,
+                    hiddenClass.getZ() + 1.5, npc.getYaw(), npc.getPitch());
             } else if (name.equals("Учительница Елена")) {
                 npc.getNavigation().stop();
                 npc.setAiDisabled(true);
-                npc.teleport(schoolWorld, hiddenClass.getX() + 0.5, hiddenClass.getY() + 1,
-                    hiddenClass.getZ() + 4.0);
+                npc.refreshPositionAndAngles(hiddenClass.getX() + 0.5, hiddenClass.getY() + 1,
+                    hiddenClass.getZ() + 4.0, npc.getYaw(), npc.getPitch());
             }
         }
     }
@@ -614,7 +615,6 @@ public final class SchoolEventSystem {
                 if (classPlaque != null) {
                     classPlaque.setInvisible(true);
                     classPlaque.setNoGravity(true);
-                    classPlaque.setMarker(true);
                     classPlaque.setInvulnerable(true);
                     classPlaque.setCustomName(Text.literal("КЛАСС " + classNumber)
                         .formatted(Formatting.WHITE, Formatting.BOLD));
