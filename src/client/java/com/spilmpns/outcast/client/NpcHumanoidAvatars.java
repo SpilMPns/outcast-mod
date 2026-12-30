@@ -73,8 +73,12 @@ public final class NpcHumanoidAvatars {
         float headHeight = name.equals("Дядька") ? 9.0F : 8.0F;
         float bodyHeight = name.equals("Дядька") ? 13.0F : name.equals("Учительница Елена") ? 12.0F : 11.0F;
         cube(head, "head", 0, 0, -headWidth / 2, -8, -4, headWidth, headHeight, 8);
+        // Always provide a complete torso mesh underneath each character's outfit.
+        // Without this base cuboid, an outfit UV/mesh mismatch can leave the head
+        // and limbs visually detached from the body.
+        cube(body, "school_body_base", 16, 16, -4, 0, -2, 8, bodyHeight, 4);
 
-        // The previous school model declared these parts but left them empty.
+        // Populate the complete player mesh so NPCs never render as detached heads.
         // Populate the complete player mesh so NPCs never render as detached heads.
         if (name.equals("Дядька")) {
             cube(body, "uncle_cloak_body", 0, 38, -5, 0, -3, 10, 13, 6);
