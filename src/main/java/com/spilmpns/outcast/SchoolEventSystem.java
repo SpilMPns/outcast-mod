@@ -351,9 +351,27 @@ public final class SchoolEventSystem {
             ServerPlayNetworking.send(player, new ShameEventPayload(false, "", 0));
         }
         restoreParticipants(server);
+        restoreLessonStudents();
         openClassDoors();
         server.getPlayerManager().broadcast(Text.literal("Урок окончен.")
             .formatted(Formatting.GRAY), false);
+    }
+
+    private static void restoreLessonStudents() {
+        if (schoolWorld == null) return;
+        for (UUID id : STUDENT_ROUTES.keySet()) {
+            net.minecraft.entity.Entity entity = schoolWorld.getEntity(id);
+            if (!(entity instanceof VillagerEntity student) || !student.isAlive()) continue;
+            NpcHome home = NPC_HOMES.get(id);
+            student.getNavigation().stop();
+            if (home != null && home.world == schoolWorld) {
+                student.teleport(home.world, home.pos.x, home.pos.y, home.pos.z,
+                    java.util.Set.of(), home.yaw, home.pitch);
+            }
+            student.setAiDisabled(false);
+            student.setVelocity(Vec3d.ZERO);
+            student.velocityModified = true;
+        }
     }
 
     private static void restoreParticipants(MinecraftServer server) {
