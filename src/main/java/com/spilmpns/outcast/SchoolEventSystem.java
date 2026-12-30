@@ -131,7 +131,11 @@ public final class SchoolEventSystem {
     public static void onJoin(ServerPlayerEntity player) {
         MinecraftServer server = player.getServer();
         playerSeen = true;
-        if (player.getCommandTags().contains(LESSON_MARKER)) lessonStarted = true;
+        SchoolLocationState schoolState = SchoolLocationState.get(server);
+        if (schoolState.isLessonCompleted() || player.getCommandTags().contains(LESSON_MARKER)) {
+            lessonStarted = true;
+            schoolState.setLessonCompleted();
+        }
         if (!schoolBuilt && !loadSchool(server)) {
             if (buildSchool(player.getServerWorld(), player.getBlockPos())) saveSchoolTag(server);
         } else if (schoolBuilt) {
@@ -412,6 +416,8 @@ public final class SchoolEventSystem {
 
     private static void finishLesson(MinecraftServer server, long now) {
         lessonActive = false;
+        lessonStarted = true;
+        SchoolLocationState.get(server).setLessonCompleted();
         for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList()) {
             ServerPlayNetworking.send(player, new ShameEventPayload(false, "", 0));
         }
