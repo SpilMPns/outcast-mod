@@ -259,7 +259,7 @@ public final class ShameEventSystem {
 
     private static boolean createArenaNear(ServerPlayerEntity player) {
         ServerWorld world = player.getServerWorld();
-        BlockPos ground = findFlatGround(world, player.getBlockPos());
+        BlockPos ground = findSchoolStyleGround(world, player.getBlockPos());
         if (ground == null) {
             player.sendMessage(Text.literal("Площадь позора не нашла ровную безопасную поверхность рядом. Событие будет повторено позже.")
                 .formatted(Formatting.RED), false);
@@ -267,6 +267,7 @@ public final class ShameEventSystem {
         }
         arenaWorld = world;
         arenaCenter = ground.toImmutable();
+        prepareArenaTerrain(world, arenaCenter);
         buildArena(world, arenaCenter);
         saveArenaForOnlinePlayers(player.getServer());
         return true;
@@ -303,30 +304,54 @@ public final class ShameEventSystem {
         }
     }
 
-    private static BlockPos findFlatGround(ServerWorld world, BlockPos origin) {
-        for (int radius = 0; radius <= 12; radius++) {
-            for (int dx = -radius; dx <= radius; dx++) {
-                for (int dz = -radius; dz <= radius; dz++) {
-                    if (Math.max(Math.abs(dx), Math.abs(dz)) != radius) continue;
-                    BlockPos feet = world.getTopPosition(net.minecraft.world.Heightmap.Type.MOTION_BLOCKING_NO_LEAVES,
-                        origin.add(dx, 0, dz));
-                    BlockPos floor = feet.down();
-                    if (!world.getBlockState(floor).isSolidBlock(world, floor)
-                            || !world.getFluidState(floor).isEmpty()) continue;
-                    boolean safe = true;
-                    for (int x = -9; x <= 9 && safe; x++) for (int z = -9; z <= 9; z++) {
-                        BlockPos p = floor.add(x, 0, z);
-                        BlockState state = world.getBlockState(p);
-                        if (SchoolEventSystem.isProtected(world, p)
-                                || !state.isSolidBlock(world, p) || !world.getFluidState(p).isEmpty()
-                                || !world.getBlockState(p.up()).isAir()
-                                || !world.getBlockState(p.up(2)).isAir()) { safe = false; break; }
+    /**
+     * Same placement philosophy as the school: find a dry solid center point,
+     * then prepare the complete footprint instead of requiring natural flatness.
+     */
+    private static BlockPos findSchoolStyleGround(ServerWorld world, BlockPos playerPos) {
+        BlockPos[] candidates = { playerPos.add(40,0,0), playerPos.add(-40,0,0),
+            playerPos.add(0,0,40), playerPos.add(0,0,-40) };
+        for (BlockPos candidate : candidates) {
+            for (int radius = 0; radius <= 24; radius += 8) {
+                for (int dx = -radius; dx <= radius; dx += 8) {
+                    for (int dz = -radius; dz <= radius; dz += 8) {
+                        BlockPos top = world.getTopPosition(
+                            net.minecraft.world.Heightmap.Type.MOTION_BLOCKING_NO_LEAVES,
+                            candidate.add(dx,0,dz));
+                        BlockPos floor = top.down();
+                        if (!world.getBlockState(floor).isSolidBlock(world,floor)
+                                || !world.getFluidState(floor).isEmpty()
+                                || floor.getY() <= world.getBottomY()+8
+                                || floor.getY() >= world.getTopY()-8) continue;
+                        boolean protectedArea = false;
+                        for (int x=-9; x<=9 && !protectedArea; x++)
+                            for (int z=-9; z<=9; z++)
+                                if (SchoolEventSystem.isProtected(world,floor.add(x,0,z))) {
+                                    protectedArea=true; break;
+                                }
+                        if (!protectedArea) return floor.toImmutable();
                     }
-                    if (safe) return floor;
                 }
             }
         }
         return null;
+    }
+
+    /** Flatten the 19x19 event footprint like the school campus generator. */
+    private static void prepareArenaTerrain(ServerWorld world, BlockPos center) {
+        for (int x=-9; x<=9; x++) for (int z=-9; z<=9; z++) {
+            BlockPos column=center.add(x,0,z);
+            int surfaceY=world.getTopPosition(
+                net.minecraft.world.Heightmap.Type.MOTION_BLOCKING_NO_LEAVES,column).getY()-1;
+            if (surfaceY >= center.getY()) {
+                for (int y=Math.min(surfaceY,center.getY()+12); y>=center.getY(); y--)
+                    world.setBlockState(new BlockPos(column.getX(),y,column.getZ()),Blocks.AIR.getDefaultState(),3);
+            } else {
+                for (int y=surfaceY+1; y<center.getY(); y++)
+                    world.setBlockState(new BlockPos(column.getX(),y,column.getZ()),Blocks.STONE.getDefaultState(),3);
+            }
+            world.setBlockState(center.add(x,-1,z),Blocks.STONE.getDefaultState(),3);
+        }
     }
 
     private static void buildArena(ServerWorld world, BlockPos c) {

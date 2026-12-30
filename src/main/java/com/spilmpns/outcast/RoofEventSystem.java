@@ -7,7 +7,6 @@ import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.boss.BossBar;
 import net.minecraft.entity.boss.ServerBossBar;
-import net.minecraft.entity.passive.VillagerEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ServerPlayerEntity;
@@ -251,7 +250,7 @@ public final class RoofEventSystem {
         }
         // Never start the cutscene without its single named Bob entity.
         // If his chunk/entity is not available yet, the roof trigger retries on the next tick.
-        VillagerEntity bob = findBob(world);
+        SchoolNpcEntity bob = findBob(world);
         if (bob == null) return;
         performanceActive = true;
         pendingLeaderId = null;
@@ -298,7 +297,7 @@ public final class RoofEventSystem {
         ServerWorld schoolWorld = SchoolEventSystem.getSchoolWorld();
         BlockPos roof = SchoolEventSystem.getRoofCenter();
         if (schoolWorld == null || roof == null) return;
-        VillagerEntity bob = findBob(schoolWorld);
+        SchoolNpcEntity bob = findBob(schoolWorld);
         if (bob == null) return;
         BlockPos origin = roof.add(0, -19, 0);
         int[][] stops = {
@@ -319,8 +318,8 @@ public final class RoofEventSystem {
         nextBobTeleportAt = server.getTicks() + 50L * 20L;
     }
 
-    private static VillagerEntity findBob(ServerWorld world) {
-        return world.getEntitiesByClass(VillagerEntity.class,
+    private static SchoolNpcEntity findBob(ServerWorld world) {
+        return world.getEntitiesByClass(SchoolNpcEntity.class,
             new Box(SchoolEventSystem.getRoofCenter()).expand(160.0),
             entity -> entity.hasCustomName()
                 && entity.getCustomName().getString().equals("Задира Боб"))
@@ -810,16 +809,36 @@ public final class RoofEventSystem {
         ServerWorld world = SchoolEventSystem.getSchoolWorld();
         BlockPos roof = SchoolEventSystem.getRoofCenter();
         if (isEventActive() || world == null || roof == null) {
-            requester.sendMessage(Text.literal("Крыша недоступна или другая сцена уже запущена."), false); return;
+            requester.sendMessage(Text.literal("Крыша недоступна или другая сцена уже запущена."), false);
+            return;
         }
         if (SchoolEventSystem.isLessonActive() || ShameEventSystem.hasPendingOrActiveEvent()) {
-            requester.sendMessage(Text.literal("Сначала дождись завершения текущей сцены."), false); return;
+            requester.sendMessage(Text.literal("Сначала дождись завершения текущей сцены."), false);
+            return;
+        }
+        if (findBob(world) == null) {
+            requester.sendMessage(Text.literal("Не найден NPC «Задира Боб». Сцена не может начаться."), false);
+            OutcastMod.LOGGER.error("Rooftop test scene could not start: school NPC Bob was not found.");
+            return;
+        }
+        for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList()) {
+            if (player.getCommandTags().contains(CHOICE_TAG) || PARTICIPANTS.contains(player.getUuid())) continue;
+            if (SchoolEventSystem.isLocked(player) || OutcastMod.hasActiveSession(player)
+                    || OutcastMod.isCurled(player) || TheftSystem.isKnockedDown(player)
+                    || VillageOutrageSystem.isPunishing(player.getUuid())) {
+                requester.sendMessage(Text.literal("Сцена на крыше ждёт: игрок "
+                    + player.getName().getString() + " ещё занят другим событием. Заверши его и нажми кнопку снова."), false);
+                return;
+            }
         }
         inviteSent = true;
         for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList())
             if (!player.getCommandTags().contains(INVITE_TAG)) invite(player);
         beginPerformance(server, world, roof, requester);
-        if (!performanceActive) requester.sendMessage(Text.literal("Сцена на крыше не стартовала: проверь Боба и состояние игроков."), false);
+        if (!performanceActive) {
+            requester.sendMessage(Text.literal("Сцена на крыше не стартовала. Проверь журнал сервера."), false);
+            OutcastMod.LOGGER.error("Rooftop test scene passed prechecks but beginPerformance did not activate.");
+        }
     }
 
     public static boolean isEventParticipant(ServerPlayerEntity player) {
