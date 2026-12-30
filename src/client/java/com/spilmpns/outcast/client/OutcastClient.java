@@ -110,7 +110,7 @@ public final class OutcastClient implements ClientModInitializer {
     public static int getMobAnimationPose(MobEntity mob) {
         return mobAnimationPoses.getOrDefault(mob.getId(), 0);
     }
-    public static boolean isMovementLocked() { return harassmentActive || curling; }
+    public static boolean isMovementLocked() { return curling || (harassmentActive && !shameEventActive); }
     public static boolean hasUrineEffect(UUID playerId) { return urineEffects.containsKey(playerId); }
     public static int getUrineStage(UUID playerId) {
         UrineEffect effect = urineEffects.get(playerId);
