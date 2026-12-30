@@ -566,7 +566,7 @@ public final class RoofEventSystem {
         // of the slower attack animation cadence.
         for (UUID id : PARTICIPANTS) {
             ServerPlayerEntity player = server.getPlayerManager().getPlayer(id);
-            if (player != null) holdPlayer(player);
+            if (player != null) keepPlayerOnRoof(player);
         }
 
         int iphoneHealth = phoneHealthPercent(iphone);
@@ -782,22 +782,28 @@ public final class RoofEventSystem {
             || VillageOutrageSystem.isPunishing(player.getUuid());
     }
 
+    // Rooftop participants are never frozen or pinned to a spectator point.
+    // Movement and combat remain fully available during the speech and duel.
     private static void holdPlayer(ServerPlayerEntity player) {
+        // Kept as a no-op for existing phase/reconnect call sites.
+    }
+
+    /** During the phone duel only, prevent participants from leaving the roof. */
+    private static void keepPlayerOnRoof(ServerPlayerEntity player) {
         BlockPos roof = SchoolEventSystem.getRoofCenter();
         ServerWorld schoolWorld = SchoolEventSystem.getSchoolWorld();
         if (roof == null || schoolWorld == null) return;
-        // Keep spectators on the far side of the roof. The center lane stays
-        // clear so the two phone fighters can approach and collide without
-        // being blocked by the participants' player hitboxes.
-        BlockPos spectatorPoint = roof.add(0, 0, 6);
-        if (player.getServerWorld() != schoolWorld
-                || !player.getBlockPos().isWithinDistance(spectatorPoint, 4.0)) {
-            player.teleport(schoolWorld, spectatorPoint.getX() + 0.5, spectatorPoint.getY(),
-                spectatorPoint.getZ() + 0.5, player.getYaw(), player.getPitch());
-        }
+        if (player.getServerWorld() == schoolWorld
+                && SchoolEventSystem.isOnRoof(schoolWorld, player.getBlockPos())) return;
+
+        // Returning to a safe central roof tile also catches players who try to
+        // descend through the stairwell or leave the school roof horizontally.
+        BlockPos safe = roof.add(0, 0, 6);
+        player.teleport(schoolWorld, safe.getX() + 0.5, safe.getY(), safe.getZ() + 0.5,
+            player.getYaw(), player.getPitch());
         player.setVelocity(Vec3d.ZERO);
         player.velocityModified = true;
-        player.setSprinting(false);
+        player.fallDistance = 0.0F;
     }
 
     public static boolean isEventActive() {
@@ -852,10 +858,9 @@ public final class RoofEventSystem {
     }
 
     public static boolean isLockedOnRoof(ServerPlayerEntity player) {
-        UUID id = player.getUuid();
-        return PARTICIPANTS.contains(id)
-            && (performanceActive || battleActive || drawPhase
-                || (choicePhase && globalPhoneChoice == null));
+        // Rooftop participation restricts neither movement nor interaction.
+        // School block protection is enforced separately by SchoolEventSystem.
+        return false;
     }
 
     public static boolean isSamsungPlayer(ServerPlayerEntity player) {
