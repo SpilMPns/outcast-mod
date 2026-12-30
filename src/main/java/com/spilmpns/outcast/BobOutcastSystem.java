@@ -8,7 +8,6 @@ import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvents;
 import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
-import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
 
 import java.util.List;
@@ -80,7 +79,7 @@ public final class BobOutcastSystem {
 
     private static VillagerEntity findBob(ServerWorld world) {
         return world.getEntitiesByClass(VillagerEntity.class,
-            world.getWorldBorder().asBox(),
+            new Box(entity.getBlockPos()).expand(128, 64, 128),
             entity -> entity.hasCustomName()
                 && entity.getCustomName().getString().equals("Задира Боб"))
             .stream().findFirst().orElse(null);
