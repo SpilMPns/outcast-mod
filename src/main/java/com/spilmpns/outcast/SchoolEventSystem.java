@@ -482,7 +482,7 @@ public final class SchoolEventSystem {
             }
             // Clear headroom above the lower flight; the landing stays solid.
             if (floor < 2) {
-                for (int x = -2; x <= 1; x++) for (int dz = 0; dz <= 1; dz++)
+                for (int x = -2; x <= 2; x++) for (int dz = 0; dz <= 1; dz++)
                     w.setBlockState(o.add(x, y + 6, laneZ + dz), Blocks.AIR.getDefaultState(), 3);
             }
             // The landing turns the route by 180 degrees without putting a
@@ -561,7 +561,7 @@ public final class SchoolEventSystem {
                         Blocks.QUARTZ_STAIRS.getDefaultState(), 3);
                 }
                 for (int x = minX + 2; x <= maxX - 2; x++)
-                    w.setBlockState(o.add(x, y + 3, minZ + 1), Blocks.BLACK_CONCRETE.getDefaultState(), 3);
+                    w.setBlockState(o.add(x, y + 3, minZ + 1), Blocks.LIGHT_GRAY_CONCRETE.getDefaultState(), 3);
 
                 // Ceiling and bright lighting in every classroom.
                 for (int x = minX + 1; x < maxX; x++) for (int z = minZ + 1; z < maxZ; z++)
