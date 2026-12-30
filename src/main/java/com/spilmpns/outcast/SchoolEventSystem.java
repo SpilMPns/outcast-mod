@@ -39,7 +39,7 @@ import java.util.UUID;
 public final class SchoolEventSystem {
     private static final long AUTO_START = 20L * 60L * 20L;
     private static final long LESSON_LENGTH = 3_600L;
-    private static final String SCHOOL_TAG = "outcast_school_v2;";
+    private static final String SCHOOL_TAG = "outcast_school_v3;";
     private static final String LESSON_MARKER = "outcast_school_lesson_done";
     private static final String[] LESSON_LINES = {
         "Сегодня разбираем, как толпа превращает обычную ошибку в повод для травли.",
@@ -584,7 +584,7 @@ public final class SchoolEventSystem {
     }
 
     private static void chooseHiddenClass(ServerWorld w, BlockPos o) {
-        int[][] rooms = {{-13,-10},{-13,10},{13,-10},{13,10},{-7,10},{7,-10},{7,10}};
+        int[][] rooms = {{-9,-6},{9,-6},{-9,6},{9,6}};
         int[] chosen = rooms[Math.floorMod(w.getSeed(), rooms.length)];
         hiddenClass = o.add(chosen[0], 6, chosen[1]);
         // Build a clear, walkable classroom first; place the complete door after
@@ -593,9 +593,11 @@ public final class SchoolEventSystem {
             w.setBlockState(hiddenClass.add(x, 0, z), Blocks.SMOOTH_STONE.getDefaultState(), 3);
             w.setBlockState(hiddenClass.add(x, 1, z), Blocks.AIR.getDefaultState(), 3);
         }
-        w.setBlockState(hiddenClass.add(-2, 1, 0), Blocks.OAK_DOOR.getDefaultState(), 3);
-        w.setBlockState(hiddenClass.add(-2, 2, 0),
-            Blocks.OAK_DOOR.getDefaultState().with(DoorBlock.HALF, DoubleBlockHalf.UPPER), 3);
+        BlockPos door = hiddenDoorPos();
+        Direction facing = hiddenClass.getX() < origin.getX() ? Direction.EAST : Direction.WEST;
+        BlockState lower = Blocks.OAK_DOOR.getDefaultState().with(DoorBlock.FACING, facing);
+        w.setBlockState(door, lower, 3);
+        w.setBlockState(door.up(), lower.with(DoorBlock.HALF, DoubleBlockHalf.UPPER), 3);
     }
 
     private static void buildPlayground(ServerWorld world, BlockPos o) {
@@ -661,7 +663,7 @@ public final class SchoolEventSystem {
         }
         VillagerEntity bob = EntityType.VILLAGER.create(world);
         if (bob != null) {
-            bob.refreshPositionAndAngles(hiddenClass.getX() + 2.5, hiddenClass.getY() + 1, hiddenClass.getZ() + 0.5, 180, 0);
+            bob.refreshPositionAndAngles(hiddenClass.getX() + 1.5, hiddenClass.getY() + 1, hiddenClass.getZ() + 0.5, 180, 0);
             bob.setCustomName(Text.literal("Задира Боб"));
             bob.setCustomNameVisible(true);
             bob.setAiDisabled(true);
@@ -680,16 +682,28 @@ public final class SchoolEventSystem {
         }
     }
 
+    private static BlockPos hiddenDoorPos() {
+        int dx = hiddenClass.getX() < origin.getX() ? 6 : -6;
+        int dz = hiddenClass.getZ() < origin.getZ() ? 4 : -4;
+        return hiddenClass.add(dx, 1, dz);
+    }
+
     private static void closeClassDoors() {
-        if (schoolWorld == null || hiddenClass == null) return;
-        schoolWorld.setBlockState(hiddenClass.add(-2, 1, 0), Blocks.IRON_DOOR.getDefaultState(), 3);
-        schoolWorld.setBlockState(hiddenClass.add(-2, 2, 0), Blocks.IRON_DOOR.getDefaultState().with(DoorBlock.HALF, DoubleBlockHalf.UPPER), 3);
+        if (schoolWorld == null || hiddenClass == null || origin == null) return;
+        BlockPos door = hiddenDoorPos();
+        Direction facing = hiddenClass.getX() < origin.getX() ? Direction.EAST : Direction.WEST;
+        BlockState lower = Blocks.IRON_DOOR.getDefaultState().with(DoorBlock.FACING, facing);
+        schoolWorld.setBlockState(door, lower, 3);
+        schoolWorld.setBlockState(door.up(), lower.with(DoorBlock.HALF, DoubleBlockHalf.UPPER), 3);
     }
 
     private static void openClassDoors() {
-        if (schoolWorld == null || hiddenClass == null) return;
-        schoolWorld.setBlockState(hiddenClass.add(-2, 1, 0), Blocks.OAK_DOOR.getDefaultState(), 3);
-        schoolWorld.setBlockState(hiddenClass.add(-2, 2, 0), Blocks.OAK_DOOR.getDefaultState().with(DoorBlock.HALF, DoubleBlockHalf.UPPER), 3);
+        if (schoolWorld == null || hiddenClass == null || origin == null) return;
+        BlockPos door = hiddenDoorPos();
+        Direction facing = hiddenClass.getX() < origin.getX() ? Direction.EAST : Direction.WEST;
+        BlockState lower = Blocks.OAK_DOOR.getDefaultState().with(DoorBlock.FACING, facing);
+        schoolWorld.setBlockState(door, lower, 3);
+        schoolWorld.setBlockState(door.up(), lower.with(DoorBlock.HALF, DoubleBlockHalf.UPPER), 3);
     }
 
     private static void saveSchoolTag(MinecraftServer server) {
@@ -703,10 +717,11 @@ public final class SchoolEventSystem {
         // Migrate worlds containing the earlier, broken school layout. Remove only
         // the old generated campus volume and its named school NPCs, then let the
         // current generator rebuild it at the same spawn-side location.
-        final String legacyTag = "outcast_school;";
         for (ServerPlayerEntity p : server.getPlayerManager().getPlayerList()) {
             for (String tag : new HashSet<>(p.getCommandTags())) {
-                if (tag.startsWith(legacyTag)) {
+                String legacyTag = tag.startsWith("outcast_school_v2;") ? "outcast_school_v2;"
+                    : tag.startsWith("outcast_school;") ? "outcast_school;" : null;
+                if (legacyTag != null) {
                     String[] old = tag.substring(legacyTag.length()).split(";");
                     if (old.length == 4) {
                         try {
