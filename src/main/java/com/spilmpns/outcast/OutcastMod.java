@@ -3,7 +3,7 @@ package com.spilmpns.outcast;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
-import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;\nimport net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
 import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.fabricmc.fabric.api.event.player.UseEntityCallback;
@@ -116,7 +116,7 @@ public final class OutcastMod implements ModInitializer {
         );
         RoofEventSystem.register();
         ShameEventSystem.register();
-        SchoolEventSystem.register();
+        SchoolEventSystem.register();\n        ServerLifecycleEvents.SERVER_STOPPING.register(OutcastMod::resetServerState);
         ServerPlayNetworking.registerGlobalReceiver(CurlPayload.ID, (payload, context) ->
             setCurlState(context.player(), payload.curled())
         );
@@ -406,6 +406,34 @@ public final class OutcastMod implements ModInitializer {
             }
             VillageOutrageSystem.clear(player);
         });
+    }
+
+    private static void resetServerState(MinecraftServer server) {
+        for (Map.Entry<UUID, Session> entry : new HashMap<>(SESSIONS).entrySet()) {
+            Session session = entry.getValue();
+            removePhonesFromSessionMobs(server, session);
+            restoreMobStates(server, session);
+        }
+        for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList()) {
+            if (CURLED_PLAYERS.contains(player.getUuid())) {
+                player.setPose(EntityPose.STANDING);
+                player.calculateDimensions();
+            }
+            ServerPlayNetworking.send(player, new HarassmentStatePayload(false, true));
+            ServerPlayNetworking.send(player, new RecordingStatePayload(false));
+            ServerPlayNetworking.send(player, new HumiliationStatusPayload(player.getUuid(), false, 0, 0));
+        }
+        SESSIONS.clear();
+        MOB_SESSION_OWNERS.clear();
+        NEXT_MESSAGE.clear();
+        NEXT_ATTEMPT.clear();
+        URINE_STATES.clear();
+        URINE_DEATHS.clear();
+        CURLED_PLAYERS.clear();
+        CURL_ORIGINAL_POSES.clear();
+        TheftSystem.reset(server);
+        VillageOutrageSystem.reset(server);
+        MobBehaviorSystem.reset();
     }
 
     private static void setCurlState(ServerPlayerEntity player, boolean curled) {
