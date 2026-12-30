@@ -4,6 +4,7 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityType;
 import net.minecraft.entity.boss.BossBar;
 import net.minecraft.entity.boss.ServerBossBar;
 import net.minecraft.entity.passive.VillagerEntity;
@@ -12,6 +13,7 @@ import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
+import net.minecraft.util.Hand;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Vec3d;
@@ -51,7 +53,9 @@ public final class RoofEventSystem {
     private static boolean drawPhase;
     private static long battleEndsAt;
     private static long drawEndsAt;
-    private static int duelHealth = 100;
+    private static UUID iphoneFighterId;
+    private static UUID samsungFighterId;
+    private static long nextDuelAttackAt;
     private static ServerBossBar iphoneBossBar;
     private static ServerBossBar samsungBossBar;
     private static long performanceEndsAt;
@@ -64,7 +68,7 @@ public final class RoofEventSystem {
 
     public static void register() {
         ServerTickEvents.END_SERVER_TICK.register(RoofEventSystem::tick);
-        ServerLifecycleEvents.SERVER_STOPPING.register(server -> reset());
+        ServerLifecycleEvents.SERVER_STOPPING.register(RoofEventSystem::reset);
     }
 
     private static void tick(MinecraftServer server) {
@@ -120,7 +124,9 @@ public final class RoofEventSystem {
                 if (samsungBossBar != null) samsungBossBar.addPlayer(player);
             }
             if (battleActive || drawPhase) sendDuelState(player, battleActive, drawPhase,
-                duelHealth, duelHealth, drawPhase ? "НИЧЬЯ!" : "БИТВА ТЕЛЕФОНОВ");
+                battleActive ? phoneHealthPercent(player.getServer(), true) : 0,
+                battleActive ? phoneHealthPercent(player.getServer(), false) : 0,
+                drawPhase ? "НИЧЬЯ!" : "БИТВА ТЕЛЕФОНОВ");
         }
     }
 
@@ -285,9 +291,16 @@ public final class RoofEventSystem {
         performanceActive = false;
         battleActive = true;
         drawPhase = false;
-        duelHealth = 100;
         battleEndsAt = server.getTicks() + 30L * 20L;
+        nextDuelAttackAt = server.getTicks() + 30L;
         clearBossBars();
+        ServerWorld schoolWorld = SchoolEventSystem.getSchoolWorld();
+        BlockPos roof = SchoolEventSystem.getRoofCenter();
+        if (schoolWorld == null || roof == null || !spawnPhoneFighters(server, schoolWorld, roof)) {
+            OutcastMod.LOGGER.error("Could not spawn both phone fighters for the rooftop duel");
+            battleActive = false;
+            return;
+        }
         iphoneBossBar = new ServerBossBar(Text.literal("iPhone 17"),
             BossBar.Color.RED, BossBar.Style.PROGRESS);
         samsungBossBar = new ServerBossBar(Text.literal("Samsung Galaxy S7 Edge Olympic Games Limited Edition"),
@@ -310,8 +323,8 @@ public final class RoofEventSystem {
     }
 
     private static void tickPhoneBattle(MinecraftServer server) {
-        // Players who join or finish a private event during the duel are enrolled
-        // before the next health update, so the global rooftop scene stays fair.
+        // Players who finish another private event during the duel are enrolled
+        // before the next update, so the global scene remains consistent.
         for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList()) {
             UUID id = player.getUuid();
             if (player.getCommandTags().contains(CHOICE_TAG) || PARTICIPANTS.contains(id)
@@ -322,32 +335,53 @@ public final class RoofEventSystem {
             holdPlayer(player);
             if (iphoneBossBar != null) iphoneBossBar.addPlayer(player);
             if (samsungBossBar != null) samsungBossBar.addPlayer(player);
-            sendDuelState(player, true, false, duelHealth, duelHealth, "БИТВА ТЕЛЕФОНОВ");
+            sendDuelState(player, true, false,
+                phoneHealthPercent(server, true), phoneHealthPercent(server, false),
+                "БИТВА ТЕЛЕФОНОВ");
         }
-        long remaining = Math.max(0L, battleEndsAt - server.getTicks());
-        int nextHealth = (int) Math.ceil(remaining * 100.0 / (30.0 * 20.0));
-        nextHealth = Math.max(0, Math.min(100, nextHealth));
-        if (nextHealth != duelHealth || remaining == 0L) {
-            duelHealth = nextHealth;
-            if (iphoneBossBar != null) iphoneBossBar.setPercent(duelHealth / 100.0F);
-            if (samsungBossBar != null) samsungBossBar.setPercent(duelHealth / 100.0F);
-            String message = remaining == 0L ? "Оба телефона выдохлись!" :
-                (remaining % 100L < 20L ? "Телефоны обмениваются ударами!" : "БИТВА ТЕЛЕФОНОВ");
+
+        ServerWorld schoolWorld = SchoolEventSystem.getSchoolWorld();
+        VillagerEntity iphone = getPhoneFighter(schoolWorld, iphoneFighterId);
+        VillagerEntity samsung = getPhoneFighter(schoolWorld, samsungFighterId);
+
+        if (server.getTicks() >= nextDuelAttackAt && iphone != null && samsung != null
+                && iphone.isAlive() && samsung.isAlive()) {
+            // Each fighter lands one real server-side hit per exchange. Their
+            // health is read from the actual entities, not from a countdown.
+            iphone.swingHand(Hand.MAIN_HAND);
+            samsung.swingHand(Hand.MAIN_HAND);
+            iphone.setInvulnerable(false);
+            iphone.damage(schoolWorld.getDamageSources().mobAttack(samsung), 1.0F);
+            iphone.setInvulnerable(true);
+            samsung.setInvulnerable(false);
+            samsung.damage(schoolWorld.getDamageSources().mobAttack(iphone), 1.0F);
+            samsung.setInvulnerable(true);
+            nextDuelAttackAt += 30L;
+
+            int iphoneHealth = phoneHealthPercent(iphone);
+            int samsungHealth = phoneHealthPercent(samsung);
+            if (iphoneBossBar != null) iphoneBossBar.setPercent(iphoneHealth / 100.0F);
+            if (samsungBossBar != null) samsungBossBar.setPercent(samsungHealth / 100.0F);
             for (UUID id : PARTICIPANTS) {
                 ServerPlayerEntity player = server.getPlayerManager().getPlayer(id);
                 if (player != null) {
                     holdPlayer(player);
-                    sendDuelState(player, true, false, duelHealth, duelHealth, message);
+                    sendDuelState(player, true, false, iphoneHealth, samsungHealth,
+                        "Телефоны обмениваются ударами!");
                 }
             }
         }
-        // Keep every participant on the roof every server tick, not only when
-        // the displayed health integer changes.
+
+        // Keep every participant on the roof every server tick, independently
+        // of the slower attack animation cadence.
         for (UUID id : PARTICIPANTS) {
             ServerPlayerEntity player = server.getPlayerManager().getPlayer(id);
             if (player != null) holdPlayer(player);
         }
-        if (remaining > 0L) return;
+
+        int iphoneHealth = phoneHealthPercent(iphone);
+        int samsungHealth = phoneHealthPercent(samsung);
+        if (iphoneHealth > 0 || samsungHealth > 0) return;
 
         battleActive = false;
         drawPhase = true;
@@ -360,6 +394,73 @@ public final class RoofEventSystem {
             player.sendMessage(Text.literal("НИЧЬЯ!")
                 .formatted(Formatting.GOLD, Formatting.BOLD), false);
         }
+    }
+
+    private static boolean spawnPhoneFighters(MinecraftServer server, ServerWorld world, BlockPos roof) {
+        removePhoneFighters(server);
+        VillagerEntity iphone = EntityType.VILLAGER.create(world);
+        VillagerEntity samsung = EntityType.VILLAGER.create(world);
+        if (iphone == null || samsung == null) {
+            if (iphone != null) iphone.discard();
+            if (samsung != null) samsung.discard();
+            return false;
+        }
+
+        configurePhoneFighter(iphone, "iPhone 17",
+            roof.getX() - 2.5, roof.getY() + 0.2, roof.getZ() + 0.5, 90.0F);
+        configurePhoneFighter(samsung, "Samsung Galaxy S7 Edge Olympic Games Limited Edition",
+            roof.getX() + 2.5, roof.getY() + 0.2, roof.getZ() + 0.5, -90.0F);
+        if (!world.spawnEntity(iphone) || !world.spawnEntity(samsung)) {
+            iphone.discard();
+            samsung.discard();
+            return false;
+        }
+        iphoneFighterId = iphone.getUuid();
+        samsungFighterId = samsung.getUuid();
+        return true;
+    }
+
+    private static void configurePhoneFighter(VillagerEntity fighter, String name,
+                                               double x, double y, double z, float yaw) {
+        fighter.refreshPositionAndAngles(x, y, z, yaw, 0.0F);
+        fighter.setCustomName(Text.literal(name));
+        fighter.setCustomNameVisible(false);
+        fighter.setAiDisabled(true);
+        fighter.setInvulnerable(true);
+        fighter.setSilent(true);
+        fighter.setHealth(20.0F);
+        fighter.setAttacking(false);
+        fighter.setVelocity(Vec3d.ZERO);
+    }
+
+    private static VillagerEntity getPhoneFighter(ServerWorld world, UUID id) {
+        if (world == null || id == null) return null;
+        Entity entity = world.getEntity(id);
+        return entity instanceof VillagerEntity villager ? villager : null;
+    }
+
+    private static int phoneHealthPercent(VillagerEntity fighter) {
+        if (fighter == null || !fighter.isAlive()) return 0;
+        return Math.max(0, Math.min(100, Math.round(fighter.getHealth() * 5.0F)));
+    }
+
+    private static int phoneHealthPercent(MinecraftServer server, boolean iphone) {
+        return phoneHealthPercent(getPhoneFighter(SchoolEventSystem.getSchoolWorld(),
+            iphone ? iphoneFighterId : samsungFighterId));
+    }
+
+    private static void removePhoneFighters(MinecraftServer server) {
+        if (server != null) {
+            for (ServerWorld world : server.getWorlds()) {
+                Entity iphone = iphoneFighterId == null ? null : world.getEntity(iphoneFighterId);
+                Entity samsung = samsungFighterId == null ? null : world.getEntity(samsungFighterId);
+                if (iphone != null) iphone.discard();
+                if (samsung != null) samsung.discard();
+            }
+        }
+        iphoneFighterId = null;
+        samsungFighterId = null;
+        nextDuelAttackAt = 0L;
     }
 
     private static void tickDrawPhase(MinecraftServer server) {
@@ -379,6 +480,7 @@ public final class RoofEventSystem {
         }
         if (server.getTicks() < drawEndsAt) return;
         drawPhase = false;
+        removePhoneFighters(server);
         choicePhase = true;
         for (UUID id : PARTICIPANTS) {
             ServerPlayerEntity player = server.getPlayerManager().getPlayer(id);
@@ -541,7 +643,8 @@ public final class RoofEventSystem {
         }
     }
 
-    private static void reset() {
+    private static void reset(MinecraftServer server) {
+        removePhoneFighters(server);
         PARTICIPANTS.clear();
         CHOICES.clear();
         RETURNS.clear();
@@ -551,7 +654,6 @@ public final class RoofEventSystem {
         battleActive = false;
         drawPhase = false;
         clearBossBars();
-        duelHealth = 100;
         battleEndsAt = 0L;
         drawEndsAt = 0L;
         performanceEndsAt = 0L;
