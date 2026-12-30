@@ -52,7 +52,8 @@ public final class RoofEventSystem {
     private static long battleEndsAt;
     private static long drawEndsAt;
     private static int duelHealth = 100;
-    private static ServerBossBar duelBossBar;
+    private static ServerBossBar iphoneBossBar;
+    private static ServerBossBar samsungBossBar;
     private static long performanceEndsAt;
     private static long nextLineAt;
     private static int lineIndex;
@@ -112,7 +113,10 @@ public final class RoofEventSystem {
                 && (performanceActive || battleActive || drawPhase
                     || (choicePhase && !CHOICES.containsKey(player.getUuid())))) {
             holdPlayer(player);
-            if (battleActive && duelBossBar != null) duelBossBar.addPlayer(player);
+            if (battleActive) {
+                if (iphoneBossBar != null) iphoneBossBar.addPlayer(player);
+                if (samsungBossBar != null) samsungBossBar.addPlayer(player);
+            }
             if (battleActive || drawPhase) sendDuelState(player, battleActive, drawPhase,
                 duelHealth, duelHealth, drawPhase ? "НИЧЬЯ!" : "БИТВА ТЕЛЕФОНОВ");
         }
@@ -124,7 +128,8 @@ public final class RoofEventSystem {
         PARTICIPANTS.remove(id);
         CHOICES.remove(id);
         RETURNS.remove(id);
-        if (duelBossBar != null) duelBossBar.removePlayer(player);
+        if (iphoneBossBar != null) iphoneBossBar.removePlayer(player);
+        if (samsungBossBar != null) samsungBossBar.removePlayer(player);
         // Disconnect callbacks can run while the player is being detached.
         // Never dereference a missing server just to close the shared choice phase.
         if (server != null && choicePhase && CHOICES.keySet().containsAll(PARTICIPANTS)
@@ -280,16 +285,21 @@ public final class RoofEventSystem {
         drawPhase = false;
         duelHealth = 100;
         battleEndsAt = server.getTicks() + 30L * 20L;
-        if (duelBossBar != null) duelBossBar.clearPlayers();
-        duelBossBar = new ServerBossBar(Text.literal("iPhone 17 — Битва телефонов"),
+        clearBossBars();
+        iphoneBossBar = new ServerBossBar(Text.literal("iPhone 17"),
             BossBar.Color.RED, BossBar.Style.PROGRESS);
-        duelBossBar.setPercent(1.0F);
-        duelBossBar.setVisible(true);
+        samsungBossBar = new ServerBossBar(Text.literal("Samsung Galaxy S7 Edge Olympic Games Limited Edition"),
+            BossBar.Color.BLUE, BossBar.Style.PROGRESS);
+        iphoneBossBar.setPercent(1.0F);
+        samsungBossBar.setPercent(1.0F);
+        iphoneBossBar.setVisible(true);
+        samsungBossBar.setVisible(true);
         for (UUID id : PARTICIPANTS) {
             ServerPlayerEntity player = server.getPlayerManager().getPlayer(id);
             if (player == null) continue;
             holdPlayer(player);
-            duelBossBar.addPlayer(player);
+            iphoneBossBar.addPlayer(player);
+            samsungBossBar.addPlayer(player);
             sendDuelState(player, true, false, 100, 100,
                 "Боб: «Даже мой телефон тебя отпинает!»");
             player.sendMessage(Text.literal("Боб: «Даже мой телефон тебя отпинает!»")
@@ -308,7 +318,8 @@ public final class RoofEventSystem {
                 player.getYaw(), player.getPitch()));
             PARTICIPANTS.add(id);
             holdPlayer(player);
-            if (duelBossBar != null) duelBossBar.addPlayer(player);
+            if (iphoneBossBar != null) iphoneBossBar.addPlayer(player);
+            if (samsungBossBar != null) samsungBossBar.addPlayer(player);
             sendDuelState(player, true, false, duelHealth, duelHealth, "БИТВА ТЕЛЕФОНОВ");
         }
         long remaining = Math.max(0L, battleEndsAt - server.getTicks());
@@ -316,7 +327,8 @@ public final class RoofEventSystem {
         nextHealth = Math.max(0, Math.min(100, nextHealth));
         if (nextHealth != duelHealth || remaining == 0L) {
             duelHealth = nextHealth;
-            if (duelBossBar != null) duelBossBar.setPercent(duelHealth / 100.0F);
+            if (iphoneBossBar != null) iphoneBossBar.setPercent(duelHealth / 100.0F);
+            if (samsungBossBar != null) samsungBossBar.setPercent(duelHealth / 100.0F);
             String message = remaining == 0L ? "Оба телефона выдохлись!" :
                 (remaining % 100L < 20L ? "Телефоны обмениваются ударами!" : "БИТВА ТЕЛЕФОНОВ");
             for (UUID id : PARTICIPANTS) {
@@ -338,10 +350,7 @@ public final class RoofEventSystem {
         battleActive = false;
         drawPhase = true;
         drawEndsAt = server.getTicks() + 5L * 20L;
-        if (duelBossBar != null) {
-            duelBossBar.setVisible(false);
-            duelBossBar.clearPlayers();
-        }
+        clearBossBars();
         for (UUID id : PARTICIPANTS) {
             ServerPlayerEntity player = server.getPlayerManager().getPlayer(id);
             if (player == null) continue;
@@ -503,6 +512,19 @@ public final class RoofEventSystem {
         RETURNS.clear();
     }
 
+    private static void clearBossBars() {
+        if (iphoneBossBar != null) {
+            iphoneBossBar.setVisible(false);
+            iphoneBossBar.clearPlayers();
+            iphoneBossBar = null;
+        }
+        if (samsungBossBar != null) {
+            samsungBossBar.setVisible(false);
+            samsungBossBar.clearPlayers();
+            samsungBossBar = null;
+        }
+    }
+
     private static void reset() {
         PARTICIPANTS.clear();
         CHOICES.clear();
@@ -512,7 +534,7 @@ public final class RoofEventSystem {
         choicePhase = false;
         battleActive = false;
         drawPhase = false;
-        if (duelBossBar != null) { duelBossBar.setVisible(false); duelBossBar.clearPlayers(); duelBossBar = null; }
+        clearBossBars();
         duelHealth = 100;
         battleEndsAt = 0L;
         drawEndsAt = 0L;
