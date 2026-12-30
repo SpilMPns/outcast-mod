@@ -19,6 +19,7 @@ public final class SchoolLocationState extends PersistentState {
     private int x;
     private int y;
     private int z;
+    private boolean lessonCompleted;
 
     public static SchoolLocationState get(MinecraftServer server) {
         return server.getOverworld().getPersistentStateManager().getOrCreate(TYPE, STATE_ID);
@@ -37,6 +38,17 @@ public final class SchoolLocationState extends PersistentState {
         markDirty();
     }
 
+    public boolean isLessonCompleted() {
+        return lessonCompleted;
+    }
+
+    public void setLessonCompleted() {
+        if (!lessonCompleted) {
+            lessonCompleted = true;
+            markDirty();
+        }
+    }
+
     private static SchoolLocationState fromNbt(NbtCompound nbt,
             RegistryWrapper.WrapperLookup registries) {
         SchoolLocationState state = new SchoolLocationState();
@@ -45,6 +57,7 @@ public final class SchoolLocationState extends PersistentState {
         state.x = nbt.getInt("x");
         state.y = nbt.getInt("y");
         state.z = nbt.getInt("z");
+        state.lessonCompleted = nbt.getBoolean("lessonCompleted");
         return state;
     }
 
@@ -55,6 +68,7 @@ public final class SchoolLocationState extends PersistentState {
         nbt.putInt("x", x);
         nbt.putInt("y", y);
         nbt.putInt("z", z);
+        nbt.putBoolean("lessonCompleted", lessonCompleted);
         return nbt;
     }
 
