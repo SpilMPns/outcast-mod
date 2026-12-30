@@ -1255,6 +1255,9 @@ public final class OutcastMod implements ModInitializer {
     }
 
     private static boolean isMobAvailableTo(ServerPlayerEntity player, MobEntity mob) {
+        // School characters have dedicated schedules and must never be borrowed
+        // as generic OUTCAST bullies or frozen as session bystanders.
+        if (mob instanceof SchoolNpcEntity) return false;
         UUID owner = MOB_SESSION_OWNERS.get(mob.getUuid());
         if (owner == null) return true;
         if (!SESSIONS.containsKey(owner)) {
