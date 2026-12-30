@@ -258,7 +258,7 @@ required_entries=(
   "assets/outcast/textures/item/bully_phone.png"
   "com/spilmpns/outcast/client/mixin/BipedCurlPoseMixin.class"
   "com/spilmpns/outcast/client/mixin/PlayerCurlPoseMixin.class"
-  "com/spilmpns/outcast/mixin/PlayerCurlDimensionsMixin.class",
+  "com/spilmpns/outcast/mixin/PlayerCurlDimensionsMixin.class"
   "com/spilmpns/outcast/mixin/RoofChoicePhonePickupMixin.class"
   "com/spilmpns/outcast/client/mixin/PlayerCurlDimensionsClientMixin.class"
 )
