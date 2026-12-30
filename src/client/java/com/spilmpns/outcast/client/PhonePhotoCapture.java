@@ -84,7 +84,9 @@ public final class PhonePhotoCapture {
 
     private static void beginCaptureWhenReady(MinecraftClient client) {
         if (client.player == null || client.world == null) {
+            cancelCapture();
             requestedObserverEntityId = -1;
+            requestWaitTicks = 0;
             return;
         }
         if (cameraToRestore != null || requestedObserverEntityId < 0 || client.getCameraEntity() != client.player) return;
@@ -156,22 +158,37 @@ public final class PhonePhotoCapture {
         } catch (Exception exception) {
             System.err.println("[OUTCAST] Could not capture mob POV photo: " + exception.getMessage());
         } finally {
-            if (observerBeingAimed != null) {
-                observerBeingAimed.setYaw(oldYaw);
-                observerBeingAimed.setPitch(oldPitch);
-                observerBeingAimed.prevYaw = oldPrevYaw;
-                observerBeingAimed.prevPitch = oldPrevPitch;
-                observerBeingAimed.setHeadYaw(oldHeadYaw);
-                observerBeingAimed.prevHeadYaw = oldHeadYaw;
-                observerBeingAimed.bodyYaw = oldBodyYaw;
-                observerBeingAimed.prevBodyYaw = oldBodyYaw;
-            }
-            if (client.player != null && cameraToRestore != null) client.setCameraEntity(cameraToRestore);
-            if (perspectiveToRestore != null) client.options.setPerspective(perspectiveToRestore);
-            perspectiveToRestore = null;
-            cameraToRestore = null;
-            observerBeingAimed = null;
+            cancelCapture();
         }
+    }
+
+    /**
+     * Restores all temporary camera and observer state, including when a world is
+     * unloaded before the render callback gets a chance to finish the screenshot.
+     */
+    public static void cancelCapture() {
+        MinecraftClient client = MinecraftClient.getInstance();
+        if (observerBeingAimed != null) {
+            observerBeingAimed.setYaw(oldYaw);
+            observerBeingAimed.setPitch(oldPitch);
+            observerBeingAimed.prevYaw = oldPrevYaw;
+            observerBeingAimed.prevPitch = oldPrevPitch;
+            observerBeingAimed.setHeadYaw(oldHeadYaw);
+            observerBeingAimed.prevHeadYaw = oldHeadYaw;
+            observerBeingAimed.bodyYaw = oldBodyYaw;
+            observerBeingAimed.prevBodyYaw = oldBodyYaw;
+        }
+        if (client.player != null && cameraToRestore != null) {
+            client.setCameraEntity(cameraToRestore);
+        }
+        if (perspectiveToRestore != null) {
+            client.options.setPerspective(perspectiveToRestore);
+        }
+        requestedObserverEntityId = -1;
+        requestWaitTicks = 0;
+        perspectiveToRestore = null;
+        cameraToRestore = null;
+        observerBeingAimed = null;
     }
 
     public static boolean isCaptureInProgress() {
