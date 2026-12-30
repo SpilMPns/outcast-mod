@@ -139,9 +139,14 @@ public final class RoofEventSystem {
     public static void onLeave(ServerPlayerEntity player) {
         UUID id = player.getUuid();
         MinecraftServer server = player.getServer();
-        PARTICIPANTS.remove(id);
-        CHOICES.remove(id);
-        RETURNS.remove(id);
+        // Keep a disconnected participant and their exact phone snapshot during
+        // transformation/choice so reconnecting players receive the same global
+        // outcome and their original personal phone data.
+        if (!phoneTransformationStarted && !choicePhase) {
+            PARTICIPANTS.remove(id);
+            CHOICES.remove(id);
+            RETURNS.remove(id);
+        }
         if (iphoneBossBar != null) iphoneBossBar.removePlayer(player);
         if (samsungBossBar != null) samsungBossBar.removePlayer(player);
         // Disconnect callbacks can run while the player is being detached.
@@ -589,7 +594,8 @@ public final class RoofEventSystem {
             RETURNS.putIfAbsent(id, new ReturnPoint(player.getServerWorld(), player.getPos(),
                 player.getYaw(), player.getPitch()));
             PARTICIPANTS.add(id);
-            if (phoneTransformationStarted) removePersonalPhone(player);
+            if (choiceLeaderId == null) choiceLeaderId = id;
+            if (phoneTransformationStarted) PERSONAL_PHONES.put(id, removePersonalPhone(player));
             holdPlayer(player);
             boolean isLeader = id.equals(choiceLeaderId);
             ServerPlayNetworking.send(player, new BobInvitePayload(true, isLeader,
