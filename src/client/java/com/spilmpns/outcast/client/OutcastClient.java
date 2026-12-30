@@ -130,6 +130,9 @@ public final class OutcastClient implements ClientModInitializer {
                 bobNotificationTicks = 0;
                 shameEventActive = false;
                 shameEventTitle = "";
+                // Per-player visual states must not leak into another server/world.
+                urineEffects.clear();
+                mobAnimationPoses.clear();
                 return;
             }
 
@@ -282,6 +285,8 @@ public final class OutcastClient implements ClientModInitializer {
                 bobInviteAvailable = false;
                 bobChoicePhase = false;
                 bobMessage = "";
+                urineEffects.clear();
+                mobAnimationPoses.clear();
                 return;
             }
             if (client.player.isDead()) {
