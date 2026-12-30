@@ -74,37 +74,64 @@ public final class NpcHumanoidAvatars {
         float bodyHeight = name.equals("Дядька") ? 13.0F : name.equals("Учительница Елена") ? 12.0F : 11.0F;
         cube(head, "head", 0, 0, -headWidth / 2, -8, -4, headWidth, headHeight, 8);
         if (name.equals("Дядька")) {
-            // The cloak has a wider silhouette than a shirt and hangs below the waist.
-            cube(body, "cloak", 0, 38, -5, 0, -3, 10, 15, 6);
-            cube(rightArm, "cloak_sleeve_r", 0, 38, -4.5F, -2, -2.5F, 5, 12, 5);
-            cube(leftArm, "cloak_sleeve_l", 0, 38, -0.5F, -2, -2.5F, 5, 12, 5);
-        } else {
-            cube(body, "body", 0, 38, -4, 0, -2, 8, bodyHeight, 4);
-            cube(rightArm, "right_arm", 44, 22, -4, -2, -2, 4, 11, 4);
-            cube(leftArm, "left_arm", 52, 22, -4, -2, -2, 4, 11, 4);
-        }
-        cube(rightLeg, "right_leg", 0, 22, -2, 0, -2, 4, 12, 4);
-        cube(leftLeg, "left_leg", 4, 22, -2, 0, -2, 4, 12, 4);
-
-        if (name.equals("Дядька")) {
             // Wide brim and tall crown are part of the actual head geometry.
             cube(head, "hat_brim", 0, 38, -5, -9, -4, 10, 1, 8);
             cube(head, "hat_crown", 0, 38, -3.5F, -13, -3, 7, 4, 6);
             cube(head, "glasses_left", 0, 38, -3.5F, -5, -4.25F, 3, 2, 0.5F);
             cube(head, "glasses_right", 0, 38, 0.5F, -5, -4.25F, 3, 2, 0.5F);
         } else if (name.equals("Задира Боб")) {
-            cube(head, "hair_top", 32, 0, -4.5F, -9, -3.5F, 9, 2, 7);
-            cube(head, "hair_back", 32, 0, -4.5F, -7, 3.5F, 9, 4, 1);
+            cube(head, "bob_hair_top", 32, 0, -4.5F, -9, -3.5F, 9, 2, 7);
+            cube(head, "bob_hair_back", 32, 0, -4.5F, -7, 3.5F, 9, 4, 1);
+            cube(head, "bob_fringe", 32, 0, -3.5F, -7, -4.1F, 7, 2, 1);
         } else if (name.equals("Учительница Елена")) {
-            cube(head, "hair_bun", 32, 0, -1.5F, -10, 2.5F, 3, 3, 3);
-            cube(head, "hair_side", 32, 0, -4.5F, -7, -3.5F, 1, 6, 7);
-        } else if (name.equals("Анна Волкова") || name.equals("София Белова")
-                || name.equals("Ева Миронова") || name.equals("Мария Лебедева")
-                || name.equals("Алиса Павлова") || name.equals("Вера Смирнова")) {
-            cube(head, "hair_left", 32, 0, -4.5F, -7, -3.5F, 1, 7, 7);
-            cube(head, "hair_right", 32, 0, 3.5F, -7, -3.5F, 1, 7, 7);
+            cube(head, "elena_bun", 32, 0, -1.5F, -10, 2.5F, 3, 3, 3);
+            cube(head, "elena_side_hair", 32, 0, -4.5F, -7, -3.5F, 1, 6, 7);
+            cube(head, "elena_fringe", 32, 0, -3.5F, -8, -4.1F, 7, 2, 1);
+        } else if (name.equals("Анна Волкова")) {
+            cube(head, "anna_ponytail", 32, 0, -1.5F, -5, 3.5F, 3, 5, 3);
+            cube(head, "anna_fringe", 32, 0, -4.5F, -8, -4.1F, 9, 2, 1);
+            cube(head, "anna_side_lock", 32, 0, 3.5F, -6, -3.5F, 1, 5, 7);
+        } else if (name.equals("София Белова")) {
+            cube(head, "sofia_bob_top", 32, 0, -4.5F, -9, -3.5F, 9, 2, 7);
+            cube(head, "sofia_left_bob", 32, 0, -4.5F, -7, -3.5F, 1, 7, 7);
+            cube(head, "sofia_right_bob", 32, 0, 3.5F, -7, -3.5F, 1, 7, 7);
+        } else if (name.equals("Ева Миронова")) {
+            cube(head, "eva_long_hair", 32, 0, -4.5F, -7, 2.5F, 9, 8, 2);
+            cube(head, "eva_left_lock", 32, 0, -4.5F, -6, -3.5F, 1, 7, 7);
+            cube(head, "eva_right_lock", 32, 0, 3.5F, -6, -3.5F, 1, 7, 7);
+        } else if (name.equals("Мария Лебедева")) {
+            cube(head, "maria_top", 32, 0, -4.5F, -9, -3.5F, 9, 2, 7);
+            cube(head, "maria_braid", 32, 0, 3.5F, -5, 2.5F, 2, 8, 2);
+            cube(head, "maria_left_lock", 32, 0, -4.5F, -6, -3.5F, 1, 6, 7);
+        } else if (name.equals("Алиса Павлова")) {
+            cube(head, "alisa_top", 32, 0, -4.5F, -9, -3.5F, 9, 2, 7);
+            cube(head, "alisa_side_braid", 32, 0, -5.0F, -3, 0.5F, 2, 7, 2);
+            cube(head, "alisa_fringe", 32, 0, -4.5F, -7, -4.1F, 9, 2, 1);
+        } else if (name.equals("Вера Смирнова")) {
+            cube(head, "vera_top", 32, 0, -4.5F, -9, -3.5F, 9, 2, 7);
+            cube(head, "vera_bun_left", 32, 0, -5.0F, -6, 1.5F, 3, 3, 3);
+            cube(head, "vera_bun_right", 32, 0, 2.0F, -6, 1.5F, 3, 3, 3);
+        } else if (name.equals("Максим Орлов")) {
+            cube(head, "maksim_short_hair", 32, 0, -4.5F, -9, -3.5F, 9, 2, 7);
+            cube(head, "maksim_sideburns", 32, 0, -4.5F, -6, -3.5F, 1, 3, 7);
+        } else if (name.equals("Даниил Крылов")) {
+            cube(head, "daniil_spikes", 32, 0, -4.5F, -10, -3.5F, 9, 3, 7);
+            cube(head, "daniil_back", 32, 0, -4.5F, -7, 3.5F, 9, 3, 1);
+        } else if (name.equals("Илья Соколов")) {
+            cube(head, "ilya_swept_hair", 32, 0, -4.5F, -9, -3.5F, 9, 2, 7);
+            cube(head, "ilya_fringe", 32, 0, -4.5F, -7, -4.1F, 5, 2, 1);
+        } else if (name.equals("Артём Фомин")) {
+            cube(head, "artem_curl_top", 32, 0, -4.5F, -9, -3.5F, 9, 2, 7);
+            cube(head, "artem_curl_front", 32, 0, -2.5F, -8, -4.2F, 5, 2, 1);
+            cube(head, "artem_back", 32, 0, -4.5F, -7, 3.5F, 9, 3, 1);
+        } else if (name.equals("Кирилл Егоров")) {
+            cube(head, "kirill_quiff", 32, 0, -4.5F, -10, -3.5F, 9, 3, 7);
+            cube(head, "kirill_back", 32, 0, -4.5F, -7, 3.5F, 9, 3, 1);
+        } else if (name.equals("Никита Жуков")) {
+            cube(head, "nikita_top", 32, 0, -4.5F, -9, -3.5F, 9, 2, 7);
+            cube(head, "nikita_fringe", 32, 0, -4.5F, -7, -4.1F, 9, 3, 1);
         } else {
-            cube(head, "hair_top", 0, 0, -4.5F, -9, -3.5F, 9, 2, 7);
+            cube(head, "default_hair", 32, 0, -4.5F, -9, -3.5F, 9, 2, 7);
         }
 
         root.addChild("hat", ModelPartBuilder.create(), ModelTransform.NONE);
