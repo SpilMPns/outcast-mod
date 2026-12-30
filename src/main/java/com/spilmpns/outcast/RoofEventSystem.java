@@ -284,7 +284,8 @@ public final class RoofEventSystem {
     /**
      * Starts a server-timed duel after Bob's speech. Health is authoritative on
      * the server and mirrored to every participant; both phones reach zero
-     * together so the required result is a draw, never a client-side guess.
+     * from the server and mirrored to every participant. The match ends in
+     * a draw when either actor is defeated or unexpectedly disappears.
      */
     private static void startPhoneBattle(MinecraftServer server) {
         performanceActive = false;
@@ -514,6 +515,7 @@ public final class RoofEventSystem {
             RETURNS.putIfAbsent(id, new ReturnPoint(player.getServerWorld(), player.getPos(),
                 player.getYaw(), player.getPitch()));
             PARTICIPANTS.add(id);
+            holdPlayer(player);
             ServerPlayNetworking.send(player, new BobInvitePayload(true, true,
                 "Боб закончил разговор. Выбери iPhone 17 или свой Samsung Galaxy S7 Edge Olympic Games Limited Edition."));
             player.sendMessage(Text.literal("Открой телефон и сделай выбор.")
