@@ -100,7 +100,7 @@ public final class OutcastMod implements ModInitializer {
 
     @Override
     public void onInitialize() {
-        LOGGER.info("OUTCAST 0.9.0 initializing");
+        LOGGER.info("OUTCAST 0.10.0 initializing");
         ModItems.initialize();
         PayloadTypeRegistry.playC2S().register(CurlPayload.ID, CurlPayload.CODEC);
         PayloadTypeRegistry.playS2C().register(HarassmentStatePayload.ID, HarassmentStatePayload.CODEC);
