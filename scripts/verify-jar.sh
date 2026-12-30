@@ -33,6 +33,11 @@ grep -Fq 'private static void removePersonalPhone(ServerPlayerEntity player)' sr
   echo "Personal phone removal helper is missing" >&2
   exit 1
 }
+grep -Fq 'player.setStackInHand(Hand.MAIN_HAND, new net.minecraft.item.ItemStack(ModItems.PHONE));' \
+  src/main/java/com/spilmpns/outcast/RoofEventSystem.java || {
+  echo "A participant's personal Samsung is not restored after their individual choice" >&2
+  exit 1
+}
 grep -Fq 'configurePhoneFighter(samsung,' src/main/java/com/spilmpns/outcast/RoofEventSystem.java || {
   echo "The shared Samsung fighter is not configured" >&2
   exit 1
