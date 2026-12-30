@@ -432,11 +432,26 @@ public final class RoofEventSystem {
                 new ItemStack(ModItems.PHONE)));
         }
         player.getInventory().markDirty();
+        List<WorldPhoneSnapshotState.Snapshot> durable = new ArrayList<>();
+        for (PhoneSlotSnapshot snapshot : saved) {
+            durable.add(new WorldPhoneSnapshotState.Snapshot(snapshot.slot(), snapshot.stack()));
+        }
+        WorldPhoneSnapshotState.get(player.getServer().getOverworld()).save(player.getUuid(), durable);
         return saved;
     }
 
     private static void restorePersonalPhone(ServerPlayerEntity player) {
         List<PhoneSlotSnapshot> saved = PERSONAL_PHONES.get(player.getUuid());
+        if (saved == null || saved.isEmpty()) {
+            List<WorldPhoneSnapshotState.Snapshot> durable =
+                WorldPhoneSnapshotState.get(player.getServer().getOverworld()).get(player.getUuid());
+            if (!durable.isEmpty()) {
+                saved = new ArrayList<>();
+                for (WorldPhoneSnapshotState.Snapshot snapshot : durable) {
+                    saved.add(new PhoneSlotSnapshot(snapshot.slot(), snapshot.stack()));
+                }
+            }
+        }
         if (saved == null || saved.isEmpty()) {
             boolean alreadyHasPhone = false;
             for (int slot = 0; slot < player.getInventory().size(); slot++) {
@@ -460,6 +475,8 @@ public final class RoofEventSystem {
             }
         }
         player.getInventory().markDirty();
+        PERSONAL_PHONES.remove(player.getUuid());
+        WorldPhoneSnapshotState.get(player.getServer().getOverworld()).remove(player.getUuid());
     }
 
     private static void giveIPhone(ServerPlayerEntity player) {
@@ -839,6 +856,7 @@ public final class RoofEventSystem {
             participant.addCommandTag("outcast_vanilla_choice");
             participant.getCommandTags().remove("outcast_samsung_choice");
             giveIPhone(participant);
+            WorldPhoneSnapshotState.get(participant.getServer().getOverworld()).remove(participant.getUuid());
             OutcastMod.applyVanillaChoice(participant);
         } else {
             participant.addCommandTag("outcast_samsung_choice");
