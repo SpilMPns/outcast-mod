@@ -407,9 +407,9 @@ public final class RoofEventSystem {
         }
 
         configurePhoneFighter(iphone, "iPhone 17",
-            roof.getX() - 2.5, roof.getY() + 0.2, roof.getZ() + 0.5, 90.0F);
+            roof.getX() - 0.8, roof.getY() + 0.2, roof.getZ() + 0.5, -90.0F);
         configurePhoneFighter(samsung, "Samsung Galaxy S7 Edge Olympic Games Limited Edition",
-            roof.getX() + 2.5, roof.getY() + 0.2, roof.getZ() + 0.5, -90.0F);
+            roof.getX() + 0.8, roof.getY() + 0.2, roof.getZ() + 0.5, 90.0F);
         if (!world.spawnEntity(iphone) || !world.spawnEntity(samsung)) {
             iphone.discard();
             samsung.discard();
