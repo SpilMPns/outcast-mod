@@ -122,6 +122,13 @@ public final class OutcastClient implements ClientModInitializer {
                     PhoneHistory.clear();
                     PhonePhotoCapture.clearPhotos();
                 }
+                // Do not leak Bob's app/choice state from one world or server into another.
+                bobInviteAvailable = false;
+                bobChoicePhase = false;
+                bobMessage = "";
+                bobNotificationTicks = 0;
+                shameEventActive = false;
+                shameEventTitle = "";
                 return;
             }
 
