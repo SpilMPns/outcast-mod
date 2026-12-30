@@ -145,8 +145,9 @@ public final class SchoolEventSystem {
 
     private static void bringPlayerIntoActiveLesson(ServerPlayerEntity player) {
         if (!lessonActive || hiddenClass == null || player.isCreative() || player.isSpectator()
-                || RoofEventSystem.isVanillaPlayer(player) || RoofEventSystem.isLockedOnRoof(player)
-                || ShameEventSystem.isActiveFor(player) || !player.isAlive()) return;
+                || RoofEventSystem.isVanillaPlayer(player) || RoofEventSystem.isSamsungPlayer(player)
+                || RoofEventSystem.isEventParticipant(player) || ShameEventSystem.isActiveFor(player)
+                || !player.isAlive()) return;
         RETURNS.putIfAbsent(player.getUuid(), new ReturnPoint(player.getServerWorld(), player.getPos(),
             player.getYaw(), player.getPitch()));
         PARTICIPANTS.add(player.getUuid());
@@ -243,7 +244,8 @@ public final class SchoolEventSystem {
     private static boolean playerFoundHiddenClass(MinecraftServer server) {
         if (hiddenClass == null || schoolWorld == null) return false;
         for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList()) {
-            if (player.getServerWorld() == schoolWorld
+            if (!RoofEventSystem.isVanillaPlayer(player) && !RoofEventSystem.isSamsungPlayer(player)
+                    && player.getServerWorld() == schoolWorld
                     && player.getBlockPos().isWithinDistance(hiddenClass, 3.5)) return true;
         }
         return false;
@@ -258,8 +260,8 @@ public final class SchoolEventSystem {
         lessonLineIndex = 0;
         nextLessonLineAt = now;
         for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList()) {
-            if (RoofEventSystem.isVanillaPlayer(player) || RoofEventSystem.isLockedOnRoof(player)
-                    || ShameEventSystem.isActiveFor(player)) continue;
+            if (RoofEventSystem.isVanillaPlayer(player) || RoofEventSystem.isSamsungPlayer(player)
+                    || RoofEventSystem.isEventParticipant(player) || ShameEventSystem.isActiveFor(player)) continue;
             ServerPlayNetworking.send(player, new ShameEventPayload(true,
                 "УРОК: КАК НЕ СТАТЬ ЧАСТЬЮ ТРАВЛИ", (int) LESSON_LENGTH));
             player.playSound(SoundEvents.BLOCK_BELL_USE, 1.0F, 1.0F);
