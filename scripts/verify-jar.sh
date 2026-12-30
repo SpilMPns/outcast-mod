@@ -212,6 +212,35 @@ with zipfile.ZipFile(jar_path) as jar:
     if refmap and refmap not in names:
         raise SystemExit(f"Client mixin config references missing refmap {refmap}")
 
+    # Verify all 15 named school skins and reject empty humanoid body parts.
+    import re
+    skin_source = open(
+        "src/client/java/com/spilmpns/outcast/client/NpcSkinTextures.java",
+        encoding="utf-8"
+    ).read()
+    model_source = open(
+        "src/client/java/com/spilmpns/outcast/client/NpcHumanoidAvatars.java",
+        encoding="utf-8"
+    ).read()
+    school_entries = re.findall(
+        r'Map\\.entry\\("([^"]+)", "([^"]+)"\\)', skin_source
+    )
+    if len(school_entries) != 15:
+        raise SystemExit(f"Expected 15 named school NPC skins, found {len(school_entries)}")
+    for character, texture_name in school_entries:
+        texture = f"assets/outcast/textures/entity/npc/{texture_name}.png"
+        if texture not in names:
+            raise SystemExit(f"Missing packaged skin for {character}: {texture}")
+        if jar.read(texture)[:8] != b"\\x89PNG\\r\\n\\x1a\\n":
+            raise SystemExit(f"Invalid school NPC PNG: {texture}")
+
+    for part in ("cube(body,", "cube(rightArm,", "cube(leftArm,",
+                 "cube(rightLeg,", "cube(leftLeg,"):
+        if part not in model_source:
+            raise SystemExit(f"School humanoid model is missing geometry for {part}")
+    if "uncle_cloak_body" not in model_source:
+        raise SystemExit("Uncle's cloak body geometry is missing")
+
     import struct
     for texture in (
         "assets/outcast/textures/entity/phone_iphone.png",
