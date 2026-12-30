@@ -74,8 +74,8 @@ public final class PhoneScreen extends Screen {
             int bw=(w-34)/2, by=y+h-69;
             rounded(c,x+12,by,bw,40,8,0xFF315C86);
             rounded(c,x+22+bw,by,bw,40,8,0xFF34414E);
-            c.drawCenteredTextWithShadow(textRenderer,Text.literal("iPhone"),x+12+bw/2,by+15,0xFFFFFFFF);
-            c.drawCenteredTextWithShadow(textRenderer,Text.literal("Samsung"),x+22+bw+bw/2,by+15,0xFFFFFFFF);
+            c.drawCenteredTextWithShadow(textRenderer,Text.literal("iPhone 17"),x+12+bw/2,by+15,0xFFFFFFFF);
+            c.drawCenteredTextWithShadow(textRenderer,Text.literal("Galaxy S7 Edge"),x+22+bw+bw/2,by+15,0xFFFFFFFF);
         } else {
             c.drawText(textRenderer,"Встретимся на крыше школы.",x+14,y+h-52,ACCENT,false);
         }
