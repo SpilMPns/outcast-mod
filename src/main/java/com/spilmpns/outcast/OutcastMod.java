@@ -174,9 +174,15 @@ public final class OutcastMod implements ModInitializer {
             if (!world.isClient() && world instanceof ServerWorld plazaWorld
                     && player instanceof ServerPlayerEntity serverPlayer
                     && ShameEventSystem.blocksNonParticipantInteraction(serverPlayer, plazaWorld, hitResult.getBlockPos())) return ActionResult.FAIL;
-            if (!world.isClient() && world instanceof ServerWorld schoolWorld
-                    && SchoolEventSystem.isProtected(schoolWorld, hitResult.getBlockPos())
-                    && !(world.getBlockState(hitResult.getBlockPos()).getBlock() instanceof net.minecraft.block.DoorBlock)) return ActionResult.FAIL;
+            if (!world.isClient() && world instanceof ServerWorld schoolWorld) {
+                BlockPos clickedPos = hitResult.getBlockPos();
+                boolean clickedSchoolBlock = SchoolEventSystem.isProtected(schoolWorld, clickedPos)
+                    && !(world.getBlockState(clickedPos).getBlock() instanceof net.minecraft.block.DoorBlock);
+                boolean placingIntoSchool = player.getStackInHand(hand).getItem()
+                    instanceof net.minecraft.item.BlockItem
+                    && SchoolEventSystem.isProtected(schoolWorld, clickedPos.offset(hitResult.getSide()));
+                if (clickedSchoolBlock || placingIntoSchool) return ActionResult.FAIL;
+            }
             if (player instanceof ServerPlayerEntity chosen && RoofEventSystem.isVanillaPlayer(chosen)) return ActionResult.PASS;
             if (player.isCreative() || player.isSpectator()) return ActionResult.PASS;
             if (!world.isClient() && player instanceof ServerPlayerEntity roofPlayer
