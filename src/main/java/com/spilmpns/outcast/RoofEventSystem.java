@@ -74,8 +74,7 @@ public final class RoofEventSystem {
         if (roof == null || schoolWorld == null) return;
         for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList()) {
             if (!player.getCommandTags().contains(CHOICE_TAG)
-                    && player.getServerWorld() == schoolWorld
-                    && player.getBlockPos().isWithinDistance(roof, 7.0)) {
+                    && SchoolEventSystem.isOnRoof(schoolWorld, player.getBlockPos())) {
                 beginPerformance(server, schoolWorld, roof);
                 return;
             }
