@@ -723,8 +723,8 @@ public final class RoofEventSystem {
                             "Samsung Galaxy S7 Edge Olympic Games Limited Edition")))) {
             fighter.discard();
         }
-        iphoneFighterId = -1;
-        samsungFighterId = -1;
+        iphoneFighterId = null;
+        samsungFighterId = null;
     }
 
     private static void removePhoneFighters(MinecraftServer server) {
