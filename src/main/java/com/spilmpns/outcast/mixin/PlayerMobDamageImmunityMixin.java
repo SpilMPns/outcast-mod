@@ -1,9 +1,11 @@
 package com.spilmpns.outcast.mixin;
 
+import com.spilmpns.outcast.RoofEventSystem;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.damage.DamageSource;
 import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.entity.projectile.ProjectileEntity;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -23,11 +25,19 @@ public abstract class PlayerMobDamageImmunityMixin {
             return;
         }
 
-        boolean directPlayerHit = source.getAttacker() instanceof PlayerEntity;
-        boolean playerProjectileHit = source.getSource() instanceof ProjectileEntity projectile
-                && projectile.getOwner() instanceof PlayerEntity;
+        PlayerEntity directAttacker = source.getAttacker() instanceof PlayerEntity player
+            ? player : null;
+        PlayerEntity projectileOwner = source.getSource() instanceof ProjectileEntity projectile
+            && projectile.getOwner() instanceof PlayerEntity player ? player : null;
 
-        if (directPlayerHit || playerProjectileHit) {
+        // Once a player chooses the iPhone outcome, ordinary mob combat returns
+        // to vanilla. Creative/spectator players are also never restricted.
+        if (directAttacker instanceof ServerPlayerEntity player
+                && (player.isCreative() || player.isSpectator() || RoofEventSystem.isVanillaPlayer(player))) return;
+        if (projectileOwner instanceof ServerPlayerEntity player
+                && (player.isCreative() || player.isSpectator() || RoofEventSystem.isVanillaPlayer(player))) return;
+
+        if (directAttacker != null || projectileOwner != null) {
             // Cancel health subtraction for this hit. Vanilla hurt status is sent
             // explicitly so the mob still flashes red and plays its hurt feedback.
             float healthBeforeHit = mob.getHealth();
