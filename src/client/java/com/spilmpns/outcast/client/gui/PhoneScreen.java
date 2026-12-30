@@ -68,8 +68,10 @@ public final class PhoneScreen extends Screen {
     private void renderBob(DrawContext c,int x,int y,int w,int h) {
         c.drawText(textRenderer,"‹",x+11,y+36,ACCENT,false);
         c.drawText(textRenderer,"СООБЩЕНИЕ ОТ БОБА",x+30,y+39,0xFFFFFFFF,false);
-        rounded(c,x+12,y+60,w-24,Math.max(82,h-145),9,CARD);
-        drawWrapped(c,OutcastClient.getBobMessage(),x+22,y+72,w-44,12,0xFFE9EDF2,9);
+        int messageHeight = Math.max(72, h - 145);
+        rounded(c,x+12,y+60,w-24,messageHeight,9,CARD);
+        int messageLines = Math.max(1, (messageHeight - 22) / 12);
+        drawWrapped(c,OutcastClient.getBobMessage(),x+22,y+72,w-44,12,0xFFE9EDF2,messageLines);
         if (OutcastClient.isBobChoicePhase()) {
             int bw=(w-34)/2, by=y+h-69;
             rounded(c,x+12,by,bw,40,8,0xFF315C86);
@@ -164,7 +166,11 @@ public final class PhoneScreen extends Screen {
             return true;
         }
         if (OutcastClient.hasBobInvite() && mx>=x+12&&mx<=x+w-12&&my>=y+150&&my<=y+212) { showingBob=true; return true; }
-        if(!showingNews){int tx=x+12,ty=OutcastClient.hasBobInvite()?y+80:y+(h-88)/2+8;if(mx>=tx&&mx<=tx+w-24&&my>=ty&&my<=ty+88){showingNews=true;scrollOffset=0;return true;}}
+        if(!showingNews){
+            int tx=x+12, tw=w-24, th=OutcastClient.hasBobInvite()?62:88;
+            int ty=OutcastClient.hasBobInvite()?y+80:y+(h-88)/2+8;
+            if(mx>=tx&&mx<=tx+tw&&my>=ty&&my<=ty+th){showingNews=true;scrollOffset=0;return true;}
+        }
         else if(mx>=x+7&&mx<=x+27&&my>=y+30&&my<=y+57){showingNews=false;return true;}
         return super.mouseClicked(mx,my,button);
     }
