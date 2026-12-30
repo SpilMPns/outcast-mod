@@ -8,6 +8,7 @@ import net.minecraft.entity.Entity;
 import net.minecraft.entity.ItemEntity;
 import net.minecraft.entity.SpawnGroup;
 import net.minecraft.entity.mob.MobEntity;
+import net.minecraft.entity.projectile.thrown.SnowballEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.util.Hand;
@@ -44,6 +45,7 @@ public final class ShameEventSystem {
     private static final Set<UUID> QUEUED_OR_DONE = new HashSet<>();
     private static final List<UUID> QUEUE = new ArrayList<>();
     private static final Map<UUID, ReturnPoint> RETURN_POINTS = new HashMap<>();
+    private static final Map<UUID, Vec3d> ARENA_LOCK_POSITIONS = new HashMap<>();
     private static final String REPEAT_TAG_PREFIX = "outcast_shame_repeat_at;";
     private static final long SAMSUNG_REPEAT_DELAY = 12_000L;
     private static final Map<UUID, MobSnapshot> MOB_SNAPSHOTS = new HashMap<>();
@@ -403,14 +405,34 @@ public final class ShameEventSystem {
         nextPhotoAt = now + 40L;
         ServerPlayNetworking.send(player, new ShameEventPayload(true,
             "МИРУ ОТВРАТИТЕЛЬНО ВАШЕ ПРИСУТСТВИЕ В НЁМ", (int) DURATION));
-        player.teleport(arenaWorld, arenaCenter.getX() + 0.5, arenaCenter.getY() + 5.0,
-            arenaCenter.getZ() + 0.5, player.getYaw(), player.getPitch());
+        Vec3d lockPos = new Vec3d(arenaCenter.getX() + 0.5, arenaCenter.getY() + 5.0,
+            arenaCenter.getZ() + 0.5);
+        ARENA_LOCK_POSITIONS.put(player.getUuid(), lockPos);
+        player.teleport(arenaWorld, lockPos.x, lockPos.y, lockPos.z, player.getYaw(), player.getPitch());
         player.setVelocity(Vec3d.ZERO);
         player.velocityModified = true;
+        player.fallDistance = 0.0F;
+        buildPlayerStocks(arenaWorld, arenaCenter);
+
         ServerPlayNetworking.send(player, new RecordingStatePayload(true));
         player.sendMessage(Text.literal("Площадь позора открыта. Продлится ровно минуту.")
             .formatted(Formatting.DARK_RED, Formatting.BOLD), false);
+        player.sendMessage(Text.literal("Животных можно смотреть, гладить нельзя.")
+            .formatted(Formatting.GOLD), false);
         gatherMobs(player);
+    }
+
+    private static void buildPlayerStocks(ServerWorld world, BlockPos center) {
+        // Decorative wooden stocks around the player's fixed standing point.
+        BlockPos feet = center.up(5);
+        BlockState fence = Blocks.DARK_OAK_FENCE.getDefaultState();
+        BlockState trapdoor = Blocks.DARK_OAK_TRAPDOOR.getDefaultState()
+            .with(net.minecraft.block.TrapdoorBlock.OPEN, false)
+            .with(net.minecraft.block.TrapdoorBlock.HALF, net.minecraft.block.enums.BlockHalf.BOTTOM);
+        world.setBlockState(feet.add(-1, 0, 0), fence, 3);
+        world.setBlockState(feet.add(1, 0, 0), fence, 3);
+        world.setBlockState(feet.add(0, 0, -1), fence, 3);
+        world.setBlockState(feet.add(0, 1, -1), trapdoor, 3);
     }
 
     private static void gatherMobs(ServerPlayerEntity player) {
@@ -482,8 +504,16 @@ public final class ShameEventSystem {
     }
 
     private static void tickActive(ServerPlayerEntity player, long now) {
-        player.setVelocity(Vec3d.ZERO);
-        player.velocityModified = true;
+        Vec3d lockPos = ARENA_LOCK_POSITIONS.get(player.getUuid());
+        if (lockPos != null) {
+            // Reassert the exact server-side position every tick; velocity-only
+            // locking still permits small client-prediction drift.
+            player.refreshPositionAndAngles(lockPos.x, lockPos.y, lockPos.z,
+                player.getYaw(), player.getPitch());
+            player.setVelocity(Vec3d.ZERO);
+            player.velocityModified = true;
+            player.fallDistance = 0.0F;
+        }
         player.setSprinting(false);
         keepBystandersOut(player);
         for (UUID mobId : BULLIES) {
@@ -520,16 +550,14 @@ public final class ShameEventSystem {
             for (UUID id : BULLIES) {
                 Entity e = arenaWorld.getEntity(id);
                 if (!(e instanceof MobEntity mob) || !mob.isAlive()) continue;
-                Vec3d origin = mob.getPos().add(0, mob.getHeight() * 0.7, 0);
-                Vec3d target = player.getPos().add(0, 0.9, 0);
-                Vec3d velocity = target.subtract(origin).normalize().multiply(0.42);
-                ItemEntity tomato = new ItemEntity(arenaWorld, origin.x, origin.y, origin.z,
-                    new ItemStack(ModItems.TOMATO));
-                tomato.setPickupDelay(40);
-                tomato.setVelocity(velocity);
+                // Use a real thrown projectile (snowball physics), but render
+                // the mod's tomato item instead of a dropped item entity.
+                SnowballEntity tomato = new SnowballEntity(arenaWorld, mob);
+                tomato.setItem(new ItemStack(ModItems.TOMATO));
+                tomato.setVelocity(mob, mob.getPitch(), mob.getYaw(), 0.0F, 1.25F, 0.0F);
                 arenaWorld.spawnEntity(tomato);
-                arenaWorld.spawnParticles(ParticleTypes.SPIT, origin.x, origin.y, origin.z,
-                    3, 0.08, 0.08, 0.08, 0.04);
+                arenaWorld.spawnParticles(ParticleTypes.SPIT, mob.getX(), mob.getY() + mob.getHeight() * 0.7,
+                    mob.getZ(), 3, 0.08, 0.08, 0.08, 0.04);
             }
             nextTomatoAt = now + 18L;
         }
@@ -544,6 +572,7 @@ public final class ShameEventSystem {
         }
         EVENT_MOB_ENTITY_IDS.clear();
         restoreMobs(player.getServer());
+        ARENA_LOCK_POSITIONS.remove(player.getUuid());
         ReturnPoint point = RETURN_POINTS.remove(player.getUuid());
         if (point != null && point.world.getServer() != null) {
             player.teleport(point.world, point.pos.x, point.pos.y, point.pos.z, point.yaw, point.pitch);
