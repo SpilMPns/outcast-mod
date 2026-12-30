@@ -1,5 +1,6 @@
 package com.spilmpns.outcast.mixin;
 
+import com.spilmpns.outcast.RoofEventSystem;
 import net.minecraft.entity.Entity;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.text.Text;
@@ -18,7 +19,8 @@ public abstract class PlayerComfortRestrictionMixin {
     private void outcast$denyRiding(Entity vehicle, boolean force,
             CallbackInfoReturnable<Boolean> cir) {
         if ((Object) this instanceof ServerPlayerEntity player
-                && !player.isCreative() && !player.isSpectator()) {
+                && !player.isCreative() && !player.isSpectator()
+                && !RoofEventSystem.isVanillaPlayer(player)) {
             player.sendMessage(Text.literal(OUTCAST$MESSAGE), true);
             cir.setReturnValue(false);
         }
