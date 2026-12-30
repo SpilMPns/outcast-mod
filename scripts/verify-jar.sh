@@ -33,6 +33,16 @@ grep -Fq 'PhoneDuelModels.createModel' \
     echo "Phone fighter renderer is not connected to its custom model" >&2
     exit 1
   }
+grep -Fq 'iphone.damage(schoolWorld.getDamageSources().mobAttack(samsung), 1.0F)' \
+  src/main/java/com/spilmpns/outcast/RoofEventSystem.java || {
+    echo "iPhone fighter has no server-side melee damage" >&2
+    exit 1
+  }
+grep -Fq 'samsung.damage(schoolWorld.getDamageSources().mobAttack(iphone), 1.0F)' \
+  src/main/java/com/spilmpns/outcast/RoofEventSystem.java || {
+    echo "Samsung fighter has no server-side melee damage" >&2
+    exit 1
+  }
 jar tf "$JAR" > /tmp/outcast-jar-contents.txt
 
 required_entries=(
@@ -96,7 +106,19 @@ with zipfile.ZipFile(jar_path) as jar:
     if refmap and refmap not in names:
         raise SystemExit(f"Client mixin config references missing refmap {refmap}")
 
-print("Mod metadata and client mixin config: valid")
+    import struct
+    for texture in (
+        "assets/outcast/textures/entity/phone_iphone.png",
+        "assets/outcast/textures/entity/phone_samsung.png",
+    ):
+        data = jar.read(texture)
+        if data[:8] != b"\\x89PNG\\r\\n\\x1a\\n":
+            raise SystemExit(f"Invalid PNG signature: {texture}")
+        dimensions = struct.unpack(">II", data[16:24])
+        if dimensions != (64, 64):
+            raise SystemExit(f"Unexpected phone fighter texture dimensions for {texture}: {dimensions}")
+
+print("Mod metadata, mixins, and phone fighter textures: valid")
 PY
 
 javap -v -classpath "$JAR" com.spilmpns.outcast.MobBehaviorSystem > /tmp/outcast-mob-system.txt
