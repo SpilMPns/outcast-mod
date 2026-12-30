@@ -132,6 +132,10 @@ public final class OutcastMod implements ModInitializer {
             }
             if (player.isCreative() || player.isSpectator()) return TypedActionResult.pass(player.getStackInHand(hand));
             if (player instanceof ServerPlayerEntity chosen && RoofEventSystem.isVanillaPlayer(chosen)) return TypedActionResult.pass(player.getStackInHand(hand));
+            if (!world.isClient() && player instanceof ServerPlayerEntity roofPlayer
+                    && RoofEventSystem.isLockedOnRoof(roofPlayer)) {
+                return TypedActionResult.fail(player.getStackInHand(hand));
+            }
             if (!world.isClient() && player instanceof ServerPlayerEntity serverPlayer && (isCurled(serverPlayer) || ShameEventSystem.isActiveFor(serverPlayer) || SchoolEventSystem.isLocked(serverPlayer))) {
                 return TypedActionResult.fail(player.getStackInHand(hand));
             }
@@ -140,6 +144,8 @@ public final class OutcastMod implements ModInitializer {
 
         UseBlockCallback.EVENT.register((player, world, hand, hitResult) -> {
             if (player instanceof ServerPlayerEntity chosen && RoofEventSystem.isVanillaPlayer(chosen)) return ActionResult.PASS;
+            if (!world.isClient() && player instanceof ServerPlayerEntity roofPlayer
+                    && RoofEventSystem.isLockedOnRoof(roofPlayer)) return ActionResult.FAIL;
             if (!world.isClient() && world instanceof ServerWorld plazaWorld
                     && player instanceof ServerPlayerEntity serverPlayer
                     && ShameEventSystem.blocksNonParticipantInteraction(serverPlayer, plazaWorld, hitResult.getBlockPos())) return ActionResult.FAIL;
@@ -163,6 +169,8 @@ public final class OutcastMod implements ModInitializer {
 
         UseEntityCallback.EVENT.register((player, world, hand, entity, hitResult) -> {
             if (player instanceof ServerPlayerEntity chosen && RoofEventSystem.isVanillaPlayer(chosen)) return ActionResult.PASS;
+            if (!world.isClient() && player instanceof ServerPlayerEntity roofPlayer
+                    && RoofEventSystem.isLockedOnRoof(roofPlayer)) return ActionResult.FAIL;
             if (!world.isClient() && world instanceof ServerWorld plazaWorld
                     && player instanceof ServerPlayerEntity serverPlayer
                     && ShameEventSystem.blocksNonParticipantInteraction(serverPlayer, plazaWorld, entity.getBlockPos())) return ActionResult.FAIL;
@@ -190,6 +198,8 @@ public final class OutcastMod implements ModInitializer {
 
         PlayerBlockBreakEvents.BEFORE.register((world, player, pos, state, blockEntity) -> {
             if (player instanceof ServerPlayerEntity chosen && RoofEventSystem.isVanillaPlayer(chosen)) return true;
+            if (!world.isClient() && player instanceof ServerPlayerEntity roofPlayer
+                    && RoofEventSystem.isLockedOnRoof(roofPlayer)) return false;
             if (!world.isClient() && world instanceof ServerWorld plazaWorld
                     && player instanceof ServerPlayerEntity serverPlayer
                     && ShameEventSystem.blocksNonParticipantInteraction(serverPlayer, plazaWorld, pos)) return false;
@@ -222,6 +232,8 @@ public final class OutcastMod implements ModInitializer {
                     && ShameEventSystem.blocksNonParticipantInteraction(serverPlayer, plazaWorld, target.getBlockPos())) return ActionResult.FAIL;
             if (player.isCreative() || player.isSpectator()) return ActionResult.PASS;
             if (player instanceof ServerPlayerEntity chosen && RoofEventSystem.isVanillaPlayer(chosen)) return ActionResult.PASS;
+            if (!world.isClient() && player instanceof ServerPlayerEntity roofPlayer
+                    && RoofEventSystem.isLockedOnRoof(roofPlayer)) return ActionResult.FAIL;
             if (!world.isClient() && world instanceof ServerWorld serverWorld
                     && player instanceof ServerPlayerEntity serverPlayer) {
                 if (isCurled(serverPlayer) || ShameEventSystem.isActiveFor(serverPlayer) || SchoolEventSystem.isLocked(serverPlayer)) return ActionResult.FAIL;
