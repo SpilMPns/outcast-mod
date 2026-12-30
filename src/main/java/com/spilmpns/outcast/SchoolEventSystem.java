@@ -1035,6 +1035,20 @@ public final class SchoolEventSystem {
         return world.isSpaceEmpty(npc, candidate);
     }
 
+    /** Teleports a school NPC only after a collision-free standing tile has been found. */
+    public static boolean teleportNpcSafely(SchoolNpcEntity npc, ServerWorld world,
+                                             Vec3d preferred, float yaw, float pitch) {
+        Vec3d safe = findSafeNpcPosition(npc, world, preferred);
+        if (safe == null) return false;
+        npc.teleport(world, safe.x, safe.y, safe.z, java.util.Set.of(), yaw, pitch);
+        npc.setVelocity(Vec3d.ZERO);
+        npc.velocityModified = true;
+        npc.setTarget(null);
+        npc.setAttacking(false);
+        npc.getNavigation().stop();
+        return true;
+    }
+
     private static Vec3d findSafeNpcPosition(SchoolNpcEntity npc, ServerWorld world, Vec3d preferred) {
         if (npc == null || world == null || preferred == null) return null;
         // Search the preferred tile first, then nearby rings. Include one-block
