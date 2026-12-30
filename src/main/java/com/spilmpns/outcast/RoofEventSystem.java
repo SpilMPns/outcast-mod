@@ -720,10 +720,14 @@ public final class RoofEventSystem {
         BlockPos roof = SchoolEventSystem.getRoofCenter();
         ServerWorld schoolWorld = SchoolEventSystem.getSchoolWorld();
         if (roof == null || schoolWorld == null) return;
+        // Keep spectators on the far side of the roof. The center lane stays
+        // clear so the two phone fighters can approach and collide without
+        // being blocked by the participants' player hitboxes.
+        BlockPos spectatorPoint = roof.add(0, 0, 6);
         if (player.getServerWorld() != schoolWorld
-                || !player.getBlockPos().isWithinDistance(roof, 6.0)) {
-            player.teleport(schoolWorld, roof.getX() + 0.5, roof.getY(), roof.getZ() + 0.5,
-                player.getYaw(), player.getPitch());
+                || !player.getBlockPos().isWithinDistance(spectatorPoint, 4.0)) {
+            player.teleport(schoolWorld, spectatorPoint.getX() + 0.5, spectatorPoint.getY(),
+                spectatorPoint.getZ() + 0.5, player.getYaw(), player.getPitch());
         }
         player.setVelocity(Vec3d.ZERO);
         player.velocityModified = true;
