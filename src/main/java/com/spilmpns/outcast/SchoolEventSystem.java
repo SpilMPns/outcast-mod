@@ -104,6 +104,7 @@ public final class SchoolEventSystem {
         ServerTickEvents.END_SERVER_TICK.register(SchoolEventSystem::tick);
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
             restoreParticipants(server);
+            restoreLessonStudents();
             lessonActive = false;
             lessonStarted = false;
             schoolBuilt = false;
@@ -1112,6 +1113,20 @@ public final class SchoolEventSystem {
             if (!isNpcPositionSafe(villager, schoolWorld, villager.getPos())) {
                 villager.teleport(schoolWorld, safeHome.x, safeHome.y, safeHome.z,
                     java.util.Set.of(), villager.getYaw(), villager.getPitch());
+            }
+            String name = villager.hasCustomName() ? villager.getCustomName().getString() : "";
+            if (!name.equals("Задира Боб") && !name.equals("Учительница Елена")
+                    && !name.equals("Дядька")) {
+                // Students normally use vanilla navigation. A crash during a
+                // lesson may have persisted the temporary AI-disabled state.
+                villager.setAiDisabled(false);
+                int floor = Math.max(0, Math.min(2,
+                    (int)Math.round((villager.getY() - origin.getY() - 1.0) / 6.0)));
+                STUDENT_ROUTES.putIfAbsent(villager.getUuid(), new Vec3d[]{
+                    new Vec3d(origin.getX() - 9.5, origin.getY() + floor * 6 + 1, origin.getZ() - 6.5),
+                    new Vec3d(origin.getX() + 9.5, origin.getY() + floor * 6 + 1, origin.getZ() + 6.5),
+                    new Vec3d(origin.getX(), origin.getY() + floor * 6 + 1, origin.getZ() - 5.5)
+                });
             }
             NPC_HOMES.put(villager.getUuid(),
                 new NpcHome(schoolWorld, safeHome, villager.getYaw(), villager.getPitch()));
