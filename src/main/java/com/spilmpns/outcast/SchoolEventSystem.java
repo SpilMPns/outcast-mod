@@ -10,8 +10,7 @@ import net.minecraft.block.enums.DoubleBlockHalf;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.item.ItemStack;
-import net.minecraft.entity.decoration.DisplayEntity;
-import net.minecraft.entity.decoration.TextDisplayEntity;
+import net.minecraft.entity.decoration.ArmorStandEntity;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
@@ -606,18 +605,22 @@ public final class SchoolEventSystem {
                 w.setBlockState(o.add(doorX, y + 2, doorZ),
                     lowerDoor.with(DoorBlock.HALF, DoubleBlockHalf.UPPER), 3);
 
-                // Fixed wooden plaque above every classroom entrance.
+                // Wooden plaque and readable class number above every classroom door.
                 int classNumber = floor * 4 + java.util.Arrays.asList(rooms).indexOf(room) + 1;
-                TextDisplayEntity classPlaque = EntityType.TEXT_DISPLAY.create(w);
+                for (int dx = -1; dx <= 1; dx++)
+                    w.setBlockState(o.add(doorX + dx, y + 3, doorZ),
+                        Blocks.SPRUCE_PLANKS.getDefaultState(), 3);
+                ArmorStandEntity classPlaque = EntityType.ARMOR_STAND.create(w);
                 if (classPlaque != null) {
-                    classPlaque.setText(Text.literal("КЛАСС " + classNumber)
+                    classPlaque.setInvisible(true);
+                    classPlaque.setNoGravity(true);
+                    classPlaque.setMarker(true);
+                    classPlaque.setInvulnerable(true);
+                    classPlaque.setCustomName(Text.literal("КЛАСС " + classNumber)
                         .formatted(Formatting.WHITE, Formatting.BOLD));
-                    classPlaque.setBackground(0xB52B1B12);
-                    classPlaque.setTextOpacity((byte) 255);
-                    classPlaque.setLineWidth(120);
-                    classPlaque.setBillboardMode(DisplayEntity.BillboardMode.FIXED);
+                    classPlaque.setCustomNameVisible(true);
                     classPlaque.refreshPositionAndAngles(o.getX() + doorX + 0.5,
-                        o.getY() + y + 3.15, o.getZ() + doorZ + 0.5, 0.0F, 0.0F);
+                        o.getY() + y + 3.05, o.getZ() + doorZ + 0.5, 0.0F, 0.0F);
                     w.spawnEntity(classPlaque);
                 }
 
@@ -860,8 +863,9 @@ public final class SchoolEventSystem {
                                 for (net.minecraft.entity.passive.VillagerEntity npc :
                                         oldWorld.getEntitiesByClass(net.minecraft.entity.passive.VillagerEntity.class,
                                             oldCampus, entity -> entity.hasCustomName())) npc.discard();
-                                for (TextDisplayEntity plaque : oldWorld.getEntitiesByClass(TextDisplayEntity.class,
-                                        oldCampus, entity -> true)) plaque.discard();
+                                for (ArmorStandEntity plaque : oldWorld.getEntitiesByClass(ArmorStandEntity.class,
+                                        oldCampus, entity -> entity.hasCustomName()
+                                            && entity.getCustomName().getString().startsWith("КЛАСС "))) plaque.discard();
                                 for (int x = -19; x <= 19; x++) for (int z = -16; z <= 44; z++)
                                     for (int y = oy; y <= oy + 22; y++)
                                         oldWorld.setBlockState(new BlockPos(ox + x, y, oz + z),
