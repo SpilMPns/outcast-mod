@@ -111,7 +111,7 @@ public abstract class MobNpcRendererMixin<T extends LivingEntity, M extends Enti
             }
             if (key.startsWith("outcast:school:")) {
                 // A separate model instance is cached for each named character.
-                return NpcHumanoidAvatars.createModel(NpcHumanoidAvatars.Kind.VILLAGER);
+                return NpcHumanoidAvatars.createSchoolModel(key.substring("outcast:school:".length()));
             }
             PlayerEntityModel<T> imported = DuelCatalogModelLoader.createModel(key);
             return imported != null ? imported
