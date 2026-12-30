@@ -285,7 +285,11 @@ public final class SchoolEventSystem {
     private static boolean playerFoundHiddenClass(MinecraftServer server) {
         if (hiddenClass == null || schoolWorld == null) return false;
         for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList()) {
-            if (!RoofEventSystem.isVanillaPlayer(player) && !RoofEventSystem.isSamsungPlayer(player)
+            // Creative and spectator players may inspect the hidden room without
+            // triggering the story event. Only living survival/adventure players count.
+            if (player.isAlive() && !player.isCreative() && !player.isSpectator()
+                    && !RoofEventSystem.isVanillaPlayer(player) && !RoofEventSystem.isSamsungPlayer(player)
+                    && !RoofEventSystem.isEventParticipant(player) && !ShameEventSystem.isActiveFor(player)
                     && player.getServerWorld() == schoolWorld
                     && player.getBlockPos().isWithinDistance(hiddenClass, 3.5)) return true;
         }
@@ -967,7 +971,36 @@ public final class SchoolEventSystem {
     }
 
     private static void registerNpc(SchoolNpcEntity npc) {
-        NPC_HOMES.put(npc.getUuid(), new NpcHome(schoolWorld, npc.getPos(), npc.getYaw(), npc.getPitch()));
+        Vec3d safeHome = findSafeNpcPosition(npc, schoolWorld, npc.getPos());
+        NPC_HOMES.put(npc.getUuid(), new NpcHome(schoolWorld,
+            safeHome == null ? npc.getPos() : safeHome, npc.getYaw(), npc.getPitch()));
+    }
+
+    /**
+     * Find a nearby collision-free standing position before relocating an NPC.
+     * Generated rooms and player-built blocks can occupy an NPC's original
+     * coordinates, so blindly restoring the exact saved point can trap it.
+     */
+    private static Vec3d findSafeNpcPosition(SchoolNpcEntity npc, ServerWorld world, Vec3d preferred) {
+        if (npc == null || world == null || preferred == null) return null;
+        int[][] offsets = {
+            {0,0,0}, {1,0,0}, {-1,0,0}, {0,0,1}, {0,0,-1},
+            {1,0,1}, {-1,0,1}, {1,0,-1}, {-1,0,-1},
+            {2,0,0}, {-2,0,0}, {0,0,2}, {0,0,-2},
+            {0,1,0}, {1,1,0}, {-1,1,0}, {0,1,1}, {0,1,-1},
+            {0,-1,0}
+        };
+        for (int[] offset : offsets) {
+            double x = preferred.x + offset[0];
+            double y = preferred.y + offset[1];
+            double z = preferred.z + offset[2];
+            BlockPos feet = BlockPos.ofFloored(x, y, z);
+            if (!world.getBlockState(feet.down()).isSolidBlock(world, feet.down())) continue;
+            Box candidate = npc.getBoundingBox().offset(
+                x - npc.getX(), y - npc.getY(), z - npc.getZ());
+            if (world.isSpaceEmpty(npc, candidate)) return new Vec3d(x, y, z);
+        }
+        return null;
     }
 
     private static void registerExistingSchoolNpcs() {
@@ -998,7 +1031,12 @@ public final class SchoolEventSystem {
             }
             if (npc.getWorld() == schoolWorld && isProtected(schoolWorld, npc.getBlockPos())) continue;
             NpcHome home = entry.getValue();
-            npc.teleport(home.world, home.pos.x, home.pos.y, home.pos.z,
+            Vec3d safeHome = findSafeNpcPosition(npc, home.world, home.pos);
+            if (safeHome == null) {
+                OutcastMod.LOGGER.warn("No collision-free return position found for school NPC {}", npc.getName().getString());
+                continue;
+            }
+            npc.teleport(home.world, safeHome.x, safeHome.y, safeHome.z,
                 java.util.Set.of(), home.yaw, home.pitch);
             npc.setVelocity(Vec3d.ZERO);
             npc.velocityModified = true;
