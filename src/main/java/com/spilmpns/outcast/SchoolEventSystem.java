@@ -156,6 +156,8 @@ public final class SchoolEventSystem {
         player.velocityModified = true;
         ServerPlayNetworking.send(player, new ShameEventPayload(true,
             LESSON_TITLE, (int) Math.max(0L, lessonEndsAt - player.getServer().getTicks())));
+        OutcastMod.showVanillaTitle(player, Text.literal(LESSON_TITLE)
+            .formatted(Formatting.GOLD, Formatting.BOLD), 70);
     }
 
     public static ServerWorld getSchoolWorld() { return schoolWorld; }
@@ -303,6 +305,8 @@ public final class SchoolEventSystem {
                     || RoofEventSystem.isEventParticipant(player) || ShameEventSystem.isActiveFor(player)) continue;
             ServerPlayNetworking.send(player, new ShameEventPayload(true,
                 LESSON_TITLE, (int) LESSON_LENGTH));
+            OutcastMod.showVanillaTitle(player, Text.literal(LESSON_TITLE)
+                .formatted(Formatting.GOLD, Formatting.BOLD), 70);
             player.playSound(SoundEvents.BLOCK_BELL_USE, 1.0F, 1.0F);
             if (player.isCreative() || player.isSpectator() || !player.isAlive()) continue;
             RETURNS.put(player.getUuid(), new ReturnPoint(player.getServerWorld(), player.getPos(),
