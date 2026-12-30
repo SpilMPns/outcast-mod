@@ -100,7 +100,7 @@ public final class RoofEventSystem {
             // would make coordinates in the Nether/End look like roof coordinates.
             if (!player.getCommandTags().contains(CHOICE_TAG)
                     && SchoolEventSystem.isOnRoof(player.getServerWorld(), player.getBlockPos())) {
-                beginPerformance(server, schoolWorld, roof);
+                beginPerformance(server, schoolWorld, roof, player);
                 return;
             }
         }
@@ -176,7 +176,8 @@ public final class RoofEventSystem {
             .formatted(Formatting.GOLD), false);
     }
 
-    private static void beginPerformance(MinecraftServer server, ServerWorld world, BlockPos roof) {
+    private static void beginPerformance(MinecraftServer server, ServerWorld world, BlockPos roof,
+                                         ServerPlayerEntity leader) {
         if (performanceActive) return;
         // The rooftop scene is global: every online player must receive the
         // complete one-minute speech, not a late choice screen. Wait until
@@ -208,7 +209,7 @@ public final class RoofEventSystem {
         PARTICIPANTS.clear();
         CHOICES.clear();
         PERSONAL_PHONES.clear();
-        choiceLeaderId = null;
+        choiceLeaderId = leader.getUuid();
         globalPhoneChoice = null;
         RETURNS.clear();
 
