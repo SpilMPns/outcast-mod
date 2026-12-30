@@ -1,6 +1,11 @@
 package com.spilmpns.outcast.client;
 
 import com.spilmpns.outcast.ModItems;
+import com.spilmpns.outcast.SchoolNpcEntity;
+import net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry;
+import net.minecraft.client.render.entity.MobEntityRenderer;
+import net.minecraft.client.render.entity.model.EntityModelLayers;
+import net.minecraft.client.render.entity.model.PlayerEntityModel;
 import com.spilmpns.outcast.client.gui.PhoneScreen;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -124,6 +129,21 @@ public final class OutcastClient implements ClientModInitializer {
     }
     @Override
     public void onInitializeClient() {
+        // Register a renderer for the dedicated school NPC entity. The OUTCAST
+        // renderer mixin replaces this Steve-compatible base model and texture
+        // with each named character's individual skin during rendering.
+        EntityRendererRegistry.register(SchoolNpcEntity.TYPE, context ->
+            new MobEntityRenderer<SchoolNpcEntity, PlayerEntityModel<SchoolNpcEntity>>(
+                context,
+                new PlayerEntityModel<>(context.getPart(EntityModelLayers.PLAYER), false),
+                0.5F
+            ) {
+                @Override
+                public Identifier getTexture(SchoolNpcEntity entity) {
+                    return Identifier.of("outcast", "textures/entity/npc/default.png");
+                }
+            });
+
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             if (client.world == null || client.player == null) {
                 PhonePhotoCapture.cancelCapture();
