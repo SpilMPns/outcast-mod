@@ -381,11 +381,16 @@ public final class RoofEventSystem {
 
         int iphoneHealth = phoneHealthPercent(iphone);
         int samsungHealth = phoneHealthPercent(samsung);
-        if (iphoneHealth > 0 || samsungHealth > 0) return;
+        // The result is a draw when either fighter is defeated or disappears.
+        // Requiring both health values to reach zero could leave the event stuck
+        // forever if one entity is unloaded, externally removed, or takes a
+        // different amount of damage.
+        if (iphoneHealth > 0 && samsungHealth > 0) return;
 
         battleActive = false;
         drawPhase = true;
         drawEndsAt = server.getTicks() + 5L * 20L;
+        removePhoneFighters(server);
         clearBossBars();
         for (UUID id : PARTICIPANTS) {
             ServerPlayerEntity player = server.getPlayerManager().getPlayer(id);
