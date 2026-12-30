@@ -576,6 +576,7 @@ public final class RoofEventSystem {
         }
 
         ServerWorld schoolWorld = SchoolEventSystem.getSchoolWorld();
+        BlockPos roof = SchoolEventSystem.getRoofCenter();
         VillagerEntity iphone = getPhoneFighter(schoolWorld, iphoneFighterId);
         VillagerEntity samsung = getPhoneFighter(schoolWorld, samsungFighterId);
 
