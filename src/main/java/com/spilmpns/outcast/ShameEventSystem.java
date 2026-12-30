@@ -128,8 +128,14 @@ public final class ShameEventSystem {
 
     /** True for the active plaza participant or anyone waiting in its queue. */
     public static boolean isQueuedOrActive(UUID playerId) {
-        return playerId != null && ((activePlayer != null && activePlayer.equals(playerId))
-            || QUEUE.contains(playerId));
+        if (playerId == null) return false;
+        if (activePlayer != null && activePlayer.equals(playerId)) return true;
+        // Entries before queueIndex have already finished; do not keep those
+        // players artificially isolated while later participants are waiting.
+        for (int i = Math.max(0, queueIndex); i < QUEUE.size(); i++) {
+            if (QUEUE.get(i).equals(playerId)) return true;
+        }
+        return false;
     }
 
     public static boolean hasPendingOrActiveEvent() {
