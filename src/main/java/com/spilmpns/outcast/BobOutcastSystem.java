@@ -79,7 +79,7 @@ public final class BobOutcastSystem {
 
     private static VillagerEntity findBob(ServerWorld world) {
         return world.getEntitiesByClass(VillagerEntity.class,
-            new Box(entity.getBlockPos()).expand(128, 64, 128),
+            new Box(world.getSpawnPos()).expand(30_000_000, 384, 30_000_000),
             entity -> entity.hasCustomName()
                 && entity.getCustomName().getString().equals("Задира Боб"))
             .stream().findFirst().orElse(null);
