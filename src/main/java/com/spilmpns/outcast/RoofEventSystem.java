@@ -4,6 +4,8 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.boss.BossBar;
+import net.minecraft.entity.boss.ServerBossBar;
 import net.minecraft.entity.passive.VillagerEntity;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ServerPlayerEntity;
@@ -45,6 +47,12 @@ public final class RoofEventSystem {
     private static boolean inviteSent;
     private static boolean performanceActive;
     private static boolean choicePhase;
+    private static boolean battleActive;
+    private static boolean drawPhase;
+    private static long battleEndsAt;
+    private static long drawEndsAt;
+    private static int duelHealth = 100;
+    private static ServerBossBar duelBossBar;
     private static long performanceEndsAt;
     private static long nextLineAt;
     private static int lineIndex;
@@ -70,6 +78,8 @@ public final class RoofEventSystem {
 
         if (!inviteSent) return;
         if (performanceActive) { tickPerformance(server); return; }
+        if (battleActive) { tickPhoneBattle(server); return; }
+        if (drawPhase) { tickDrawPhase(server); return; }
         if (choicePhase) { tickChoicePhase(server); return; }
 
         BlockPos roof = SchoolEventSystem.getRoofCenter();
@@ -99,8 +109,12 @@ public final class RoofEventSystem {
                 "Боб закончил разговор. Выбери iPhone 17 или свой Samsung Galaxy S7 Edge Olympic Games Limited Edition."));
         }
         if (PARTICIPANTS.contains(player.getUuid())
-                && (performanceActive || (choicePhase && !CHOICES.containsKey(player.getUuid())))) {
+                && (performanceActive || battleActive || drawPhase
+                    || (choicePhase && !CHOICES.containsKey(player.getUuid())))) {
             holdPlayer(player);
+            if (battleActive && duelBossBar != null) duelBossBar.addPlayer(player);
+            if (battleActive || drawPhase) sendDuelState(player, battleActive, drawPhase,
+                duelHealth, duelHealth, drawPhase ? "НИЧЬЯ!" : "БИТВА ТЕЛЕФОНОВ");
         }
     }
 
@@ -110,6 +124,7 @@ public final class RoofEventSystem {
         PARTICIPANTS.remove(id);
         CHOICES.remove(id);
         RETURNS.remove(id);
+        if (duelBossBar != null) duelBossBar.removePlayer(player);
         // Disconnect callbacks can run while the player is being detached.
         // Never dereference a missing server just to close the shared choice phase.
         if (server != null && choicePhase && CHOICES.keySet().containsAll(PARTICIPANTS)
@@ -223,17 +238,7 @@ public final class RoofEventSystem {
             }
         }
         if (server.getTicks() >= performanceEndsAt) {
-            performanceActive = false;
-            choicePhase = true;
-            for (UUID id : PARTICIPANTS) {
-                ServerPlayerEntity player = server.getPlayerManager().getPlayer(id);
-                if (player != null) {
-                    ServerPlayNetworking.send(player, new BobInvitePayload(true, true,
-                        "Боб закончил разговор. Выбери iPhone 17 или свой Samsung Galaxy S7 Edge Olympic Games Limited Edition."));
-                    player.sendMessage(Text.literal("Открой телефон и сделай выбор.")
-                        .formatted(Formatting.GOLD, Formatting.BOLD), false);
-                }
-            }
+            startPhoneBattle(server);
             return;
         }
 
@@ -254,6 +259,93 @@ public final class RoofEventSystem {
             ServerPlayerEntity player = server.getPlayerManager().getPlayer(id);
             if (player != null) holdPlayer(player);
         }
+    }
+
+    /**
+     * Starts a server-timed duel after Bob's speech. Health is authoritative on
+     * the server and mirrored to every participant; both phones reach zero
+     * together so the required result is a draw, never a client-side guess.
+     */
+    private static void startPhoneBattle(MinecraftServer server) {
+        performanceActive = false;
+        battleActive = true;
+        drawPhase = false;
+        duelHealth = 100;
+        battleEndsAt = server.getTicks() + 30L * 20L;
+        if (duelBossBar != null) duelBossBar.clearPlayers();
+        duelBossBar = new ServerBossBar(Text.literal("iPhone 17 — Битва телефонов"),
+            BossBar.Color.RED, BossBar.Style.PROGRESS);
+        duelBossBar.setPercent(1.0F);
+        duelBossBar.setVisible(true);
+        for (UUID id : PARTICIPANTS) {
+            ServerPlayerEntity player = server.getPlayerManager().getPlayer(id);
+            if (player == null) continue;
+            holdPlayer(player);
+            duelBossBar.addPlayer(player);
+            sendDuelState(player, true, false, 100, 100,
+                "Боб: «Даже мой телефон тебя отпинает!»");
+            player.sendMessage(Text.literal("Боб: «Даже мой телефон тебя отпинает!»")
+                .formatted(Formatting.RED, Formatting.BOLD), false);
+        }
+    }
+
+    private static void tickPhoneBattle(MinecraftServer server) {
+        long remaining = Math.max(0L, battleEndsAt - server.getTicks());
+        int nextHealth = (int) Math.ceil(remaining * 100.0 / (30.0 * 20.0));
+        nextHealth = Math.max(0, Math.min(100, nextHealth));
+        if (nextHealth != duelHealth || remaining == 0L) {
+            duelHealth = nextHealth;
+            if (duelBossBar != null) duelBossBar.setPercent(duelHealth / 100.0F);
+            String message = remaining == 0L ? "Оба телефона выдохлись!" :
+                (remaining % 100L < 20L ? "Телефоны обмениваются ударами!" : "БИТВА ТЕЛЕФОНОВ");
+            for (UUID id : PARTICIPANTS) {
+                ServerPlayerEntity player = server.getPlayerManager().getPlayer(id);
+                if (player != null) {
+                    holdPlayer(player);
+                    sendDuelState(player, true, false, duelHealth, duelHealth, message);
+                }
+            }
+        }
+        if (remaining > 0L) return;
+
+        battleActive = false;
+        drawPhase = true;
+        drawEndsAt = server.getTicks() + 5L * 20L;
+        if (duelBossBar != null) {
+            duelBossBar.setVisible(false);
+            duelBossBar.clearPlayers();
+        }
+        for (UUID id : PARTICIPANTS) {
+            ServerPlayerEntity player = server.getPlayerManager().getPlayer(id);
+            if (player == null) continue;
+            sendDuelState(player, false, true, 0, 0, "НИЧЬЯ!");
+            player.sendMessage(Text.literal("НИЧЬЯ!")
+                .formatted(Formatting.GOLD, Formatting.BOLD), false);
+        }
+    }
+
+    private static void tickDrawPhase(MinecraftServer server) {
+        for (UUID id : PARTICIPANTS) {
+            ServerPlayerEntity player = server.getPlayerManager().getPlayer(id);
+            if (player != null) holdPlayer(player);
+        }
+        if (server.getTicks() < drawEndsAt) return;
+        drawPhase = false;
+        choicePhase = true;
+        for (UUID id : PARTICIPANTS) {
+            ServerPlayerEntity player = server.getPlayerManager().getPlayer(id);
+            if (player == null) continue;
+            ServerPlayNetworking.send(player, new BobInvitePayload(true, true,
+                "Боб закончил разговор. Выбери iPhone 17 или свой Samsung Galaxy S7 Edge Olympic Games Limited Edition."));
+            player.sendMessage(Text.literal("Открой телефон и сделай выбор.")
+                .formatted(Formatting.GOLD, Formatting.BOLD), false);
+        }
+    }
+
+    private static void sendDuelState(ServerPlayerEntity player, boolean active, boolean draw,
+                                      int iphoneHealth, int samsungHealth, String message) {
+        ServerPlayNetworking.send(player, new PhoneDuelPayload(active, draw,
+            iphoneHealth, samsungHealth, message));
     }
 
     private static void tickChoicePhase(MinecraftServer server) {
@@ -307,7 +399,7 @@ public final class RoofEventSystem {
     }
 
     public static boolean isEventActive() {
-        return performanceActive || choicePhase;
+        return performanceActive || battleActive || drawPhase || choicePhase;
     }
 
     public static boolean isEventParticipant(ServerPlayerEntity player) {
@@ -322,7 +414,8 @@ public final class RoofEventSystem {
     public static boolean isLockedOnRoof(ServerPlayerEntity player) {
         UUID id = player.getUuid();
         return PARTICIPANTS.contains(id)
-            && (performanceActive || (choicePhase && !CHOICES.containsKey(id)));
+            && (performanceActive || battleActive || drawPhase
+                || (choicePhase && !CHOICES.containsKey(id)));
     }
 
     public static boolean isSamsungPlayer(ServerPlayerEntity player) {
@@ -378,6 +471,12 @@ public final class RoofEventSystem {
         inviteSent = false;
         performanceActive = false;
         choicePhase = false;
+        battleActive = false;
+        drawPhase = false;
+        if (duelBossBar != null) { duelBossBar.setVisible(false); duelBossBar.clearPlayers(); duelBossBar = null; }
+        duelHealth = 100;
+        battleEndsAt = 0L;
+        drawEndsAt = 0L;
         performanceEndsAt = 0L;
         nextLineAt = 0L;
         lineIndex = 0;
