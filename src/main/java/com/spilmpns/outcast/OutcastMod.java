@@ -33,6 +33,8 @@ import net.minecraft.util.Hand;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
+import net.minecraft.network.packet.s2c.play.TitleS2CPacket;
+import net.minecraft.network.packet.s2c.play.TitleFadeS2CPacket;
 import net.minecraft.text.Text;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.Formatting;
@@ -56,6 +58,12 @@ import java.util.UUID;
 public final class OutcastMod implements ModInitializer {
     public static final String MOD_ID = "outcast";
     public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
+
+    /** Displays a normal Minecraft title with vanilla fade-in, stay and fade-out timing. */
+    public static void showVanillaTitle(ServerPlayerEntity player, Text title, int stayTicks) {
+        player.networkHandler.sendPacket(new TitleFadeS2CPacket(10, Math.max(20, stayTicks), 20));
+        player.networkHandler.sendPacket(new TitleS2CPacket(title));
+    }
 
     private static final long MESSAGE_INTERVAL = 20L * 60L;
     private static final long COOLDOWN = 20L * 30L;
