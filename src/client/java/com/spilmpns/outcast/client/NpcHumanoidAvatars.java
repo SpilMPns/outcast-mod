@@ -54,6 +54,63 @@ public final class NpcHumanoidAvatars {
         return path == null ? NpcSkinTextures.forTranslationKey(key) : Identifier.ofVanilla(path);
     }
 
+
+    /**
+     * Dedicated geometry for named school characters. Each NPC gets its own model
+     * instance with character-specific silhouette details rather than a villager mesh.
+     */
+    public static <T extends LivingEntity> PlayerEntityModel<T> createSchoolModel(String name) {
+        ModelData data = new ModelData();
+        ModelPartData root = data.getRoot();
+        ModelPartData head = root.addChild("head", ModelPartBuilder.create(), ModelTransform.NONE);
+        ModelPartData body = root.addChild("body", ModelPartBuilder.create(), ModelTransform.NONE);
+        ModelPartData rightArm = root.addChild("right_arm", ModelPartBuilder.create(), ModelTransform.pivot(-5, 2, 0));
+        ModelPartData leftArm = root.addChild("left_arm", ModelPartBuilder.create(), ModelTransform.pivot(5, 2, 0));
+        ModelPartData rightLeg = root.addChild("right_leg", ModelPartBuilder.create(), ModelTransform.pivot(-2, 12, 0));
+        ModelPartData leftLeg = root.addChild("left_leg", ModelPartBuilder.create(), ModelTransform.pivot(2, 12, 0));
+
+        float headWidth = name.equals("Дядька") ? 8.5F : 8.0F;
+        float headHeight = name.equals("Дядька") ? 9.0F : 8.0F;
+        float bodyHeight = name.equals("Дядька") ? 13.0F : name.equals("Учительница Елена") ? 12.0F : 11.0F;
+        cube(head, "head", 0, 0, -headWidth / 2, -8, -4, headWidth, headHeight, 8);
+        cube(body, "body", 16, 16, -4, 0, -2, 8, bodyHeight, 4);
+        cube(rightArm, "right_arm", 40, 16, -4, -2, -2, 4, 11, 4);
+        cube(leftArm, "left_arm", 40, 16, -4, -2, -2, 4, 11, 4);
+        cube(rightLeg, "right_leg", 0, 16, -2, 0, -2, 4, 12, 4);
+        cube(leftLeg, "left_leg", 0, 16, -2, 0, -2, 4, 12, 4);
+
+        if (name.equals("Дядька")) {
+            // Wide brim and tall crown are part of the actual head geometry.
+            cube(head, "hat_brim", 0, 0, -5, -9, -4, 10, 1, 8);
+            cube(head, "hat_crown", 0, 0, -3.5F, -13, -3, 7, 4, 6);
+            cube(head, "glasses_left", 0, 0, -3.5F, -5, -4.25F, 3, 2, 0.5F);
+            cube(head, "glasses_right", 0, 0, 0.5F, -5, -4.25F, 3, 2, 0.5F);
+        } else if (name.equals("Задира Боб")) {
+            cube(head, "hair_top", 0, 0, -4.5F, -9, -3.5F, 9, 2, 7);
+            cube(head, "hair_back", 0, 0, -4.5F, -7, 3.5F, 9, 4, 1);
+        } else if (name.equals("Учительница Елена")) {
+            cube(head, "hair_bun", 0, 0, -1.5F, -10, 2.5F, 3, 3, 3);
+            cube(head, "hair_side", 0, 0, -4.5F, -7, -3.5F, 1, 6, 7);
+        } else if (name.equals("Анна Волкова") || name.equals("София Белова")
+                || name.equals("Ева Миронова") || name.equals("Мария Лебедева")
+                || name.equals("Алиса Павлова") || name.equals("Вера Смирнова")) {
+            cube(head, "hair_left", 0, 0, -4.5F, -7, -3.5F, 1, 7, 7);
+            cube(head, "hair_right", 0, 0, 3.5F, -7, -3.5F, 1, 7, 7);
+        } else {
+            cube(head, "hair_top", 0, 0, -4.5F, -9, -3.5F, 9, 2, 7);
+        }
+
+        root.addChild("hat", ModelPartBuilder.create(), ModelTransform.NONE);
+        root.addChild("jacket", ModelPartBuilder.create(), ModelTransform.NONE);
+        root.addChild("right_sleeve", ModelPartBuilder.create(), ModelTransform.pivot(-5, 2, 0));
+        root.addChild("left_sleeve", ModelPartBuilder.create(), ModelTransform.pivot(5, 2, 0));
+        root.addChild("right_pants", ModelPartBuilder.create(), ModelTransform.pivot(-2, 12, 0));
+        root.addChild("left_pants", ModelPartBuilder.create(), ModelTransform.pivot(2, 12, 0));
+        root.addChild("ear", ModelPartBuilder.create(), ModelTransform.NONE);
+        root.addChild("cloak", ModelPartBuilder.create(), ModelTransform.NONE);
+        return new PlayerEntityModel<>(TexturedModelData.of(data, 64, 64).createModel(), false);
+    }
+
     public static <T extends LivingEntity> PlayerEntityModel<T> createModel(Kind kind) {
         if (kind == Kind.FALLBACK) return null;
         ModelData data = new ModelData();
