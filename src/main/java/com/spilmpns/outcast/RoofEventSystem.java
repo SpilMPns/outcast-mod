@@ -109,10 +109,8 @@ public final class RoofEventSystem {
         PARTICIPANTS.remove(id);
         CHOICES.remove(id);
         RETURNS.remove(id);
-        if (performanceActive && PARTICIPANTS.isEmpty()) {
-            performanceActive = false;
-        }
-        if (choicePhase && CHOICES.keySet().containsAll(PARTICIPANTS)) {
+         if (choicePhase && CHOICES.keySet().containsAll(PARTICIPANTS)
+                && !hasPendingPlayers(player.getServer())) {
             finishChoice(player.getServer());
         }
     }
@@ -150,20 +148,22 @@ public final class RoofEventSystem {
         bob.setAiDisabled(true);
 
         for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList()) {
-            if (player.getCommandTags().contains(CHOICE_TAG)) continue;
-            RETURNS.put(player.getUuid(), new ReturnPoint(player.getServerWorld(), player.getPos(),
-                player.getYaw(), player.getPitch()));
-            PARTICIPANTS.add(player.getUuid());
-            holdPlayer(player);
-            ServerPlayNetworking.send(player, new BobInvitePayload(true, false,
-                "Боб: «Ха-ха, ты действительно пришёл. Подожди минуту — я кое-кого тебе покажу»."));
-        }
-        if (PARTICIPANTS.isEmpty()) {
-            performanceActive = false;
-            return;
+            addPerformanceParticipant(server, player);
         }
         server.getPlayerManager().broadcast(Text.literal("Боб ждёт всех на крыше школы.")
             .formatted(Formatting.DARK_RED, Formatting.BOLD), false);
+    }
+
+    private static void addPerformanceParticipant(MinecraftServer server, ServerPlayerEntity player) {
+        UUID id = player.getUuid();
+        if (player.getCommandTags().contains(CHOICE_TAG) || PARTICIPANTS.contains(id)
+                || ShameEventSystem.isActiveFor(player) || SchoolEventSystem.isLocked(player)) return;
+        RETURNS.putIfAbsent(id, new ReturnPoint(player.getServerWorld(), player.getPos(),
+            player.getYaw(), player.getPitch()));
+        PARTICIPANTS.add(id);
+        holdPlayer(player);
+        ServerPlayNetworking.send(player, new BobInvitePayload(true, false,
+            "Боб: «Ха-ха, ты действительно пришёл. Подожди минуту — я кое-кого тебе покажу»."));
     }
 
     private static void tickBobRoaming(MinecraftServer server) {
@@ -201,6 +201,13 @@ public final class RoofEventSystem {
     }
 
     private static void tickPerformance(MinecraftServer server) {
+        // Players already in another private scene join after it ends. Never
+        // pull them out of the plaza or classroom event midway through.
+        for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList()) {
+            if (!player.getCommandTags().contains(CHOICE_TAG) && !PARTICIPANTS.contains(player.getUuid())) {
+                addPerformanceParticipant(server, player);
+            }
+        }
         if (server.getTicks() >= performanceEndsAt) {
             performanceActive = false;
             choicePhase = true;
@@ -236,6 +243,20 @@ public final class RoofEventSystem {
     }
 
     private static void tickChoicePhase(MinecraftServer server) {
+        // Late participants are added after their independent plaza/classroom
+        // scene. They receive the choice directly and cannot be left behind.
+        for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList()) {
+            UUID id = player.getUuid();
+            if (player.getCommandTags().contains(CHOICE_TAG) || PARTICIPANTS.contains(id)
+                    || ShameEventSystem.isActiveFor(player) || SchoolEventSystem.isLocked(player)) continue;
+            RETURNS.putIfAbsent(id, new ReturnPoint(player.getServerWorld(), player.getPos(),
+                player.getYaw(), player.getPitch()));
+            PARTICIPANTS.add(id);
+            ServerPlayNetworking.send(player, new BobInvitePayload(true, true,
+                "Боб закончил разговор. Выбери iPhone 17 или свой Samsung Galaxy S7 Edge Olympic Games Limited Edition."));
+            player.sendMessage(Text.literal("Открой телефон и сделай выбор.")
+                .formatted(Formatting.GOLD, Formatting.BOLD), false);
+        }
         // A player is released as soon as they make their own choice. Other
         // participants remain held until they choose, matching the per-player
         // exit rule and preventing one player's decision from trapping another.
@@ -244,6 +265,17 @@ public final class RoofEventSystem {
             ServerPlayerEntity player = server.getPlayerManager().getPlayer(id);
             if (player != null) holdPlayer(player);
         }
+        if (CHOICES.keySet().containsAll(PARTICIPANTS) && !hasPendingPlayers(server)) {
+            finishChoice(server);
+        }
+    }
+
+    private static boolean hasPendingPlayers(MinecraftServer server) {
+        for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList()) {
+            if (player.getCommandTags().contains(CHOICE_TAG) || PARTICIPANTS.contains(player.getUuid())) continue;
+            if (ShameEventSystem.isActiveFor(player) || SchoolEventSystem.isLocked(player)) return true;
+        }
+        return false;
     }
 
     private static void holdPlayer(ServerPlayerEntity player) {
@@ -296,7 +328,9 @@ public final class RoofEventSystem {
             ? "Ты выбрал iPhone 17. Решение сохранено."
             : "Ты оставил Samsung Galaxy S7 Edge Olympic Games Limited Edition. Решение сохранено.")
             .formatted(Formatting.AQUA), false);
-        if (CHOICES.keySet().containsAll(PARTICIPANTS)) finishChoice(player.getServer());
+        if (CHOICES.keySet().containsAll(PARTICIPANTS) && !hasPendingPlayers(player.getServer())) {
+            finishChoice(player.getServer());
+        }
     }
 
     private static void finishChoice(MinecraftServer server) {
