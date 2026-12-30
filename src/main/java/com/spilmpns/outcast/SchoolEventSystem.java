@@ -466,11 +466,13 @@ public final class SchoolEventSystem {
         // foundation. This deliberately does not clear an oversized podium.
         for (int x = -19; x <= 19; x++) {
             for (int z = -16; z <= 44; z++) {
+                // MOTION_BLOCKING includes leaf blocks. NO_LEAVES would stop
+                // at the ground and leave tree canopies floating over the school.
                 BlockPos surface = world.getTopPosition(
-                    net.minecraft.world.Heightmap.Type.MOTION_BLOCKING_NO_LEAVES,
+                    net.minecraft.world.Heightmap.Type.MOTION_BLOCKING,
                     o.add(x, 0, z));
                 int surfaceY = surface.getY() - 1;
-                for (int y = Math.min(surfaceY, o.getY() + 20); y >= o.getY() - 4; y--) {
+                for (int y = surfaceY; y >= o.getY() - 4; y--) {
                     BlockPos pos = new BlockPos(o.getX() + x, y, o.getZ() + z);
                     if (y >= o.getY()) {
                         world.setBlockState(pos, Blocks.AIR.getDefaultState(), 3);
