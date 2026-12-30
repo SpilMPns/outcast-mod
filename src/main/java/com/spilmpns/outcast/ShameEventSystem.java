@@ -322,7 +322,7 @@ public final class ShameEventSystem {
                         if (!world.getBlockState(floor).isSolidBlock(world,floor)
                                 || !world.getFluidState(floor).isEmpty()
                                 || floor.getY() <= world.getBottomY()+8
-                                || floor.getY() >= world.getTopY()-8) continue;
+                                || floor.getY() >= world.getTopY()-24) continue;
                         boolean protectedArea = false;
                         for (int x=-9; x<=9 && !protectedArea; x++)
                             for (int z=-9; z<=9; z++)
@@ -337,21 +337,28 @@ public final class ShameEventSystem {
         return null;
     }
 
-    /** Flatten the 19x19 event footprint like the school campus generator. */
+    /** Uses the same terrain preparation limits as the school campus generator. */
     private static void prepareArenaTerrain(ServerWorld world, BlockPos center) {
-        for (int x=-9; x<=9; x++) for (int z=-9; z<=9; z++) {
-            BlockPos column=center.add(x,0,z);
-            int surfaceY=world.getTopPosition(
-                net.minecraft.world.Heightmap.Type.MOTION_BLOCKING_NO_LEAVES,column).getY()-1;
-            if (surfaceY >= center.getY()) {
-                for (int y=Math.min(surfaceY,center.getY()+12); y>=center.getY(); y--)
-                    world.setBlockState(new BlockPos(column.getX(),y,column.getZ()),Blocks.AIR.getDefaultState(),3);
-            } else {
-                for (int y=surfaceY+1; y<center.getY(); y++)
-                    world.setBlockState(new BlockPos(column.getX(),y,column.getZ()),Blocks.STONE.getDefaultState(),3);
+        for (int x = -9; x <= 9; x++) {
+            for (int z = -9; z <= 9; z++) {
+                BlockPos surface = world.getTopPosition(
+                    net.minecraft.world.Heightmap.Type.MOTION_BLOCKING_NO_LEAVES,
+                    center.add(x, 0, z));
+                int surfaceY = surface.getY() - 1;
+                // Clear the full build volume, including trees and elevated terrain.
+                for (int y = Math.min(surfaceY, center.getY() + 20); y >= center.getY() - 4; y--) {
+                    BlockPos pos = new BlockPos(center.getX() + x, y, center.getZ() + z);
+                    if (y >= center.getY()) {
+                        world.setBlockState(pos, Blocks.AIR.getDefaultState(), 3);
+                    } else if (y == center.getY() - 1) {
+                        world.setBlockState(pos, Blocks.STONE.getDefaultState(), 3);
+                    }
+                }
             }
-            world.setBlockState(center.add(x,-1,z),Blocks.STONE.getDefaultState(),3);
         }
+        // Keep a continuous foundation below the entire plaza.
+        for (int x = -9; x <= 9; x++) for (int z = -9; z <= 9; z++)
+            world.setBlockState(center.add(x, -1, z), Blocks.STONE.getDefaultState(), 3);
     }
 
     private static void buildArena(ServerWorld world, BlockPos c) {
