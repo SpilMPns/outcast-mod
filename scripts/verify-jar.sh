@@ -30,6 +30,24 @@ grep -Fq 'RoofEventSystem.isLockedOnRoof(owner)' src/main/java/com/spilmpns/outc
   exit 1
 }
 
+# Regression checks for event overlap and the rooftop's intentionally split controls:
+# participants may move freely, but interaction callbacks must actually be locked.
+grep -Fq '|| ShameEventSystem.hasPendingOrActiveEvent()) return;' \
+  src/main/java/com/spilmpns/outcast/SchoolEventSystem.java || {
+  echo "Automatic school lesson can overlap the plaza queue" >&2
+  exit 1
+}
+grep -Fq 'WorldPhoneChoiceState.get(server.getOverworld()).getChoice() != null' \
+  src/main/java/com/spilmpns/outcast/RoofEventSystem.java || {
+  echo "Rooftop test scene can restart after the global phone outcome is committed" >&2
+  exit 1
+}
+grep -Fq 'return player != null && PARTICIPANTS.contains(player.getUuid()) && isEventActive();' \
+  src/main/java/com/spilmpns/outcast/RoofEventSystem.java || {
+  echo "Rooftop participants are not protected from item/block/entity interactions" >&2
+  exit 1
+}
+
 # Exactly one leader chooses for all participants. Each player's original
 # ItemStack is snapshotted (preserving NBT/history) and restored on Samsung;
 # the iPhone outcome is global and Bob receives the opposite phone.
