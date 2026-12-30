@@ -65,7 +65,7 @@ public final class MobBehaviorSystem {
         for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList()) {
             if (player.isSpectator() || player.isCreative() || RoofEventSystem.isVanillaPlayer(player)
                     || RoofEventSystem.isLockedOnRoof(player)
-                    || ShameEventSystem.isQueuedOrActive(player.getUuid()) || SchoolEventSystem.isLocked(player)
+                    || ShameEventSystem.isQueuedOrActive(player.getUuid())
                     || OutcastMod.isHarassmentSceneActive(player) || OutcastMod.isCurled(player)) continue;
             ServerWorld world = player.getServerWorld();
 
