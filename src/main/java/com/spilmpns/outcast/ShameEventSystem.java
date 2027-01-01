@@ -357,11 +357,15 @@ public final class ShameEventSystem {
                                 || !world.getFluidState(floor).isEmpty()
                                 || floor.getY() <= world.getBottomY()+8
                                 || floor.getY() >= world.getTopY()-24) continue;
+                        // The arena excavates whole vertical columns. Protect the school
+                        // by its X/Z footprint, not only at the candidate floor Y:
+                        // a height mismatch must never allow the plaza to cut through classrooms.
                         boolean protectedArea = false;
                         for (int x=-9; x<=9 && !protectedArea; x++)
                             for (int z=-9; z<=9; z++)
-                                if (SchoolEventSystem.isProtected(world,floor.add(x,0,z))) {
-                                    protectedArea=true; break;
+                                if (SchoolEventSystem.isProtectedColumn(world, floor.add(x,0,z))) {
+                                    protectedArea = true;
+                                    break;
                                 }
                         if (!protectedArea) return floor.toImmutable();
                     }
@@ -383,6 +387,9 @@ public final class ShameEventSystem {
                 // Clear from the actual top of foliage/terrain, not a capped height.
                 for (int y = surfaceY; y >= center.getY() - 4; y--) {
                     BlockPos pos = new BlockPos(center.getX() + x, y, center.getZ() + z);
+                    // Last-line safety: never alter a protected school block, even if
+                    // a future placement check regresses.
+                    if (SchoolEventSystem.isProtected(world, pos)) continue;
                     if (y >= center.getY()) {
                         world.setBlockState(pos, Blocks.AIR.getDefaultState(), 3);
                     } else if (y == center.getY() - 1) {
@@ -392,8 +399,11 @@ public final class ShameEventSystem {
             }
         }
         // Keep a continuous foundation below the entire plaza.
-        for (int x = -9; x <= 9; x++) for (int z = -9; z <= 9; z++)
-            world.setBlockState(center.add(x, -1, z), Blocks.STONE.getDefaultState(), 3);
+        for (int x = -9; x <= 9; x++) for (int z = -9; z <= 9; z++) {
+            BlockPos foundation = center.add(x, -1, z);
+            if (!SchoolEventSystem.isProtected(world, foundation))
+                world.setBlockState(foundation, Blocks.STONE.getDefaultState(), 3);
+        }
     }
 
     private static void buildArena(ServerWorld world, BlockPos c) {

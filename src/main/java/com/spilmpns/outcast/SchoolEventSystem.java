@@ -232,6 +232,14 @@ public final class SchoolEventSystem {
             && pos.getY() >= origin.getY() - 1 && pos.getY() <= origin.getY() + 22;
     }
 
+    /** Column-level protection used by terrain generators that may excavate across multiple Y levels. */
+    public static boolean isProtectedColumn(ServerWorld world, BlockPos pos) {
+        return schoolBuilt && schoolWorld == world
+            && pos.getX() >= origin.getX() - 19 && pos.getX() <= origin.getX() + 19
+            && pos.getZ() >= origin.getZ() - 16 && pos.getZ() <= origin.getZ() + 44;
+    }
+
+
     private static void tick(MinecraftServer server) {
         long now = server.getTicks();
         if (playerSeen && !schoolBuilt && now >= nextBuildRetryAt) {
