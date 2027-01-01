@@ -189,6 +189,9 @@ public final class OutcastClient implements ClientModInitializer {
             // pose entries so an unrelated mob can never inherit an old animation.
             mobAnimationPoses.keySet().removeIf(id -> client.world.getEntityById(id) == null);
 
+            // Wait until the integrated server exposes this save's actual directory.
+            // Do not initialize a shared fallback gallery during singleplayer startup.
+            if (client.isInSingleplayer() && client.getServer() == null) return;
             Path worldDirectory = WorldPhoneStorage.directoryFor(client);
             if (!worldDirectory.equals(activeWorldPhoneDirectory)) {
                 activeWorldPhoneDirectory = worldDirectory;

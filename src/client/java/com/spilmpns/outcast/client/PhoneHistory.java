@@ -94,6 +94,7 @@ public final class PhoneHistory {
     private static void ensureStorageLoaded() {
         var client = net.minecraft.client.MinecraftClient.getInstance();
         if (client.world == null || client.player == null) return;
+        if (client.isInSingleplayer() && client.getServer() == null) return;
         Path expectedDirectory = WorldPhoneStorage.directoryFor(client);
         if (file == null || !expectedDirectory.equals(file.getParent())) {
             load(expectedDirectory);

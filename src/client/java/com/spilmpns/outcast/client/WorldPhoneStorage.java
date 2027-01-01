@@ -2,6 +2,7 @@ package com.spilmpns.outcast.client;
 
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.util.WorldSavePath;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
@@ -17,17 +18,24 @@ public final class WorldPhoneStorage {
             throw new IllegalStateException("Player data is unavailable before joining a world");
         }
 
-        String identity;
-        if (client.getServer() != null) {
-            identity = "singleplayer|" + client.getServer()
-                .getSavePath(net.minecraft.util.WorldSavePath.ROOT).toAbsolutePath().normalize();
+        final String identity;
+        if (client.isInSingleplayer()) {
+            // Never let a singleplayer save fall through to the shared "unknown-server"
+            // bucket. That fallback made separate local worlds reuse one phone gallery
+            // whenever the integrated-server reference was not ready yet.
+            var integratedServer = client.getServer();
+            if (integratedServer == null) {
+                throw new IllegalStateException("Integrated server is not ready; defer phone storage initialization");
+            }
+            Path saveRoot = integratedServer.getSavePath(WorldSavePath.ROOT).toAbsolutePath().normalize();
+            String levelName = integratedServer.getSaveProperties().getLevelName();
+            identity = "singleplayer|" + saveRoot + "|level|" + levelName
+                + "|player|" + client.player.getUuid();
         } else {
             var server = client.getCurrentServerEntry();
-            String address = server == null ? "unknown-server" : server.address;
-            identity = "multiplayer|" + address;
+            String address = server == null ? "unknown-server" : server.address.trim().toLowerCase(java.util.Locale.ROOT);
+            identity = "multiplayer|" + address + "|player|" + client.player.getUuid();
         }
-        // The UUID prevents two accounts on the same server from sharing a local feed or gallery.
-        identity += "|player|" + client.player.getUuid();
 
         try {
             byte[] digest = MessageDigest.getInstance("SHA-256")
