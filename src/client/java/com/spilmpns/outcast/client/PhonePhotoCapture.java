@@ -105,32 +105,15 @@ public final class PhonePhotoCapture {
                 || observer.squaredDistanceTo(client.player) > 256.0
                 || !observer.canSee(client.player)) return;
 
+        // Capture a front-facing third-person selfie from the local player camera.
+        // The observer still authorizes/initiates the shot, but is no longer used as
+        // the camera entity: first-person observer POV was intermittently omitting
+        // the local player's model despite the renderer visibility workaround.
         cameraToRestore = client.getCameraEntity();
         perspectiveToRestore = client.options.getPerspective();
-        client.options.setPerspective(Perspective.FIRST_PERSON);
         observerBeingAimed = observer;
-        oldYaw = observer.getYaw();
-        oldPitch = observer.getPitch();
-        oldPrevYaw = observer.prevYaw;
-        oldPrevPitch = observer.prevPitch;
-        oldHeadYaw = observer.getHeadYaw();
-        oldBodyYaw = observer.bodyYaw;
-
-        // Aim at the player's upper torso rather than the feet or bounding-box midpoint.
-        // This keeps the whole player model in frame for observers at different heights.
-        observer.lookAtEntity(client.player, 360.0F, 360.0F);
-        float yaw = observer.getYaw();
-        float pitch = observer.getPitch();
-        // Camera and body rotations are interpolated independently; synchronize them for the capture frame.
-        observer.prevYaw = yaw;
-        observer.prevPitch = pitch;
-        observer.setHeadYaw(yaw);
-        observer.prevHeadYaw = yaw;
-        observer.bodyYaw = yaw;
-        observer.prevBodyYaw = yaw;
-        // Keep the mob camera in first person. The player renderer mixin temporarily
-        // bypasses the local-player first-person visibility check only during capture.
-        client.setCameraEntity(observer);
+        client.setCameraEntity(client.player);
+        client.options.setPerspective(Perspective.THIRD_PERSON_FRONT);
     }
 
     private static void finishCapture() {

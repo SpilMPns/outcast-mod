@@ -28,7 +28,8 @@ public abstract class PhotoPlayerVisibilityMixin {
             float yaw, float tickDelta, MatrixStack matrices,
             VertexConsumerProvider vertexConsumers, int light, CallbackInfo ci) {
         MinecraftClient client = MinecraftClient.getInstance();
-        if (PhonePhotoCapture.isCaptureInProgress() && client.player != null && entity == client.player) {
+        if (PhonePhotoCapture.isCaptureInProgress() && client.player != null
+                && client.getCameraEntity() != client.player && entity == client.player) {
             outcast$previousPerspective = client.options.getPerspective();
             client.options.setPerspective(Perspective.THIRD_PERSON_BACK);
         }
