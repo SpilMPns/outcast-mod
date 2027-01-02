@@ -71,6 +71,7 @@ public final class RoofEventSystem {
     private static UUID iphoneFighterId;
     private static UUID samsungFighterId;
     private static long nextDuelAttackAt;
+    private static boolean nextDuelAttackerIphone = true;
     private static ServerBossBar iphoneBossBar;
     private static ServerBossBar samsungBossBar;
     private static long performanceEndsAt;
@@ -591,10 +592,22 @@ public final class RoofEventSystem {
             movePhoneFighterToward(iphone, samsung);
             movePhoneFighterToward(samsung, iphone);
 
-            if (server.getTicks() >= nextDuelAttackAt) {
-                boolean iphoneHit = strikePhoneFighter(iphone, samsung, schoolWorld);
-                boolean samsungHit = strikePhoneFighter(samsung, iphone, schoolWorld);
-                nextDuelAttackAt = server.getTicks() + 20L;
+            if (server.getTicks() >= nextDuelAttackAt
+                    && iphone.squaredDistanceTo(samsung) <= 4.0) {
+                // One fighter attacks per turn. The next fighter waits for the
+                // following beat, so the duel reads as an exchange rather than
+                // two simultaneous swings.
+                boolean iphoneHit;
+                boolean samsungHit;
+                if (nextDuelAttackerIphone) {
+                    iphoneHit = strikePhoneFighter(iphone, samsung, schoolWorld);
+                    samsungHit = false;
+                } else {
+                    iphoneHit = false;
+                    samsungHit = strikePhoneFighter(samsung, iphone, schoolWorld);
+                }
+                nextDuelAttackerIphone = !nextDuelAttackerIphone;
+                nextDuelAttackAt = server.getTicks() + 12L;
                 if (iphoneHit || samsungHit) {
                     int iphoneHealth = phoneHealthPercent(iphone);
                     int samsungHealth = phoneHealthPercent(samsung);
@@ -605,7 +618,9 @@ public final class RoofEventSystem {
                         if (player != null) {
                             holdPlayer(player);
                             sendDuelState(player, true, false, iphoneHealth, samsungHealth,
-                                "Телефоны обмениваются ударами!");
+                                nextDuelAttackerIphone
+                                    ? "iPhone 17 атаковал!"
+                                    : "Samsung атаковал!");
                         }
                     }
                 }
@@ -702,6 +717,7 @@ public final class RoofEventSystem {
         }
         iphoneFighterId = iphone.getUuid();
         samsungFighterId = samsung.getUuid();
+        nextDuelAttackerIphone = true;
         return true;
     }
 
@@ -766,6 +782,7 @@ public final class RoofEventSystem {
         iphoneFighterId = null;
         samsungFighterId = null;
         nextDuelAttackAt = 0L;
+        nextDuelAttackerIphone = true;
     }
 
     private static void tickDrawPhase(MinecraftServer server) {
