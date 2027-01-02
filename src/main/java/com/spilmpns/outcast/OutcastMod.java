@@ -571,6 +571,27 @@ public final class OutcastMod implements ModInitializer {
         }
     }
 
+    /**
+     * Clears stale client-side movement/camera locks before a shared story scene.
+     * The caller must first verify that the player is not in an active OUTCAST session.
+     */
+    public static void releasePlayerControlsForStoryScene(ServerPlayerEntity player) {
+        if (player == null || player.getServer() == null) return;
+        UUID playerId = player.getUuid();
+        if (CURLED_PLAYERS.remove(playerId)) {
+            EntityPose originalPose = CURL_ORIGINAL_POSES.remove(playerId);
+            if (originalPose != null && !player.isTouchingWater() && !player.isInLava()) {
+                player.setPose(originalPose);
+            }
+            player.calculateDimensions();
+            broadcastCurlState(player, false);
+        } else {
+            // Also clear a stale pose on clients if the server state was already reset.
+            broadcastCurlState(player, false);
+        }
+        ServerPlayNetworking.send(player, new HarassmentStatePayload(false, true));
+    }
+
     public static boolean isCurled(ServerPlayerEntity player) {
         return CURLED_PLAYERS.contains(player.getUuid());
     }
