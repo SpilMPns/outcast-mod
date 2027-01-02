@@ -9,7 +9,11 @@ test -f "$JAR"
 
 # The rooftop trigger must validate the player's actual dimension, not reuse
 # the school world with arbitrary coordinates from another dimension.
-grep -Fq 'SchoolEventSystem.isOnRoof(player.getServerWorld(), player.getBlockPos())' \
+grep -Fq 'isPlayerPhysicallyOnRoof(player)' \
+  src/main/java/com/spilmpns/outcast/RoofEventSystem.java &&
+grep -Fq 'player.getServerWorld() != roofWorld' \
+  src/main/java/com/spilmpns/outcast/RoofEventSystem.java &&
+grep -Fq '!player.isOnGround()' \
   src/main/java/com/spilmpns/outcast/RoofEventSystem.java || {
     echo "Rooftop trigger is not checking the player's actual dimension" >&2
     exit 1
