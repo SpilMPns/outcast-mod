@@ -104,6 +104,10 @@ public final class PhoneDuelModels {
 
         // Required player-model overlay parts; kept empty to avoid Steve clothing.
         root.addChild("hat", ModelPartBuilder.create(), ModelTransform.NONE);
+        // PlayerEntityModel in 1.21.1 requires the vanilla ear part even when
+        // the model is not wearing the default player skin. Omitting it throws
+        // NoSuchElementException during entity rendering and crashes the client.
+        root.addChild("ear", ModelPartBuilder.create(), ModelTransform.NONE);
         root.addChild("right_sleeve", ModelPartBuilder.create(), ModelTransform.NONE);
         root.addChild("left_sleeve", ModelPartBuilder.create(), ModelTransform.NONE);
         root.addChild("right_pants", ModelPartBuilder.create(), ModelTransform.NONE);
