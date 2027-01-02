@@ -82,7 +82,7 @@ grep -Fq 'choiceLeaderId = candidate.getUuid();' src/main/java/com/spilmpns/outc
   echo "A leader disconnect can leave the global choice permanently blocked" >&2
   exit 1
 }
-grep -Fq 'keepPlayerOnRoof(player);' src/main/java/com/spilmpns/outcast/RoofEventSystem.java &&
+grep -Fq 'enforceRoofPresence(server);' src/main/java/com/spilmpns/outcast/RoofEventSystem.java &&
 grep -Fq 'movePhoneFighterToward(iphone, samsung);' src/main/java/com/spilmpns/outcast/RoofEventSystem.java &&
 grep -Fq 'movePhoneFighterToward(samsung, iphone);' src/main/java/com/spilmpns/outcast/RoofEventSystem.java || {
   echo "Rooftop participants are not kept inside the arena or both phone fighters are not moved" >&2
