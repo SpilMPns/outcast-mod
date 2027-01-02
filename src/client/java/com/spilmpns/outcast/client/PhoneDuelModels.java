@@ -42,62 +42,65 @@ public final class PhoneDuelModels {
         ModelData data = new ModelData();
         ModelPartData root = data.getRoot();
 
-        // Main handset: a tall, compact phone body centered around the origin.
+        // Keep the entire handset chassis and all surface details on the BODY part.
+        // Previously the chassis lived on "head" while the screen lived on "body".
+        // Mob look-at animation rotates the head independently, separating the phone
+        // shell from its screen and from the limbs.
         float width = iphone ? 8.0F : 9.0F;
         float depth = iphone ? 2.0F : 2.5F;
-        root.addChild("head", ModelPartBuilder.create()
+        ModelPartBuilder handset = ModelPartBuilder.create()
             .uv(0, 0).cuboid(-width / 2.0F, -7.0F, -depth / 2.0F,
-                width, 14.0F, depth),
-            ModelTransform.NONE);
-
-        // Raised screen glass and bezel sit on the front face.
-        root.addChild("body", ModelPartBuilder.create()
+                width, 14.0F, depth)
+            // Front glass is slightly proud of the chassis, with a visible bezel.
             .uv(0, 32).cuboid(-width / 2.0F + 0.65F, -5.9F,
-                -depth / 2.0F - 0.16F, width - 1.3F, 11.8F, 0.22F),
-            ModelTransform.NONE);
+                -depth / 2.0F - 0.18F, width - 1.3F, 11.8F, 0.24F);
 
-        // Distinct camera island on the back; position differs by handset.
-        ModelPartBuilder rear = ModelPartBuilder.create()
-            .uv(36, 0).cuboid(iphone ? -3.1F : -2.7F, -6.0F,
+        // Camera island and lenses are placed on the rear face of the same body.
+        handset = handset.uv(36, 0)
+            .cuboid(iphone ? -3.1F : -2.7F, -6.0F,
                 depth / 2.0F + 0.08F, iphone ? 3.2F : 2.7F, 3.0F, 0.35F);
         if (iphone) {
-            rear = rear.uv(48, 0)
+            handset = handset.uv(48, 0)
                 .cuboid(-2.8F, -5.7F, depth / 2.0F + 0.45F, 1.0F, 1.0F, 0.18F)
                 .cuboid(-1.5F, -5.7F, depth / 2.0F + 0.45F, 1.0F, 1.0F, 0.18F);
         } else {
-            rear = rear.uv(48, 0)
+            handset = handset.uv(48, 0)
                 .cuboid(-2.1F, -5.5F, depth / 2.0F + 0.45F, 1.2F, 1.2F, 0.18F);
         }
-        root.addChild("ear", rear, ModelTransform.NONE);
 
-        // Side controls are separate geometry, not painted-on pixels.
-        ModelPartBuilder controls = ModelPartBuilder.create()
-            .uv(40, 12).cuboid(-width / 2.0F - 0.22F, -3.4F,
+        // Side buttons are fused into the handset part so they cannot drift
+        // independently when the NPC looks around or performs an attack.
+        handset = handset.uv(40, 12)
+            .cuboid(-width / 2.0F - 0.22F, -3.4F,
                 -0.55F, 0.42F, 1.8F, 0.75F)
-            .uv(44, 12).cuboid(-width / 2.0F - 0.22F, -0.8F,
+            .uv(44, 12)
+            .cuboid(-width / 2.0F - 0.22F, -0.8F,
                 -0.55F, 0.42F, 2.3F, 0.75F);
         if (!iphone) {
-            controls = controls.uv(48, 12).cuboid(width / 2.0F - 0.20F, -2.2F,
+            handset = handset.uv(48, 12).cuboid(width / 2.0F - 0.20F, -2.2F,
                 -0.55F, 0.42F, 2.8F, 0.75F);
         }
-        root.addChild("jacket", controls, ModelTransform.NONE);
+
+        // The phone shell belongs to the torso, not the independently animated head.
+        root.addChild("head", ModelPartBuilder.create(), ModelTransform.NONE);
+        root.addChild("body", handset, ModelTransform.NONE);
 
         // Arms attach at the phone's middle, legs meet the lower chassis.
         root.addChild("right_arm", ModelPartBuilder.create()
-            .uv(0, 16).cuboid(-1.15F, 0.0F, -1.15F, 2.3F, 5.8F, 2.3F)
-            .uv(12, 16).cuboid(-1.35F, 5.2F, -1.3F, 2.7F, 1.1F, 2.7F),
-            ModelTransform.pivot(-4.0F, 4.0F, 0.0F));
+            .uv(0, 16).cuboid(-1.2F, -0.2F, -1.2F, 2.4F, 5.8F, 2.4F)
+            .uv(12, 16).cuboid(-1.4F, 5.0F, -1.35F, 2.8F, 1.2F, 2.7F),
+            ModelTransform.pivot(-3.9F, 3.8F, 0.0F));
         root.addChild("left_arm", ModelPartBuilder.create()
             .uv(0, 16).cuboid(-1.15F, 0.0F, -1.15F, 2.3F, 5.8F, 2.3F)
             .uv(12, 16).cuboid(-1.35F, 5.2F, -1.3F, 2.7F, 1.1F, 2.7F),
-            ModelTransform.pivot(4.0F, 4.0F, 0.0F));
+            ModelTransform.pivot(3.9F, 3.8F, 0.0F));
 
         root.addChild("right_leg", ModelPartBuilder.create()
-            .uv(20, 16).cuboid(-1.15F, 0.0F, -1.15F, 2.3F, 5.0F, 2.3F),
-            ModelTransform.pivot(-2.0F, 6.7F, 0.0F));
+            .uv(20, 16).cuboid(-1.25F, -0.35F, -1.2F, 2.5F, 5.35F, 2.4F),
+            ModelTransform.pivot(-1.9F, 7.0F, 0.0F));
         root.addChild("left_leg", ModelPartBuilder.create()
-            .uv(20, 16).cuboid(-1.15F, 0.0F, -1.15F, 2.3F, 5.0F, 2.3F),
-            ModelTransform.pivot(2.0F, 6.7F, 0.0F));
+            .uv(20, 16).cuboid(-1.25F, -0.35F, -1.2F, 2.5F, 5.35F, 2.4F),
+            ModelTransform.pivot(1.9F, 7.0F, 0.0F));
 
         // Required player-model overlay parts; kept empty to avoid Steve clothing.
         root.addChild("hat", ModelPartBuilder.create(), ModelTransform.NONE);
