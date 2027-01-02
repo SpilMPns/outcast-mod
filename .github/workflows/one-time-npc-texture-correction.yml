@@ -3,8 +3,6 @@ on:
   push:
     branches:
       - feature/blockbench-curl-animation
-    paths:
-      - .github/workflows/one-time-npc-texture-correction.yml
 permissions:
   contents: write
 jobs:
