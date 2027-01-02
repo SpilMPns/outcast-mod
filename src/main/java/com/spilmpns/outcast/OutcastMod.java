@@ -960,9 +960,11 @@ public final class OutcastMod implements ModInitializer {
     }
 
     private static void applyBullyHit(MobEntity attacker, ServerPlayerEntity player) {
-        // Resistance V for one second communicates the hit without changing health.
-        player.addStatusEffect(new net.minecraft.entity.effect.StatusEffectInstance(
-            net.minecraft.entity.effect.StatusEffects.RESISTANCE, 20, 4, false, false, true));
+        // Crowd and one-sided bullying attacks must deal real damage to the player.
+        double attackDamage = attacker.getAttributeValue(EntityAttributes.GENERIC_ATTACK_DAMAGE);
+        float damage = (float) Math.max(1.0D, Math.min(8.0D, attackDamage > 0.0D ? attackDamage : 2.0D));
+        player.damage(attacker.getDamageSources().mobAttack(attacker), damage);
+        player.getServerWorld().sendEntityStatus(player, (byte) 2);
         player.playSound(SoundEvents.ENTITY_PLAYER_HURT, 0.65F,
             0.88F + player.getRandom().nextFloat() * 0.18F);
     }
