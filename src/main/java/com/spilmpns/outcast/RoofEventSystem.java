@@ -58,6 +58,8 @@ public final class RoofEventSystem {
     private static boolean bobPhoneApplied;
     private static final Set<UUID> PENDING_RECONNECT = new HashSet<>();
     private static final Map<UUID, ReturnPoint> RETURNS = new HashMap<>();
+    // Last safe rooftop position, recorded only after a participant physically reaches the roof.
+    private static final Map<UUID, ReturnPoint> ROOF_POSITIONS = new HashMap<>();
     private static boolean inviteSent;
     private static boolean orphanFightersChecked;
     private static boolean performanceActive;
@@ -116,6 +118,7 @@ public final class RoofEventSystem {
         }
 
         if (!inviteSent) return;
+        if (isEventActive()) enforceRoofPresence(server);
         if (performanceActive) { tickPerformance(server); return; }
         if (battleActive) { tickPhoneBattle(server); return; }
         if (drawPhase) { tickDrawPhase(server); return; }
@@ -298,6 +301,7 @@ public final class RoofEventSystem {
         choiceLeaderId = leader.getUuid();
         globalPhoneChoice = null;
         RETURNS.clear();
+        ROOF_POSITIONS.clear();
 
         bob.setAiDisabled(true);
 
@@ -882,14 +886,34 @@ public final class RoofEventSystem {
             || VillageOutrageSystem.isPunishing(player.getUuid());
     }
 
-    // Rooftop participants are never frozen or pinned to a spectator point.
-    // Movement and combat remain fully available during the speech and duel.
-    /** Teleports a participant onto a clear roof tile once; movement remains unrestricted. */
-    private static void holdPlayer(ServerPlayerEntity player) {
-        // Kept as a no-op for existing phase/reconnect call sites.
+    // Players must walk to the roof themselves. Once they physically arrive, remember
+    // their latest safe roof position and return them there if they try the stairs or jump off.
+    private static void enforceRoofPresence(MinecraftServer server) {
+        ServerWorld roofWorld = SchoolEventSystem.getSchoolWorld();
+        if (roofWorld == null || SchoolEventSystem.getRoofCenter() == null) return;
+        for (UUID id : PARTICIPANTS) {
+            ServerPlayerEntity player = server.getPlayerManager().getPlayer(id);
+            if (player == null) continue;
+            if (player.getServerWorld() == roofWorld
+                    && SchoolEventSystem.isOnRoof(roofWorld, player.getBlockPos())) {
+                ROOF_POSITIONS.put(id, new ReturnPoint(roofWorld, player.getPos(),
+                    player.getYaw(), player.getPitch()));
+                continue;
+            }
+            ReturnPoint safe = ROOF_POSITIONS.get(id);
+            // Participants who have not reached the roof yet remain free to walk there.
+            if (safe == null) continue;
+            player.teleport(safe.world(), safe.pos().x, safe.pos().y, safe.pos().z,
+                safe.yaw(), safe.pitch());
+            player.setVelocity(Vec3d.ZERO);
+        }
     }
 
-    /** During the phone duel only, prevent participants from leaving the roof. */
+    private static void holdPlayer(ServerPlayerEntity player) {
+        // Movement is handled by enforceRoofPresence; this remains for phase call sites.
+    }
+
+    /** Starts the same shared rooftop cutscene as the normal roof trigger. */
     /** Starts the same shared rooftop cutscene as the normal roof trigger. */
     public static void startTestPerformance(ServerPlayerEntity requester) {
         MinecraftServer server = requester.getServer();
@@ -1036,6 +1060,7 @@ public final class RoofEventSystem {
         PERSONAL_PHONES.keySet().removeIf(id -> !PENDING_RECONNECT.contains(id));
         choiceLeaderId = null;
         RETURNS.clear();
+        ROOF_POSITIONS.clear();
     }
 
     private static void restorePendingPhoneChoice(MinecraftServer server) {
@@ -1128,6 +1153,7 @@ public final class RoofEventSystem {
         globalPhoneChoice = null;
         bobPhoneApplied = false;
         RETURNS.clear();
+        ROOF_POSITIONS.clear();
         inviteSent = false;
         orphanFightersChecked = false;
         performanceActive = false;
