@@ -751,7 +751,7 @@ public final class RoofEventSystem {
         attacker.setHeadYaw(attacker.getYaw());
         attacker.swingHand(Hand.MAIN_HAND);
         attacker.setAttacking(true);
-        long poseUntil = attacker.getServer().getTicks() + 8L;
+        long poseUntil = world.getServer().getTicks() + 8L;
         if ("iPhone 17".equals(attacker.getCustomName().getString())) {
             iphoneAttackPoseUntil = poseUntil;
         } else {
