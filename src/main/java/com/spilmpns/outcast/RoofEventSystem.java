@@ -367,7 +367,10 @@ public final class RoofEventSystem {
             player.getYaw(), player.getPitch()));
         PARTICIPANTS.add(id);
         if (choiceLeaderId == null) choiceLeaderId = id;
-        
+
+        // Late participants must receive the same stale-lock cleanup as the
+        // players present when the cutscene was first started.
+        OutcastMod.releasePlayerControlsForStoryScene(player);
         holdPlayer(player);
         ServerPlayNetworking.send(player, new BobInvitePayload(true, false,
             "Боб: «Ха-ха, ты действительно пришёл. Подожди минуту — я кое-кого тебе покажу»."));
