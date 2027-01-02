@@ -914,7 +914,6 @@ public final class RoofEventSystem {
     }
 
     /** Starts the same shared rooftop cutscene as the normal roof trigger. */
-    /** Starts the same shared rooftop cutscene as the normal roof trigger. */
     public static void startTestPerformance(ServerPlayerEntity requester) {
         MinecraftServer server = requester.getServer();
         ServerWorld world = SchoolEventSystem.getSchoolWorld();
