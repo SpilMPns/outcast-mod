@@ -329,6 +329,14 @@ public final class RoofEventSystem {
             return;
         }
         performanceActive = true;
+        // A previous harassment/curl packet can leave the client-side camera and
+        // movement lock active even after its server event has ended. Explicitly
+        // synchronize every participant before the rooftop cutscene begins.
+        for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList()) {
+            if (!player.getCommandTags().contains(CHOICE_TAG) && !isBusyWithOtherEvent(player)) {
+                OutcastMod.releasePlayerControlsForStoryScene(player);
+            }
+        }
         pendingLeaderId = null;
         choicePhase = false;
         performanceEndsAt = server.getTicks() + PERFORMANCE_LENGTH;
@@ -1009,11 +1017,11 @@ public final class RoofEventSystem {
     private static boolean isPlayerPhysicallyOnRoof(ServerPlayerEntity player) {
         if (player == null || !player.isAlive() || player.isSpectator()) return false;
         ServerWorld roofWorld = SchoolEventSystem.getSchoolWorld();
-        if (roofWorld == null || player.getServerWorld() != roofWorld
-                || !SchoolEventSystem.isOnRoof(roofWorld, player.getBlockPos())
-                || !player.isOnGround()) return false;
-        BlockPos support = player.getBlockPos().down();
-        return roofWorld.getBlockState(support).isSolidBlock(roofWorld, support);
+        // Use the player's actual feet position and roof bounds. Requiring isOnGround
+        // or a full solid support block incorrectly rejects slabs, trapdoors, jumps,
+        // and brief server/client ground-state differences, freezing the dialogue timer.
+        return roofWorld != null && player.getServerWorld() == roofWorld
+            && SchoolEventSystem.isOnRoof(roofWorld, player.getBlockPos());
     }
 
     private static boolean hasParticipantPhysicallyOnRoof(MinecraftServer server) {
