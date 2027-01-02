@@ -17,7 +17,17 @@ jobs:
         with:
           python-version: '3.12'
       - run: pip install pillow
-      - name: Apply the reference pixel correction to every NPC skin
+      - name: Restore non-character mob textures
+        run: |
+          git checkout 36a132bc912e2e744a78bd7f69ce4f594dd35500 -- \\
+            src/main/resources/assets/outcast/textures/entity/npc/chicken.png \\
+            src/main/resources/assets/outcast/textures/entity/npc/cow.png \\
+            src/main/resources/assets/outcast/textures/entity/npc/creeper.png \\
+            src/main/resources/assets/outcast/textures/entity/npc/enderman.png \\
+            src/main/resources/assets/outcast/textures/entity/npc/pig.png \\
+            src/main/resources/assets/outcast/textures/entity/npc/skeleton.png \\
+            src/main/resources/assets/outcast/textures/entity/npc/zombie.png
+      - name: Apply the reference pixel correction to the 16 character skins
         env:
           REFERENCE_PNG: iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAACD0lEQVR4nO2asUtCQRzHvy+eEEhITjkE/QNBi9AQ2BDRYHMEQpA411RCNEVgW86Sk2BNDVo0NCTUEA0NLUINEYnRIhLCg4YaQvOpvPN177yz+33A4e68u9/97vf7vd97dwYYhKcmvpzaL3P7jv0Dc3GDNQfP/HfPb1zjj/B0/g+YsgVgwbvDLLS3AFKAbAFkQwqQLYBsDNZzVjSsKE95gGC0zwOM+vWRo4ktxHbwiVEAQCm3CwCIxPYAAD5YzFSYBW+qzEtfLuCD1Vo88KMIHyxhQg0SVzEgm84jm86LkkUKrmLA+saqKDmkof1ToCsALc6s2YLii3Vray+Xy45B62R5kyuvWCkcuhq/9HGFar2BUMCPar2B0/tHV0FVewsYegW0734o4Hfdf+gVwIvR6fNuiU+O96xf2p62lS8OHnim+TOsmKK9BQhRQDSZgGnM2n7RZELEVNwIeRkqpjIA0Fp0s6wi2ruA5xbQy9Tb61SzBs8toJjKoBasoBastOqaZdUWD5ALwHw3nziHCHfV3GydA/g1/WZZRZT/JNaZULmm4NxMLiBycBWDHkEQBEEQBEEQBEEQhOcXlLy+X3D8emY7/Y2Mzdv+zzr7Y6H9JzHlFdC++9V6w/PxlVeAaLhjgKj7Bf1CMYATUoBsAWRDCpAtgGxIAbIFkA334aiI+wWDRPr9ANHn/yy0dwHtFfANEMmR1Hst0GkAAAAASUVORK5CYII=
         run: |
@@ -27,7 +37,8 @@ jobs:
           from PIL import Image
           reference = Image.open(BytesIO(base64.b64decode(os.environ["REFERENCE_PNG"]))).convert("RGBA")
           coords = [(x,y) for y in range(3,8) for x in range(8,16)] + [(x,y) for y in range(48,52) for x in range(36,40)]
-          files = sorted(glob.glob("src/main/resources/assets/outcast/textures/entity/npc/*.png"))
+          names = ["alisa_pavlova","anna_volkova","artem_fomin","bob","daniil_krylov","default","elena","eva_mironova","ilya_sokolov","kirill_egorov","maksim_orlov","maria_lebedeva","nikita_zhukov","sofia_belova","uncle","vera_smirnova"]
+          files = [f"src/main/resources/assets/outcast/textures/entity/npc/{name}.png" for name in names]
           changed = []
           for path in files:
               image = Image.open(path).convert("RGBA")
@@ -41,7 +52,7 @@ jobs:
                   changed.append(path)
           print(f"Corrected {len(changed)} of {len(files)} NPC textures")
           for path in changed: print(path)
-          if not files: raise SystemExit("No NPC textures found")
+          if not all(os.path.exists(path) for path in files): raise SystemExit("A required character skin is missing")
           PY
       - name: Commit corrected textures
         run: |
