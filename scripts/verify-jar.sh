@@ -211,7 +211,7 @@ grep -Fq 'if (RoofEventSystem.isVanillaPlayer(player)) {' src/main/java/com/spil
 grep -Fq 'SchoolEventSystem.isProtected(schoolWorld, pos)) return false;' src/main/java/com/spilmpns/outcast/OutcastMod.java &&
 grep -Fq 'SchoolEventSystem.isProtected(schoolWorld, clickedPos.offset(hitResult.getSide()))' src/main/java/com/spilmpns/outcast/OutcastMod.java &&
 grep -Fq 'SchoolEventSystem.teleportNpcSafely(bob, schoolWorld' src/main/java/com/spilmpns/outcast/RoofEventSystem.java &&
-grep -Fq 'bringPlayerToRoof(player);' src/main/java/com/spilmpns/outcast/RoofEventSystem.java &&
+grep -Fq 'ROOF_POSITIONS.put(id, new ReturnPoint(roofWorld, player.getPos()' src/main/java/com/spilmpns/outcast/RoofEventSystem.java &&
 grep -Fq 'spawnNpcSafely(world, npc' src/main/java/com/spilmpns/outcast/SchoolEventSystem.java &&
 grep -Fq 'SchoolLocationState.get(server).setLessonCompleted();' src/main/java/com/spilmpns/outcast/SchoolEventSystem.java &&
 grep -Fq 'RoofEventSystem.isVanillaPlayer(player)' src/main/java/com/spilmpns/outcast/mixin/PlayerSleepRestrictionMixin.java &&
