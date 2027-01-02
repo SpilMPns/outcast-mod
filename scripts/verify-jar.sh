@@ -138,12 +138,16 @@ grep -Fq 'PhoneDuelModels.createModel' \
     exit 1
   }
 
-# The narrow phone-fighter arms must touch the torso rather than float beside it.
-grep -Fq 'ModelTransform.pivot(-4.0F, 4.0F, 0.0F)' \
+# Phone-fighter arms overlap the handset chassis and use matching geometry.
+grep -Fq 'ModelTransform.pivot(-3.9F, 3.8F, 0.0F)' \
   src/client/java/com/spilmpns/outcast/client/PhoneDuelModels.java &&
-grep -Fq 'ModelTransform.pivot(4.0F, 4.0F, 0.0F)' \
+grep -Fq 'ModelTransform.pivot(3.9F, 3.8F, 0.0F)' \
+  src/client/java/com/spilmpns/outcast/client/PhoneDuelModels.java &&
+grep -Fq 'root.addChild("body", handset, ModelTransform.NONE);' \
+  src/client/java/com/spilmpns/outcast/client/PhoneDuelModels.java &&
+grep -Fq 'root.addChild("head", ModelPartBuilder.create(), ModelTransform.NONE);' \
   src/client/java/com/spilmpns/outcast/client/PhoneDuelModels.java || {
-    echo "Phone fighter arm pivots leave a visible gap beside the torso" >&2
+    echo "Phone fighter chassis or arm attachment geometry is incorrect" >&2
     exit 1
   }
 grep -Fq 'movePhoneFighterToward(iphone, samsung);' \
