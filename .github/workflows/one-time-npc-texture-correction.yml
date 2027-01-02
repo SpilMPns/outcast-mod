@@ -19,6 +19,7 @@ jobs:
       - run: pip install pillow
       - name: Restore non-character mob textures
         run: |
+          git fetch --depth=1 origin 36a132bc912e2e744a78bd7f69ce4f594dd35500
           git checkout 36a132bc912e2e744a78bd7f69ce4f594dd35500 -- \\
             src/main/resources/assets/outcast/textures/entity/npc/chicken.png \\
             src/main/resources/assets/outcast/textures/entity/npc/cow.png \\
