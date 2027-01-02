@@ -132,7 +132,7 @@ public final class RoofEventSystem {
             // Pass the player's actual dimension. Passing schoolWorld here
             // would make coordinates in the Nether/End look like roof coordinates.
             if (!player.getCommandTags().contains(CHOICE_TAG)
-                    && SchoolEventSystem.isOnRoof(player.getServerWorld(), player.getBlockPos())) {
+                    && isPlayerPhysicallyOnRoof(player)) {
                 // Capture the first eligible roof entrant even if another event
                 // temporarily delays the cutscene. Do not silently replace them
                 // with whichever player happens to be first in the online list.
@@ -296,7 +296,8 @@ public final class RoofEventSystem {
 
     private static void beginPerformance(MinecraftServer server, ServerWorld world, BlockPos roof,
                                          ServerPlayerEntity leader) {
-        if (performanceActive || WorldPhoneChoiceState.get(server.getOverworld()).getChoice() != null) return;
+        if (performanceActive || WorldPhoneChoiceState.get(server.getOverworld()).getChoice() != null
+                || !isPlayerPhysicallyOnRoof(leader)) return;
         // The rooftop scene is global: every online player must receive the
         // complete one-minute speech, not a late choice screen. Wait until
         // already-running private plaza/classroom scenes have released their
@@ -398,6 +399,14 @@ public final class RoofEventSystem {
     }
 
     private static void tickPerformance(MinecraftServer server) {
+        // The speech and its timer only advance while at least one participant
+        // is physically standing on the school roof. This prevents Bob from
+        // talking to an empty roof after the initiating player disconnects.
+        if (!hasParticipantPhysicallyOnRoof(server)) {
+            performanceEndsAt++;
+            nextLineAt++;
+            return;
+        }
         // Players already in another private scene join after it ends. Never
         // pull them out of the plaza or classroom event midway through.
         for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList()) {
@@ -413,6 +422,9 @@ public final class RoofEventSystem {
         ServerWorld schoolWorld = SchoolEventSystem.getSchoolWorld();
         SchoolNpcEntity bob = schoolWorld == null ? null : findBob(schoolWorld);
         ServerPlayerEntity conversationTarget = server.getPlayerManager().getPlayer(choiceLeaderId);
+        if (conversationTarget == null || !isPlayerPhysicallyOnRoof(conversationTarget)) {
+            conversationTarget = findRoofParticipant(server);
+        }
         if (bob != null && conversationTarget != null) {
             bob.lookAtEntity(conversationTarget, 360.0F, 360.0F);
         }
@@ -422,7 +434,7 @@ public final class RoofEventSystem {
                 .formatted(Formatting.RED);
             for (UUID id : PARTICIPANTS) {
                 ServerPlayerEntity player = server.getPlayerManager().getPlayer(id);
-                if (player != null) {
+                if (player != null && isPlayerPhysicallyOnRoof(player)) {
                     holdPlayer(player);
                     player.sendMessage(line, false);
                 }
@@ -946,8 +958,7 @@ public final class RoofEventSystem {
         for (UUID id : PARTICIPANTS) {
             ServerPlayerEntity player = server.getPlayerManager().getPlayer(id);
             if (player == null) continue;
-            if (player.getServerWorld() == roofWorld
-                    && SchoolEventSystem.isOnRoof(roofWorld, player.getBlockPos())) {
+            if (isPlayerPhysicallyOnRoof(player)) {
                 ROOF_POSITIONS.put(id, new ReturnPoint(roofWorld, player.getPos(),
                     player.getYaw(), player.getPitch()));
                 continue;
@@ -959,6 +970,28 @@ public final class RoofEventSystem {
                 safe.yaw(), safe.pitch());
             player.setVelocity(Vec3d.ZERO);
         }
+    }
+
+    private static boolean isPlayerPhysicallyOnRoof(ServerPlayerEntity player) {
+        if (player == null || !player.isAlive() || player.isSpectator()) return false;
+        ServerWorld roofWorld = SchoolEventSystem.getSchoolWorld();
+        if (roofWorld == null || player.getServerWorld() != roofWorld
+                || !SchoolEventSystem.isOnRoof(roofWorld, player.getBlockPos())
+                || !player.isOnGround()) return false;
+        BlockPos support = player.getBlockPos().down();
+        return roofWorld.getBlockState(support).isSolidBlock(roofWorld, support);
+    }
+
+    private static boolean hasParticipantPhysicallyOnRoof(MinecraftServer server) {
+        return findRoofParticipant(server) != null;
+    }
+
+    private static ServerPlayerEntity findRoofParticipant(MinecraftServer server) {
+        for (UUID id : PARTICIPANTS) {
+            ServerPlayerEntity player = server.getPlayerManager().getPlayer(id);
+            if (isPlayerPhysicallyOnRoof(player)) return player;
+        }
+        return null;
     }
 
     private static void holdPlayer(ServerPlayerEntity player) {
