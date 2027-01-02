@@ -177,7 +177,7 @@ public final class RoofEventSystem {
         }
         if (PARTICIPANTS.contains(player.getUuid())
                 && (performanceActive || battleActive || drawPhase || choicePhase)) {
-            bringPlayerToRoof(player);
+            
         }
         if (choicePhase && PARTICIPANTS.contains(player.getUuid())) {
             boolean isLeader = player.getUuid().equals(choiceLeaderId);
@@ -261,9 +261,9 @@ public final class RoofEventSystem {
         // The rooftop scene is global: every online player must receive the
         // complete one-minute speech, not a late choice screen. Wait until
         // already-running private plaza/classroom scenes have released their
-        // participants before capturing and teleporting the full group.
+        // participants before registering the full group for the rooftop event.
         // Wait for the entire plaza queue, not just its currently active player.
-        // Otherwise a queued participant could be teleported to the roof and then
+        // Otherwise a queued participant could be registered for the roof and then
         // pulled into the plaza as soon as the previous participant finishes.
         if (SchoolEventSystem.isLessonActive() || ShameEventSystem.hasPendingOrActiveEvent()) return;
         for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList()) {
@@ -316,7 +316,7 @@ public final class RoofEventSystem {
             player.getYaw(), player.getPitch()));
         PARTICIPANTS.add(id);
         if (choiceLeaderId == null) choiceLeaderId = id;
-        bringPlayerToRoof(player);
+        
         holdPlayer(player);
         ServerPlayNetworking.send(player, new BobInvitePayload(true, false,
             "Боб: «Ха-ха, ты действительно пришёл. Подожди минуту — я кое-кого тебе покажу»."));
@@ -565,7 +565,7 @@ public final class RoofEventSystem {
             RETURNS.putIfAbsent(id, new ReturnPoint(player.getServerWorld(), player.getPos(),
                 player.getYaw(), player.getPitch()));
             PARTICIPANTS.add(id);
-            bringPlayerToRoof(player);
+            
             PERSONAL_PHONES.put(id, removePersonalPhone(player));
             holdPlayer(player);
             if (iphoneBossBar != null) iphoneBossBar.addPlayer(player);
@@ -612,7 +612,7 @@ public final class RoofEventSystem {
         // of the slower attack animation cadence.
         for (UUID id : PARTICIPANTS) {
             ServerPlayerEntity player = server.getPlayerManager().getPlayer(id);
-            if (player != null) keepPlayerOnRoof(player);
+            
         }
 
         int iphoneHealth = phoneHealthPercent(iphone);
@@ -773,7 +773,7 @@ public final class RoofEventSystem {
                 player.getYaw(), player.getPitch()));
             PARTICIPANTS.add(id);
             if (choiceLeaderId == null) choiceLeaderId = id;
-            bringPlayerToRoof(player);
+            
             if (phoneTransformationStarted) PERSONAL_PHONES.put(id, removePersonalPhone(player));
             holdPlayer(player);
             sendDuelState(player, false, true, 0, 0, "НИЧЬЯ!");
@@ -834,7 +834,7 @@ public final class RoofEventSystem {
                 player.getYaw(), player.getPitch()));
             PARTICIPANTS.add(id);
             if (choiceLeaderId == null) choiceLeaderId = id;
-            bringPlayerToRoof(player);
+            
             if (phoneTransformationStarted) PERSONAL_PHONES.put(id, removePersonalPhone(player));
             holdPlayer(player);
             boolean isLeader = id.equals(choiceLeaderId);
@@ -885,62 +885,11 @@ public final class RoofEventSystem {
     // Rooftop participants are never frozen or pinned to a spectator point.
     // Movement and combat remain fully available during the speech and duel.
     /** Teleports a participant onto a clear roof tile once; movement remains unrestricted. */
-    private static void bringPlayerToRoof(ServerPlayerEntity player) {
-        BlockPos roof = SchoolEventSystem.getRoofCenter();
-        ServerWorld schoolWorld = SchoolEventSystem.getSchoolWorld();
-        if (roof == null || schoolWorld == null) return;
-
-        int index = Math.max(0, PARTICIPANTS.size() - 1);
-        for (int attempt = 0; attempt < 24; attempt++) {
-            double angle = (index + attempt) * 2.399963229728653;
-            double x = roof.getX() + Math.cos(angle) * 9.0 + 0.5;
-            double z = roof.getZ() + Math.sin(angle) * 7.0 + 0.5;
-            BlockPos feet = BlockPos.ofFloored(x, roof.getY(), z);
-            if (!schoolWorld.getBlockState(feet.down()).isSolidBlock(schoolWorld, feet.down())) continue;
-            Box candidate = player.getBoundingBox().offset(x - player.getX(),
-                roof.getY() - player.getY(), z - player.getZ());
-            if (!schoolWorld.isSpaceEmpty(player, candidate)) continue;
-
-            player.teleport(schoolWorld, x, roof.getY(), z, player.getYaw(), player.getPitch());
-            player.setVelocity(Vec3d.ZERO);
-            player.velocityModified = true;
-            player.fallDistance = 0.0F;
-            return;
-        }
-
-        // Last-resort open roof tile. The perimeter is still inside the arena.
-        BlockPos safe = roof.add(0, 0, -6);
-        player.teleport(schoolWorld, safe.getX() + 0.5, safe.getY(), safe.getZ() + 0.5,
-            player.getYaw(), player.getPitch());
-        player.setVelocity(Vec3d.ZERO);
-        player.velocityModified = true;
-        player.fallDistance = 0.0F;
-    }
-
-    public static void onRespawn(ServerPlayerEntity player) {
-        if (PARTICIPANTS.contains(player.getUuid())
-                && (performanceActive || battleActive || drawPhase || choicePhase)) {
-            bringPlayerToRoof(player);
-        }
-    }
-
     private static void holdPlayer(ServerPlayerEntity player) {
         // Kept as a no-op for existing phase/reconnect call sites.
     }
 
     /** During the phone duel only, prevent participants from leaving the roof. */
-    private static void keepPlayerOnRoof(ServerPlayerEntity player) {
-        BlockPos roof = SchoolEventSystem.getRoofCenter();
-        ServerWorld schoolWorld = SchoolEventSystem.getSchoolWorld();
-        if (roof == null || schoolWorld == null) return;
-        if (player.getServerWorld() == schoolWorld
-                && SchoolEventSystem.isOnRoof(schoolWorld, player.getBlockPos())) return;
-
-        // Reuse the collision-checked spread placement so several players
-        // returning from the stairs cannot be stacked into the same tile.
-        bringPlayerToRoof(player);
-    }
-
     /** Starts the same shared rooftop cutscene as the normal roof trigger. */
     public static void startTestPerformance(ServerPlayerEntity requester) {
         MinecraftServer server = requester.getServer();
