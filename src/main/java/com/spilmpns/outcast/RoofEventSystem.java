@@ -71,6 +71,8 @@ public final class RoofEventSystem {
     private static UUID iphoneFighterId;
     private static UUID samsungFighterId;
     private static long nextDuelAttackAt;
+    private static long iphoneAttackPoseUntil;
+    private static long samsungAttackPoseUntil;
     private static boolean nextDuelAttackerIphone = true;
     private static ServerBossBar iphoneBossBar;
     private static ServerBossBar samsungBossBar;
@@ -633,6 +635,11 @@ public final class RoofEventSystem {
         VillagerEntity samsung = getPhoneFighter(schoolWorld, samsungFighterId);
 
         if (iphone != null && samsung != null && iphone.isAlive() && samsung.isAlive()) {
+            // Keep the visible attack pose active long enough for clients to render
+            // the swing; the entities have vanilla AI disabled, so this is scripted.
+            iphone.setAttacking(server.getTicks() < iphoneAttackPoseUntil);
+            samsung.setAttacking(server.getTicks() < samsungAttackPoseUntil);
+
             // The fighters close the distance themselves. Damage is only applied
             // when the two entities actually reach melee range, not on a timer
             // from opposite ends of the roof.
@@ -736,7 +743,32 @@ public final class RoofEventSystem {
         double dx = target.getX() - attacker.getX();
         double dz = target.getZ() - attacker.getZ();
         if (dx * dx + dz * dz > 4.0) return false;
+        // Face the opponent and trigger both the normal hand-swing packet and
+        // the mob attacking state. The latter is needed because these fighters
+        // use a player-shaped model rather than the villager's stock renderer.
+        attacker.setYaw((float) (Math.toDegrees(Math.atan2(dz, dx)) - 90.0));
+        attacker.setBodyYaw(attacker.getYaw());
+        attacker.setHeadYaw(attacker.getYaw());
         attacker.swingHand(Hand.MAIN_HAND);
+        attacker.setAttacking(true);
+        long poseUntil = attacker.getServer().getTicks() + 8L;
+        if ("iPhone 17".equals(attacker.getCustomName().getString())) {
+            iphoneAttackPoseUntil = poseUntil;
+        } else {
+            samsungAttackPoseUntil = poseUntil;
+        }
+
+        // Add a short forward lunge and a visible recoil to make each exchange
+        // readable even if a renderer does not animate the hand-swing state.
+        double distance = Math.sqrt(dx * dx + dz * dz);
+        if (distance > 0.001) {
+            attacker.setPosition(attacker.getX() + dx / distance * 0.22,
+                attacker.getY(), attacker.getZ() + dz / distance * 0.22);
+            target.setVelocity(-dx / distance * 0.20, 0.06,
+                -dz / distance * 0.20);
+            target.velocityModified = true;
+        }
+
         target.setInvulnerable(false);
         boolean hit = target.damage(world.getDamageSources().mobAttack(attacker), 1.0F);
         target.setInvulnerable(true);
@@ -829,6 +861,8 @@ public final class RoofEventSystem {
         iphoneFighterId = null;
         samsungFighterId = null;
         nextDuelAttackAt = 0L;
+        iphoneAttackPoseUntil = 0L;
+        samsungAttackPoseUntil = 0L;
         nextDuelAttackerIphone = true;
     }
 
