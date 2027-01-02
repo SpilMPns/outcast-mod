@@ -6,6 +6,8 @@ import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.damage.DamageSource;
 import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.entity.effect.StatusEffectInstance;
+import net.minecraft.entity.effect.StatusEffects;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.entity.projectile.ProjectileEntity;
 import org.spongepowered.asm.mixin.Mixin;
@@ -33,7 +35,7 @@ public abstract class PlayerMobDamageImmunityMixin {
 
         // Named school characters are protected story NPCs in every outcome.
         if (mob instanceof SchoolNpcEntity && (directAttacker != null || projectileOwner != null)) {
-            mob.getWorld().sendEntityStatus(mob, (byte) 2);
+            mob.addStatusEffect(new StatusEffectInstance(StatusEffects.RESISTANCE, 20, 4, false, false, true));
             cir.setReturnValue(true);
             return;
         }
@@ -48,9 +50,7 @@ public abstract class PlayerMobDamageImmunityMixin {
         if (directAttacker != null || projectileOwner != null) {
             // Cancel health subtraction for this hit. Vanilla hurt status is sent
             // explicitly so the mob still flashes red and plays its hurt feedback.
-            float healthBeforeHit = mob.getHealth();
-            mob.setHealth(healthBeforeHit);
-            mob.getWorld().sendEntityStatus(mob, (byte) 2);
+            mob.addStatusEffect(new StatusEffectInstance(StatusEffects.RESISTANCE, 20, 4, false, false, true));
             cir.setReturnValue(true);
         }
     }

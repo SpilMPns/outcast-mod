@@ -935,7 +935,7 @@ public final class OutcastMod implements ModInitializer {
         bully.lookAtEntity(player, 360.0F, 360.0F);
         bully.swingHand(Hand.MAIN_HAND);
         bully.setAttacking(true);
-        // Apply the attacker's real damage attribute; keep the visible hit feedback too.
+        // One-sided bullying is staged feedback, not real combat damage.
         applyBullyHit(bully, player);
 
         String bullyComment = MobBehaviorSystem.bullyComment(bully, player.getRandom());
@@ -960,10 +960,9 @@ public final class OutcastMod implements ModInitializer {
     }
 
     private static void applyBullyHit(MobEntity attacker, ServerPlayerEntity player) {
-        double attackDamage = attacker.getAttributeValue(EntityAttributes.GENERIC_ATTACK_DAMAGE);
-        float damage = (float) Math.max(1.0D, Math.min(8.0D, attackDamage > 0.0D ? attackDamage : 2.0D));
-        player.damage(attacker.getDamageSources().mobAttack(attacker), damage);
-        player.getServerWorld().sendEntityStatus(player, (byte) 2);
+        // Resistance V for one second communicates the hit without changing health.
+        player.addStatusEffect(new net.minecraft.entity.effect.StatusEffectInstance(
+            net.minecraft.entity.effect.StatusEffects.RESISTANCE, 20, 4, false, false, true));
         player.playSound(SoundEvents.ENTITY_PLAYER_HURT, 0.65F,
             0.88F + player.getRandom().nextFloat() * 0.18F);
     }
