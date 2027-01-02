@@ -144,6 +144,41 @@ public final class RoofEventSystem {
         }
     }
 
+    public static void onRespawn(ServerPlayerEntity player) {
+        UUID id = player.getUuid();
+        if (!PARTICIPANTS.contains(id) || !isEventActive()) return;
+
+        // A participant who dies after reaching the roof returns to their last
+        // safe rooftop position. Players who have not reached it yet may still
+        // walk there normally.
+        ReturnPoint safe = ROOF_POSITIONS.get(id);
+        if (safe != null) {
+            player.teleport(safe.world(), safe.pos().x, safe.pos().y, safe.pos().z,
+                safe.yaw(), safe.pitch());
+            player.setVelocity(Vec3d.ZERO);
+        }
+
+        if (battleActive) {
+            if (iphoneBossBar != null) iphoneBossBar.addPlayer(player);
+            if (samsungBossBar != null) samsungBossBar.addPlayer(player);
+            sendDuelState(player, true, false,
+                phoneHealthPercent(player.getServer(), true),
+                phoneHealthPercent(player.getServer(), false),
+                "БИТВА ТЕЛЕФОНОВ");
+        } else if (drawPhase) {
+            sendDuelState(player, false, true, 0, 0, "НИЧЬЯ!");
+        } else if (choicePhase) {
+            boolean isLeader = id.equals(choiceLeaderId);
+            ServerPlayNetworking.send(player, new BobInvitePayload(true, false,
+                isLeader
+                    ? "Подойди и подбери один из двух телефонов на крыше. Твой выбор станет общим для всех."
+                    : "Ожидай выбора главного игрока. Он должен подобрать один из двух телефонов на крыше."));
+        } else if (performanceActive) {
+            ServerPlayNetworking.send(player, new BobInvitePayload(true, false,
+                "Боб ждёт всех на крыше школы. Поднимись на крышу и дождись продолжения события."));
+        }
+    }
+
     public static void onJoin(ServerPlayerEntity player) {
         if (!isEventActive()) removeOrphanPhoneFighters();
         WorldPhoneChoiceState joinChoiceState = WorldPhoneChoiceState.get(player.getServer().getOverworld());
